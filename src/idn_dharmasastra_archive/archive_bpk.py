@@ -48,6 +48,8 @@ def mapped(jenis: str) -> tuple[set[str], set[str]]:
 
 
 REJECTED_SYNTAX = "Syntax error detected in pdf data"
+SPAM_OR_RATE_ERRORS = ("Please reduce your request rate", "appears to be spam", "503", "429", "Slow Down")
+_last_ia_upload = 0.0
 
 
 def repair_pdf(pdf: Path) -> None:
@@ -63,9 +65,9 @@ def repair_pdf(pdf: Path) -> None:
     rebuilt.replace(pdf)
 
 
-def upload(jenis: str, year: str, key: str, pdf: Path) -> tuple[str, bool]:
-    """Upload ``pdf``; returns (item, repaired). A PDF archive.org rejects for its syntax is
-    repaired once and uploaded again, and ``repaired`` says so."""
+def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str, set[str]]:
+    """Upload all PDFs of a regulation in one batch; returns (item, repaired_keys)."""
+    global _last_ia_upload
     item = item_for(jenis, year)
     metadata = {
         "title": f"Peraturan Indonesia: {TYPE_TITLE[jenis]} Tahun {year}",
@@ -77,21 +79,46 @@ def upload(jenis: str, year: str, key: str, pdf: Path) -> tuple[str, bool]:
         "subject": ["peraturan perundang-undangan", "hukum indonesia", TYPE_TITLE[jenis].lower(),
                     jenis, f"tahun {year}"],
     }
-    repaired = False
-    while True:
+    repaired_keys: set[str] = set()
+    for attempt in range(1, 6):
+        elapsed = time.monotonic() - _last_ia_upload
+        if elapsed < 3.0:
+            time.sleep(3.0 - elapsed)
         try:
             responses = internetarchive.upload(
-                item, files={key: str(pdf)}, metadata=metadata, retries=5, retries_sleep=30,
-                checksum=True, access_key=os.environ["IA_ACCESS_KEY"], secret_key=os.environ["IA_SECRET_KEY"])
+                item,
+                files={k: str(p) for k, p in files_map.items()},
+                metadata=metadata,
+                headers={"X-Accept-Reduced-Priority": "1"},
+                retries=3,
+                retries_sleep=30,
+                checksum=True,
+                access_key=os.environ["IA_ACCESS_KEY"],
+                secret_key=os.environ["IA_SECRET_KEY"],
+            )
+            _last_ia_upload = time.monotonic()
+            if not all(r.status_code in (200, None) for r in responses):
+                raise RuntimeError(f"{item}: upload rejected ({[r.status_code for r in responses]})")
+            return item, repaired_keys
         except Exception as e:
-            if repaired or REJECTED_SYNTAX not in str(e):
-                raise
-            repair_pdf(pdf)
-            repaired = True
-            continue
-        if not all(r.status_code in (200, None) for r in responses):
-            raise RuntimeError(f"{item}/{key}: upload rejected ({[r.status_code for r in responses]})")
-        return item, repaired
+            _last_ia_upload = time.monotonic()
+            msg = str(e)
+            if REJECTED_SYNTAX in msg:
+                any_repaired = False
+                for k, p in files_map.items():
+                    if k not in repaired_keys:
+                        repair_pdf(p)
+                        repaired_keys.add(k)
+                        any_repaired = True
+                if any_repaired:
+                    continue
+            if any(err in msg for err in SPAM_OR_RATE_ERRORS) and attempt < 5:
+                wait_sec = 60 * attempt
+                print(f"  ⏳ Rate-limit/spam guard on {item}, waiting {wait_sec}s (attempt {attempt}/5)...", flush=True)
+                time.sleep(wait_sec)
+                continue
+            raise
+    raise RuntimeError(f"Failed uploading to {item} after 5 attempts")
 
 
 def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) -> list[str]:
@@ -107,6 +134,7 @@ def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) ->
     year = d["meta"]["Tahun"]
     entries = []
     with tempfile.TemporaryDirectory() as tmp:
+        downloaded: list[tuple[str, dict, bytes, Path]] = []
         for n, f in enumerate(d["files"], start=1):
             file_id = work if n == 1 else f"{work}_{n}"
             if file_id in done_ids:
@@ -116,7 +144,15 @@ def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) ->
                 raise RuntimeError(f"{f['url']}: not a PDF")
             pdf = Path(tmp) / f"{file_id}.pdf"
             pdf.write_bytes(content)
-            item, repaired = upload(jenis, year, f"{file_id}.pdf", pdf)
+            downloaded.append((file_id, f, content, pdf))
+
+        if not downloaded:
+            return []
+
+        files_map = {f"{file_id}.pdf": pdf for file_id, _, _, pdf in downloaded}
+        item, repaired_keys = upload_batch(jenis, year, files_map)
+
+        for file_id, f, content, pdf in downloaded:
             uploaded = pdf.read_bytes()   # what archive.org has: differs from BPK's when repaired
             entries.append((file_id, {
                 "id": file_id,
@@ -128,7 +164,7 @@ def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) ->
                 "archive_url": f"https://archive.org/download/{item}/{file_id}.pdf",
                 "sha256": hashlib.sha256(uploaded).hexdigest(),
                 "bytes": len(uploaded),
-                "repaired": repaired,
+                "repaired": f"{file_id}.pdf" in repaired_keys,
                 "uploaded_at": datetime.now(UTC).isoformat(timespec="seconds"),
             }))
     # written only once every PDF of the regulation is up, so a crash re-does the whole regulation
