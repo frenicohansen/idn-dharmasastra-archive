@@ -51,6 +51,7 @@ jobs:
           IA_ACCESS_KEY: ${{ secrets.IA_ACCESS_KEY }}
           IA_SECRET_KEY: ${{ secrets.IA_SECRET_KEY }}
           BPK_STATE_FILE: ${{ runner.temp }}/bpk-state.json
+          PYTHONUNBUFFERED: "1"   # log lines at the time they happen, not in blocks
           JENIS: ${{ inputs.jenis }}
           LIMIT: ${{ inputs.limit }}
           ONLY: ${{ inputs.only }}
@@ -69,9 +70,19 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          committed=no
           git add data/mapping
           if ! git diff --cached --quiet; then
             git commit -qm "feat(mapping): add $JENIS archive.org copies of BPK PDFs"
+            committed=yes
+          fi
+          # the pages of BPK's listing walked so far: the next run does not walk them again
+          git add data/listing
+          if ! git diff --cached --quiet; then
+            git commit -qm "chore(listing): update the $JENIS listing of BPK"
+            committed=yes
+          fi
+          if [ "$committed" = yes ]; then
             for i in 1 2 3 4 5; do
               git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q && break
               sleep $((i * 20))

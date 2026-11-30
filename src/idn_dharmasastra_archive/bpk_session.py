@@ -40,8 +40,11 @@ def browser_clearance(url: str = BASE + "/") -> tuple[dict[str, str], str]:
         got["ua"] = page.evaluate("navigator.userAgent")
         return page
 
+    # timeout: after its first click on the challenge, Scrapling waits for the page's network to go
+    # idle, which it never does here, so it waits the whole timeout (120 s measured as 132 s in
+    # the workflow logs) before solving again in ~8 s. 30 s is Scrapling's own default.
     StealthyFetcher.fetch(url, headless=False, real_chrome=True, solve_cloudflare=True,
-                          timeout=120_000, page_action=grab)
+                          timeout=30_000, page_action=grab)
     if "cf_clearance" not in got.get("cookies", {}):
         raise Challenged("the browser did not get past Cloudflare (no cf_clearance cookie)")
     return got["cookies"], got["ua"]

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -29,8 +30,11 @@ import internetarchive
 import yaml
 from . import peraturan_bpk as bpk
 from .bpk_session import BASE, Challenged, Session
+from .peraturan_bpk import Listing
 
 MAPPING = Path("data/mapping")
+LISTING = Path("data/listing")
+PAGE_SIZE = 10   # regulations on a page of BPK's listing
 TYPE_TITLE = bpk.JENIS_TITLE
 
 
@@ -45,6 +49,45 @@ def mapped(jenis: str) -> tuple[set[str], set[str]]:
         ids.add(p.stem)
         urls.add(yaml.safe_load(p.read_text())["bpk_detail_url"])
     return ids, urls
+
+
+def fetch_page(session, jenis: str, page: int) -> list[Listing]:
+    return bpk.parse_listing(session.get(f"/Search?jenis={bpk.JENIS_ID[jenis]}&p={page}").text)
+
+
+def catalog(session, jenis: str) -> Iterator[Listing]:
+    """Every regulation of ``jenis`` on BPK, newest first, without walking the pages again.
+
+    Walking BPK's listing costs ~3 s a page, and it used to start from page 1 on every run just
+    to skip what was done (12 minutes a run at 2000 mapped, and growing). The regulations seen
+    so far are kept in data/listing/<jenis>.txt, one detail path per line in listing order. A run
+    reads the front of the listing for new regulations, yields the saved ones, then goes on
+    walking where the last run stopped. The file is saved when the generator ends, however
+    it ends."""
+    path = LISTING / f"{jenis}.txt"
+    items = [Listing(p, int(p.split("/")[2])) for p in path.read_text().split()] if path.exists() else []
+    known = {i.path for i in items}
+    try:
+        saved, new = list(items), []
+        if saved:                               # new regulations come first: read until a page has none
+            page = 1
+            while fresh := [i for i in fetch_page(session, jenis, page) if i.path not in known]:
+                new += fresh
+                known |= {i.path for i in fresh}
+                page += 1
+            items = new + items
+            yield from new
+        yield from saved
+        page = max(1, len(items) // PAGE_SIZE)  # one page back: what is known is skipped
+        while fetched := fetch_page(session, jenis, page):
+            fresh = [i for i in fetched if i.path not in known]
+            known |= {i.path for i in fresh}
+            items += fresh
+            yield from fresh
+            page += 1
+    finally:
+        LISTING.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{i.path}\n" for i in items))
 
 
 REJECTED_SYNTAX = "Syntax error detected in pdf data"
@@ -191,7 +234,7 @@ def main() -> int:
     uploaded, left, blocked = 0, False, False
     deadline = time.monotonic() + args.budget_minutes * 60
     try:
-        for listing in bpk.listings(session, args.jenis):
+        for listing in catalog(session, args.jenis):
             if BASE + listing.path in done_urls:
                 continue
             if args.budget_minutes and time.monotonic() >= deadline:

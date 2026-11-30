@@ -9,7 +9,8 @@ to its BPK original.
 The workflow `.github/workflows/archive-bpk.yml` (manual run) does, for one type of regulation
 (`uu`, `perppu`, `pp`, `perpres`):
 
-1. Walks BPK's listing and downloads each regulation's PDFs.
+1. Walks BPK's listing (the pages already walked are kept in `data/listing/<jenis>.txt`, so a run
+   only reads what is new) and downloads each regulation's PDFs.
 2. Uploads each PDF to archive.org.
 3. Commits one mapping file per PDF to this repo.
 
