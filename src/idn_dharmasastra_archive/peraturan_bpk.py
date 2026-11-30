@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import re
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,12 @@ JENIS_ID = {"uu": 8, "perppu": 9, "pp": 10, "perpres": 11}    # BPK's "jenis" fi
 BENTUK = {"uu": "uu", "perpu": "perppu", "perppu": "perppu", "pp": "pp", "perpres": "perpres"}
 JENIS_TITLE = {"uu": "Undang-Undang", "perppu": "Peraturan Pemerintah Pengganti Undang-Undang",
                "pp": "Peraturan Pemerintah", "perpres": "Peraturan Presiden"}
+CENTRAL = dict(JENIS_ID)   # the four whose ids come from the citation (Bentuk Singkat), not the name
+# the regional types, with short slugs; their ids carry the region: perda-kab-kudus_5_2026
+REGIONAL_JENIS = {"perda": 19, "qanun": 34, "perdasus-papua": 35, "perda-istimewa": 38,
+                  "pergub": 20, "perbup": 23, "perwali": 30}
+REGIONAL: set[str] = set(REGIONAL_JENIS)
+SLUG_MAX = 72              # characters of a jenis slug; the item name peraturan-indonesia-<slug>-<year> stays within archive.org's 100
 
 
 # ---- parsing---------------------------------------------------------------------------
@@ -106,10 +113,60 @@ def parse_detail(text: str) -> dict:
     return {"meta": meta, "files": files, "uji_materi": uji_materi, "status_peraturan": status}
 
 
-def work_id(meta: dict, jenis: str) -> str:
+def slug(name: str, limit: int = SLUG_MAX) -> str:
+    """'Peraturan Menteri Keuangan' -> 'peraturan-menteri-keuangan' (cut at a word, at ``limit``)."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    out = ""
+    for word in re.sub(r"[^a-z]+", " ", ascii_name).split():
+        if len(out) + len(word) + 1 > limit and out:
+            break
+        out = f"{out}-{word}" if out else word
+    return out
+
+
+def parse_jenis(text: str) -> dict[int, tuple[str, bool]]:
+    """The /Jenis page -> {BPK jenis id: (name, regional)} of every type on it."""
+    found: dict[int, tuple[str, bool]] = {}
+    for card in text.split('class="display-6 text-center">')[1:]:
+        heading, body = card.split("</div>", 1)
+        regional = "daerah" in clean(heading).lower()
+        for jenis_id, name in re.findall(
+                r'<a class="fw-bold" href="/Search\?jenis=(\d+)">(.*?)</a>', body, re.DOTALL):
+            found[int(jenis_id)] = (clean(name), regional)
+    return found
+
+
+def load_jenis(session) -> None:
+    """Add every type of /Jenis to JENIS_ID and JENIS_TITLE, keyed by a slug of its name (the
+    four central ones and the regional ones have fixed short slugs)."""
+    fixed = {v: k for k, v in {**CENTRAL, **REGIONAL_JENIS}.items()}
+    for jenis_id, (name, regional) in parse_jenis(session.get("/Jenis").text).items():
+        key = fixed.get(jenis_id) or slug(name)
+        if JENIS_ID.setdefault(key, jenis_id) != jenis_id:
+            raise ValueError(f"two BPK types share the slug {key!r}: {name!r} and id {JENIS_ID[key]}")
+        JENIS_TITLE.setdefault(key, name)
+        if regional:
+            REGIONAL.add(key)
+
+
+def load_regions(path: Path = Path("data/regions.yaml")) -> dict[int, str]:
+    """BPK entity id (the entitas filter of /Search) -> region slug (kab-kudus), from data/regions.yaml."""
+    import yaml
+
+    return {int(k): v for k, v in yaml.safe_load(path.read_text()).items()}
+
+
+def work_id(meta: dict, jenis: str, region: str | None = None) -> str:
     from .naming import validate_id
 
-    bentuk = BENTUK.get(meta.get("Bentuk Singkat", "").lower(), jenis)
+    # the citation names the type of the four central ones; a regional one carries its region
+    # (two regions both have a perda no. 5 of 2026); the others are named by their jenis
+    if jenis in CENTRAL:
+        bentuk = BENTUK.get(meta.get("Bentuk Singkat", "").lower(), jenis)
+    elif region:
+        bentuk = f"{jenis}-{region}"
+    else:
+        bentuk = jenis
     nomor = re.sub(r"\s+", "", meta.get("Nomor", "")).lower()
     return validate_id(f"{bentuk}_{nomor}_{meta.get('Tahun', '')}")
 

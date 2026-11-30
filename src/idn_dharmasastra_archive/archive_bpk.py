@@ -67,20 +67,22 @@ def mapping_file(jenis: str, file_id: str) -> Path:
     return MAPPING / jenis / year / f"{file_id}.yaml"
 
 
-def mapped(jenis: str) -> tuple[set[str], set[str]]:
-    """(ids, BPK detail URLs) already in the mapping."""
-    ids, urls = set(), set()
+def mapped(jenis: str) -> dict[str, str]:
+    """id -> BPK detail URL of everything already in the mapping (only the file is read, not parsed:
+    a type can have 100,000 files)."""
+    out = {}
     for p in (MAPPING / jenis).rglob("*.yaml"):
-        ids.add(p.stem)
-        urls.add(yaml.safe_load(p.read_text())["bpk_detail_url"])
-    return ids, urls
+        m = re.search(r"^bpk_detail_url: (\S+)$", p.read_text(), re.MULTILINE)
+        out[p.stem] = m[1] if m else yaml.safe_load(p.read_text())["bpk_detail_url"]
+    return out
 
 
-def fetch_page(session, jenis: str, page: int) -> list[Listing]:
-    return bpk.parse_listing(session.get(f"/Search?jenis={bpk.JENIS_ID[jenis]}&p={page}").text)
+def fetch_page(session, jenis: str, page: int, entity: int | None = None) -> list[Listing]:
+    where = f"&entitas={entity}" if entity else ""   # a regional type is listed one region at a time
+    return bpk.parse_listing(session.get(f"/Search?jenis={bpk.JENIS_ID[jenis]}{where}&p={page}").text)
 
 
-def catalog(session, jenis: str) -> Iterator[Listing]:
+def catalog(session, jenis: str, entity: int | None = None, region: str | None = None) -> Iterator[Listing]:
     """Every regulation of ``jenis`` on BPK, newest first, without walking the pages again.
 
     Walking BPK's listing costs ~3 s a page, and it used to start from page 1 on every run just
@@ -89,14 +91,16 @@ def catalog(session, jenis: str) -> Iterator[Listing]:
     reads the front of the listing for new regulations, yields the saved ones, then goes on
     walking where the last run stopped. The file is saved when the generator ends, however
     it ends."""
-    path = LISTING / f"{jenis}.txt"
-    items = [Listing(p, int(p.split("/")[2])) for p in path.read_text().split()] if path.exists() else []
+    path = LISTING / f"{jenis}.txt" if not region else LISTING / jenis / f"{region}.txt"
+    lines = path.read_text().split() if path.exists() else []
+    complete = "#complete" in lines   # the walk reached the end once: only the front is read again
+    items = [Listing(p, int(p.split("/")[2])) for p in lines if p != "#complete"]
     known = {i.path for i in items}
     try:
         saved, new = list(items), []
         if saved:                               # new regulations come first: read until a page has none
             page = 1
-            while fresh := [i for i in fetch_page(session, jenis, page) if i.path not in known]:
+            while fresh := [i for i in fetch_page(session, jenis, page, entity) if i.path not in known]:
                 new += fresh
                 known |= {i.path for i in fresh}
                 page += 1
@@ -104,15 +108,16 @@ def catalog(session, jenis: str) -> Iterator[Listing]:
             yield from new
         yield from saved
         page = max(1, len(items) // PAGE_SIZE)  # one page back: what is known is skipped
-        while fetched := fetch_page(session, jenis, page):
+        while not complete and (fetched := fetch_page(session, jenis, page, entity)):
             fresh = [i for i in fetched if i.path not in known]
             known |= {i.path for i in fresh}
             items += fresh
             yield from fresh
             page += 1
+        complete = True
     finally:
-        LISTING.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(f"{i.path}\n" for i in items))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{i.path}\n" for i in items) + ("#complete\n" if complete else ""))
 
 
 REJECTED_SYNTAX = "Syntax error detected in pdf data"
@@ -192,7 +197,7 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
     raise RuntimeError(f"Failed uploading to {item} after 5 attempts")
 
 
-def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) -> list[str]:
+def process(session, listing, jenis: str, region: str | None, only: set[str], done: dict[str, str]) -> list[str]:
     detail_url = BASE + listing.path
     # the listing path names the year (/Details/4947/pp-no-29-tahun-2009): no request for a dead item
     if (m := re.search(r"-tahun-(\d{4})$", listing.path)) and item_is_dark(item_for(jenis, m[1])):
@@ -200,18 +205,20 @@ def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) ->
     d = bpk.parse_detail(session.get(listing.path).text)
     if not d["meta"].get("Nomor"):
         return [f"skip {listing.path}: no metadata"]
-    work = bpk.work_id(d["meta"], jenis)
+    work = bpk.work_id(d["meta"], jenis, region)
     if only and work not in only:
         return []
     if not d["files"]:
         return [f"skip {work}: no PDF on BPK"]
+    if done.get(work, detail_url) != detail_url:   # two regulations, one id: never overwrite
+        return [f"skip {detail_url}: id {work} is taken by {done[work]}"]
     year = d["meta"]["Tahun"]
     entries = []
     with tempfile.TemporaryDirectory() as tmp:
         downloaded: list[tuple[str, dict, bytes, Path]] = []
         for n, f in enumerate(d["files"], start=1):
             file_id = work if n == 1 else f"{work}_{n}"
-            if file_id in done_ids:
+            if file_id in done:
                 continue
             content = session.get(f["url"]).content
             if not content.startswith(b"%PDF"):
@@ -249,9 +256,15 @@ def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) ->
     return [f"ok   {e[0]} -> {e[1]['archive_url']}" for e in entries]
 
 
+def every_jenis() -> list[str]:
+    """Central and ministry/agency types first, the (large) regional ones last."""
+    return sorted(bpk.JENIS_ID, key=lambda j: j in bpk.REGIONAL)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("jenis", choices=sorted(bpk.JENIS_ID))
+    ap.add_argument("jenis", help="uu, perppu, pp, perpres, the slug of a BPK type (e.g. "
+                    "peraturan-menteri-keuangan), or 'all' for every type, central and ministry/agency ones first")
     ap.add_argument("--limit", type=int, default=0, help="stop after N regulations uploaded (0 = all)")
     ap.add_argument("--only", default="", help="comma-separated ids (uu_4_2009,...): just these")
     ap.add_argument("--budget-minutes", type=float, default=0,
@@ -260,27 +273,41 @@ def main() -> int:
     args = ap.parse_args()
 
     only = {i for i in args.only.split(",") if i}
-    done_ids, done_urls = mapped(args.jenis)
     session = Session(delay=args.delay, state=Path(os.environ.get("BPK_STATE_FILE", "bpk-state.json")))
     uploaded, left, blocked = 0, False, False
     deadline = time.monotonic() + args.budget_minutes * 60
     try:
-        for listing in catalog(session, args.jenis):
-            if BASE + listing.path in done_urls:
-                continue
-            if args.budget_minutes and time.monotonic() >= deadline:
-                left = True
-                break
-            try:
-                lines = process(session, listing, args.jenis, only, done_ids)
-            except Challenged:
-                raise
-            except Exception as e:
-                print(f"FAIL {listing.path}: {type(e).__name__}: {e}")
-                continue
-            print("\n".join(lines), flush=True)
-            uploaded += sum(l.startswith("ok") for l in lines) > 0
-            if args.limit and uploaded >= args.limit:
+        if args.jenis == "all" or args.jenis not in bpk.JENIS_ID:
+            bpk.load_jenis(session)   # the types of BPK's /Jenis page, besides uu, perppu, pp, perpres
+        if args.jenis != "all" and args.jenis not in bpk.JENIS_ID:
+            sys.exit(f"unknown jenis {args.jenis!r}; try 'all' or e.g. peraturan-menteri-keuangan")
+        regions = bpk.load_regions()
+        for jenis in (every_jenis() if args.jenis == "all" else [args.jenis]):
+            done = mapped(jenis)
+            done_urls = set(done.values())
+            # a regional type is walked one region at a time (BPK's entitas filter)
+            scopes = list(regions.items()) if jenis in bpk.REGIONAL else [(None, None)]
+            for entity, region in scopes:
+                for listing in catalog(session, jenis, entity, region):
+                    if BASE + listing.path in done_urls:
+                        continue
+                    if args.budget_minutes and time.monotonic() >= deadline:
+                        left = True
+                        break
+                    try:
+                        lines = process(session, listing, jenis, region, only, done)
+                    except Challenged:
+                        raise
+                    except Exception as e:
+                        print(f"FAIL {listing.path}: {type(e).__name__}: {e}")
+                        continue
+                    print("\n".join(lines), flush=True)
+                    uploaded += sum(l.startswith("ok") for l in lines) > 0
+                    if args.limit and uploaded >= args.limit:
+                        break
+                if left or (args.limit and uploaded >= args.limit):
+                    break
+            if left or (args.limit and uploaded >= args.limit):
                 break
     except Challenged as e:
         print(f"STOP Cloudflare: {e}")
