@@ -11,10 +11,8 @@ on:
   workflow_dispatch:
     inputs:
       jenis:
-        description: "Type of regulation"
-        type: choice
+        description: "uu, perppu, pp, perpres, perda, perbup, pergub, perwali, qanun, the slug of a ministry type (peraturan-menteri-keuangan), or all"
         default: uu
-        options: [uu, perppu, pp, perpres]
       limit:
         description: "Max regulations to upload (0 = until all done; runs chain by themselves)"
         default: "0"
