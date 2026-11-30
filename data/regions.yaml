@@ -1,0 +1,555 @@
+# BPK entity (region) id -> slug in the ids of regional regulations (perda-kab-kudus_5_2026).
+# The ids are the values of the entitas filter of https://peraturan.bpk.go.id/Search.
+5: prov-papua-barat  # Provinsi Papua Barat
+6: prov-nusa-tenggara-barat  # Provinsi Nusa Tenggara Barat
+7: prov-bengkulu  # Provinsi Bengkulu
+8: prov-sulawesi-barat  # Provinsi Sulawesi Barat
+9: prov-nanggroe-aceh-darussalam  # Provinsi Nanggroe Aceh Darussalam
+10: prov-maluku-utara  # Provinsi Maluku Utara
+11: prov-maluku  # Provinsi Maluku
+12: prov-jawa-barat  # Provinsi Jawa Barat
+13: prov-bali  # Provinsi Bali
+14: prov-jambi  # Provinsi Jambi
+15: prov-daerah-khusus-ibukota-jakarta  # Provinsi Daerah Khusus Ibukota Jakarta
+16: prov-riau  # Provinsi Riau
+17: prov-sumatera-utara  # Provinsi Sumatera Utara
+18: prov-sumatera-barat  # Provinsi Sumatera Barat
+19: prov-kalimantan-tengah  # Provinsi Kalimantan Tengah
+20: prov-sumatera-selatan  # Provinsi Sumatera Selatan
+21: prov-bangka-belitung  # Provinsi Bangka Belitung
+22: prov-sulawesi-utara  # Provinsi Sulawesi Utara
+23: prov-sulawesi-selatan  # Provinsi Sulawesi Selatan
+24: prov-kalimantan-selatan  # Provinsi Kalimantan Selatan
+25: prov-kalimantan-timur  # Provinsi Kalimantan Timur
+26: prov-jawa-timur  # Provinsi Jawa Timur
+27: prov-banten  # Provinsi Banten
+28: prov-kalimantan-utara  # Provinsi Kalimantan Utara
+29: prov-lampung  # Provinsi Lampung
+30: prov-nusa-tenggara-timur  # Provinsi Nusa Tenggara Timur
+31: prov-gorontalo  # Provinsi Gorontalo
+32: prov-daerah-istimewa-yogyakarta  # Provinsi Daerah Istimewa Yogyakarta
+33: prov-jawa-tengah  # Provinsi Jawa Tengah
+34: prov-kepulauan-riau  # Provinsi Kepulauan Riau
+35: prov-kalimantan-barat  # Provinsi Kalimantan Barat
+36: prov-sulawesi-tenggara  # Provinsi Sulawesi Tenggara
+37: prov-papua  # Provinsi Papua
+38: prov-sulawesi-tengah  # Provinsi Sulawesi Tengah
+39: kab-halmahera-tengah  # Kabupaten Halmahera Tengah
+40: kab-pasaman-barat  # Kabupaten Pasaman Barat
+41: kota-metro  # Kota Metro
+42: kab-labuhanbatu-selatan  # Kabupaten Labuhanbatu Selatan
+43: kab-tana-tidung  # Kabupaten Tana Tidung
+44: kab-barito-selatan  # Kabupaten Barito Selatan
+45: kab-situbondo  # Kabupaten Situbondo
+46: kab-merangin  # Kabupaten Merangin
+47: kota-mataram  # Kota Mataram
+48: kab-maluku-barat-daya  # Kabupaten Maluku Barat Daya
+49: kab-tolikara  # Kabupaten Tolikara
+50: kab-lembata  # Kabupaten Lembata
+51: kab-sumba-timur  # Kabupaten Sumba Timur
+52: kab-musi-banyuasin  # Kabupaten Musi Banyuasin
+53: kota-malang  # Kota Malang
+54: kab-pelalawan  # Kabupaten Pelalawan
+55: kota-padang-sidempuan  # Kota Padang Sidempuan
+56: kota-padang-panjang  # Kota Padang Panjang
+57: kab-pekalongan  # Kabupaten Pekalongan
+58: kota-serang  # Kota Serang
+59: kab-gresik  # Kabupaten Gresik
+60: kab-mamuju  # Kabupaten Mamuju
+61: kab-karo  # Kabupaten Karo
+62: kota-tarakan  # Kota Tarakan
+63: kab-mamberamo-raya  # Kabupaten Mamberamo Raya
+64: kab-bireuen  # Kabupaten Bireuen
+65: kab-blora  # Kabupaten Blora
+66: kab-kediri  # Kabupaten Kediri
+67: kab-banjar  # Kabupaten Banjar
+68: kab-maros  # Kabupaten Maros
+69: kab-sumba-tengah  # Kabupaten Sumba Tengah
+70: kab-kapuas-hulu  # Kabupaten Kapuas Hulu
+71: kab-sukabumi  # Kabupaten Sukabumi
+72: kab-sumba-barat  # Kabupaten Sumba Barat
+73: kab-aceh-tamiang  # Kabupaten Aceh Tamiang
+74: kab-musi-rawas-utara  # Kabupaten Musi Rawas Utara
+75: kab-bener-meriah  # Kabupaten Bener Meriah
+76: kab-agam  # Kabupaten Agam
+77: kota-gorontalo  # Kota Gorontalo
+78: kab-sijunjung  # Kabupaten Sijunjung
+79: kab-lebong  # Kabupaten Lebong
+80: kab-gayo-lues  # Kabupaten Gayo Lues
+81: kab-gowa  # Kabupaten Gowa
+82: kab-poso  # Kabupaten Poso
+83: kota-tanjungbalai  # Kota Tanjungbalai
+84: kab-kuningan  # Kabupaten Kuningan
+85: kab-kepahiang  # Kabupaten Kepahiang
+86: kota-banjarmasin  # Kota Banjarmasin
+87: kab-bekasi  # Kabupaten Bekasi
+88: kab-puncak-jaya  # Kabupaten Puncak Jaya
+89: kab-tegal  # Kabupaten Tegal
+90: kab-murung-raya  # Kabupaten Murung Raya
+91: kab-manokwari-selatan  # Kabupaten Manokwari Selatan
+92: kab-asmat  # Kabupaten Asmat
+93: kota-gunungsitoli  # Kota Gunungsitoli
+94: kab-majalengka  # Kabupaten Majalengka
+95: kab-enrekang  # Kabupaten Enrekang
+96: kota-tanjungpinang  # Kota Tanjungpinang
+97: kab-sikka  # Kabupaten Sikka
+98: kab-barito-kuala  # Kabupaten Barito Kuala
+99: kab-seluma  # Kabupaten Seluma
+100: kota-samarinda  # Kota Samarinda
+101: kab-raja-ampat  # Kabupaten Raja Ampat
+102: kab-kutai-barat  # Kabupaten Kutai Barat
+103: kab-mimika  # Kabupaten Mimika
+104: kab-sekadau  # Kabupaten Sekadau
+105: kab-padang-lawas  # Kabupaten Padang Lawas
+106: kab-lebak  # Kabupaten Lebak
+107: kab-tapin  # Kabupaten Tapin
+108: kab-buleleng  # Kabupaten Buleleng
+109: kab-nias-utara  # Kabupaten Nias Utara
+110: kab-humbang-hasundutan  # Kabupaten Humbang Hasundutan
+111: kab-hulu-sungai-selatan  # Kabupaten Hulu Sungai Selatan
+112: kab-kutai-kertanegara  # Kabupaten Kutai Kertanegara
+113: kab-nias  # Kabupaten Nias
+114: kab-aceh-selatan  # Kabupaten Aceh Selatan
+115: kab-belitung-timur  # Kabupaten Belitung Timur
+116: kab-pakpak-bharat  # Kabupaten Pakpak Bharat
+117: kab-bantaeng  # Kabupaten Bantaeng
+118: kab-landak  # Kabupaten Landak
+119: kab-lamongan  # Kabupaten Lamongan
+120: kab-kepulauan-sangihe  # Kabupaten Kepulauan Sangihe
+121: kab-kutai-timur  # Kabupaten Kutai Timur
+122: kab-nganjuk  # Kabupaten Nganjuk
+123: kab-sumbawa-barat  # Kabupaten Sumbawa Barat
+125: kab-tasikmalaya  # Kabupaten Tasikmalaya
+126: kota-prabumulih  # Kota Prabumulih
+127: kab-indragiri-hilir  # Kabupaten Indragiri Hilir
+128: kab-tangerang  # Kabupaten Tangerang
+129: kota-tidore-kepulauan  # Kota Tidore Kepulauan
+130: kota-cimahi  # Kota Cimahi
+131: kab-bintan  # Kabupaten Bintan
+132: kab-banyumas  # Kabupaten Banyumas
+133: kab-tapanuli-selatan  # Kabupaten Tapanuli Selatan
+134: kab-karimun  # Kabupaten Karimun
+135: kab-mentawai  # Kabupaten Mentawai
+136: kab-lahat  # Kabupaten Lahat
+137: kab-buton  # Kabupaten Buton
+138: kab-kubu-raya  # Kabupaten Kubu Raya
+139: kab-rokan-hilir  # Kabupaten Rokan Hilir
+140: kab-sidenreng-rappang  # Kabupaten Sidenreng Rappang
+141: kab-pinrang  # Kabupaten Pinrang
+142: kab-maluku-tenggara  # Kabupaten Maluku Tenggara
+143: kota-mojokerto  # Kota Mojokerto
+144: kab-bangka  # Kabupaten Bangka
+145: kab-tana-toraja  # Kabupaten Tana Toraja
+146: kab-gorontalo  # Kabupaten Gorontalo
+147: kab-kulon-progo  # Kabupaten Kulon Progo
+148: kab-pringsewu  # Kabupaten Pringsewu
+149: kab-lanny-jaya  # Kabupaten Lanny Jaya
+150: kab-bolaang-mongondow-timur  # Kabupaten Bolaang Mongondow Timur
+151: kab-mahakam-ulu  # Kabupaten Mahakam Ulu
+152: kab-bengkulu-tengah  # Kabupaten Bengkulu Tengah
+153: kab-kepulauan-talaud  # Kabupaten Kepulauan Talaud
+154: kab-kepulauan-anambas  # Kabupaten Kepulauan Anambas
+155: kab-kotawaringin-timur  # Kabupaten Kotawaringin Timur
+156: kab-buru  # Kabupaten Buru
+157: kab-aceh-tenggara  # Kabupaten Aceh Tenggara
+158: kab-blitar  # Kabupaten Blitar
+159: kab-fakfak  # Kabupaten Fakfak
+160: kota-balikpapan  # Kota Balikpapan
+161: kab-tabanan  # Kabupaten Tabanan
+162: kab-parigi-moutong  # Kabupaten Parigi Moutong
+163: kab-serang  # Kabupaten Serang
+164: kab-pegunungan-bintang  # Kabupaten Pegunungan Bintang
+165: kota-lhokseumawe  # Kota Lhokseumawe
+166: kota-banjar  # Kota Banjar
+167: kab-sukamara  # Kabupaten Sukamara
+168: kab-aceh-besar  # Kabupaten Aceh Besar
+169: kab-kotawaringin-barat  # Kabupaten Kotawaringin Barat
+170: kota-manado  # Kota Manado
+171: kab-wonosobo  # Kabupaten Wonosobo
+172: kab-pulang-pisau  # Kabupaten Pulang Pisau
+173: kota-tangerang-selatan  # Kota Tangerang Selatan
+174: kota-pagar-alam  # Kota Pagar Alam
+175: kab-gunung-mas  # Kabupaten Gunung Mas
+176: kab-ngawi  # Kabupaten Ngawi
+177: kab-kebumen  # Kabupaten Kebumen
+178: kab-alor  # Kabupaten Alor
+179: kab-manggarai  # Kabupaten Manggarai
+180: kab-halmahera-barat  # Kabupaten Halmahera Barat
+181: kab-sarolangun  # Kabupaten Sarolangun
+182: kota-sibolga  # Kota Sibolga
+183: kab-ciamis  # Kabupaten Ciamis
+184: kab-ketapang  # Kabupaten Ketapang
+185: kab-pesawaran  # Kabupaten Pesawaran
+186: kab-kepulauan-aru  # Kabupaten Kepulauan Aru
+187: kab-rote-ndao  # Kabupaten Rote Ndao
+188: kota-subulussalam  # Kota Subulussalam
+189: kab-dogiyai  # Kabupaten Dogiyai
+190: kab-teluk-bintuni  # Kabupaten Teluk Bintuni
+191: kab-purbalingga  # Kabupaten Purbalingga
+192: kab-sigi  # Kabupaten Sigi
+193: kab-sragen  # Kabupaten Sragen
+194: kab-natuna  # Kabupaten Natuna
+195: kab-paniai  # Kabupaten Paniai
+196: kab-bolaang-mongondow-selatan  # Kabupaten Bolaang Mongondow Selatan
+197: kab-pegunungan-arfak  # Kabupaten Pegunungan Arfak
+198: kab-solok  # Kabupaten Solok
+199: kab-dharmasraya  # Kabupaten Dharmasraya
+200: kota-palembang  # Kota Palembang
+201: kab-halmahera-timur  # Kabupaten Halmahera Timur
+202: kota-bandar-lampung  # Kota Bandar Lampung
+203: kab-tulang-bawang-barat  # Kabupaten Tulang Bawang Barat
+204: kota-batu  # Kota Batu
+205: kab-lampung-tengah  # Kabupaten Lampung Tengah
+206: kab-kolaka-timur  # Kabupaten Kolaka Timur
+207: kota-tangerang  # Kota Tangerang
+208: kota-baubau  # Kota Baubau
+209: kab-intan-jaya  # Kabupaten Intan Jaya
+210: kab-buton-selatan  # Kabupaten Buton Selatan
+211: kab-bangka-barat  # Kabupaten Bangka Barat
+212: kab-majene  # Kabupaten Majene
+213: kab-tanah-bumbu  # Kabupaten Tanah Bumbu
+214: kota-jayapura  # Kota Jayapura
+215: kota-madiun  # Kota Madiun
+216: kab-konawe  # Kabupaten Konawe
+217: kota-depok  # Kota Depok
+218: kab-mempawah  # Kabupaten Mempawah
+219: kab-mandailing-natal  # Kabupaten Mandailing Natal
+220: kab-simeuleu  # Kabupaten Simeuleu
+221: kab-langkat  # Kabupaten Langkat
+222: kab-purwakarta  # Kabupaten Purwakarta
+223: kota-medan  # Kota Medan
+224: kab-semarang  # Kabupaten Semarang
+225: kab-padang-lawas-utara  # Kabupaten Padang Lawas Utara
+226: kab-sinjai  # Kabupaten Sinjai
+227: kab-bengkulu-utara  # Kabupaten Bengkulu Utara
+228: kab-bolaang-mongondow  # Kabupaten Bolaang Mongondow
+229: kab-bone  # Kabupaten Bone
+230: kab-badung  # Kabupaten Badung
+231: kab-paser  # Kabupaten Paser
+232: kab-pidie  # Kabupaten Pidie
+233: kab-pemalang  # Kabupaten Pemalang
+234: kab-lombok-barat  # Kabupaten Lombok Barat
+235: kota-pekalongan  # Kota Pekalongan
+236: kab-gianyar  # Kabupaten Gianyar
+237: kab-bengkulu-selatan  # Kabupaten Bengkulu Selatan
+238: kab-lombok-utara  # Kabupaten Lombok Utara
+239: kab-sumbawa  # Kabupaten Sumbawa
+240: kab-yalimo  # Kabupaten Yalimo
+241: kota-tual  # Kota Tual
+242: kota-dumai  # Kota Dumai
+243: kota-singkawang  # Kota Singkawang
+244: kab-banjarnegara  # Kabupaten Banjarnegara
+245: kab-musi-rawas  # Kabupaten Musi Rawas
+246: kota-solok  # Kota Solok
+247: kab-maybrat  # Kabupaten Maybrat
+248: kab-malang  # Kabupaten Malang
+249: kab-buru-selatan  # Kabupaten Buru Selatan
+250: kab-empat-lawang  # Kabupaten Empat Lawang
+251: kota-banda-aceh  # Kota Banda Aceh
+252: kota-sungai-penuh  # Kota Sungai Penuh
+253: kab-konawe-selatan  # Kabupaten Konawe Selatan
+254: kab-sampang  # Kabupaten Sampang
+255: kab-tulungagung  # Kabupaten Tulungagung
+256: kota-pasuruan  # Kota Pasuruan
+257: kab-pulau-taliabu  # Kabupaten Pulau Taliabu
+258: kab-kupang  # Kabupaten Kupang
+259: kab-karang-asem  # Kabupaten Karang Asem
+260: kota-cirebon  # Kota Cirebon
+261: kab-bangkalan  # Kabupaten Bangkalan
+262: kab-kepulauan-meranti  # Kabupaten Kepulauan Meranti
+263: kab-batanghari  # Kabupaten Batanghari
+264: kab-lombok-timur  # Kabupaten Lombok Timur
+265: kab-malaka  # Kabupaten Malaka
+266: kab-lampung-barat  # Kabupaten Lampung Barat
+267: kab-ogan-komering-ulu  # Kabupaten Ogan Komering Ulu
+268: kab-aceh-tengah  # Kabupaten Aceh Tengah
+269: kab-kolaka-utara  # Kabupaten Kolaka Utara
+270: kota-kediri  # Kota Kediri
+271: kab-tuban  # Kabupaten Tuban
+272: kota-pontianak  # Kota Pontianak
+273: kab-bangka-selatan  # Kabupaten Bangka Selatan
+274: kab-mojokerto  # Kabupaten Mojokerto
+275: kab-barito-timur  # Kabupaten Barito Timur
+276: kab-banyuasin  # Kabupaten Banyuasin
+277: kab-kepulauan-siau-tagulandang-biaro  # Kabupaten Kepulauan Siau Tagulandang Biaro
+278: kab-tabalong  # Kabupaten Tabalong
+279: kab-banggai-kepulauan  # Kabupaten Banggai Kepulauan
+280: kab-banggai-laut  # Kabupaten Banggai Laut
+281: kab-waropen  # Kabupaten Waropen
+282: kab-padang-pariaman  # Kabupaten Padang Pariaman
+283: kab-lampung-timur  # Kabupaten Lampung Timur
+284: kab-aceh-barat-daya  # Kabupaten Aceh Barat Daya
+285: kab-batu-bara  # Kabupaten Batu Bara
+286: kab-mesuji  # Kabupaten Mesuji
+287: kota-cilegon  # Kota Cilegon
+288: kab-seram-bagian-timur  # Kabupaten Seram Bagian Timur
+289: kab-bengkayang  # Kabupaten Bengkayang
+290: kab-asahan  # Kabupaten Asahan
+291: kab-probolinggo  # Kabupaten Probolinggo
+292: kab-jepara  # Kabupaten Jepara
+293: kab-bombana  # Kabupaten Bombana
+294: kab-deiyai  # Kabupaten Deiyai
+295: kab-keerom  # Kabupaten Keerom
+296: kab-cianjur  # Kabupaten Cianjur
+297: kab-bandung  # Kabupaten Bandung
+298: kab-tojo-una-una  # Kabupaten Tojo Una-Una
+299: kab-sidoarjo  # Kabupaten Sidoarjo
+300: kab-lingga  # Kabupaten Lingga
+301: kab-rejang-lebong  # Kabupaten Rejang Lebong
+302: kab-muaro-jambi  # Kabupaten Muaro Jambi
+303: kab-sumenep  # Kabupaten Sumenep
+304: kab-bojonegoro  # Kabupaten Bojonegoro
+305: kab-kaur  # Kabupaten Kaur
+306: kab-simalungun  # Kabupaten Simalungun
+307: kab-malinau  # Kabupaten Malinau
+308: kota-magelang  # Kota Magelang
+309: kab-lamandau  # Kabupaten Lamandau
+310: kota-palangkaraya  # Kota Palangkaraya
+311: kab-wonogiri  # Kabupaten Wonogiri
+312: kab-sumba-barat-daya  # Kabupaten Sumba Barat Daya
+313: kota-pekanbaru  # Kota Pekanbaru
+314: kota-sukabumi  # Kota Sukabumi
+315: kab-bulungan  # Kabupaten Bulungan
+316: kab-sleman  # Kabupaten Sleman
+317: kab-tanjung-jabung-barat  # Kabupaten Tanjung Jabung Barat
+318: kab-hulu-sungai-tengah  # Kabupaten Hulu Sungai Tengah
+319: kab-jeneponto  # Kabupaten Jeneponto
+320: kab-supiori  # Kabupaten Supiori
+321: kota-pangkal-pinang  # Kota Pangkal Pinang
+322: kota-sorong  # Kota Sorong
+323: kab-kaimana  # Kabupaten Kaimana
+324: kab-bondowoso  # Kabupaten Bondowoso
+325: kota-kupang  # Kota Kupang
+326: kab-jombang  # Kabupaten Jombang
+327: kota-bontang  # Kota Bontang
+328: kab-pangkajene-dan-kepulauan  # Kabupaten Pangkajene dan Kepulauan
+329: kab-way-kanan  # Kabupaten Way Kanan
+330: kota-salatiga  # Kota Salatiga
+331: kota-banjarbaru  # Kota Banjarbaru
+332: kab-ogan-ilir  # Kabupaten Ogan Ilir
+333: kab-boyolali  # Kabupaten Boyolali
+334: kab-kolaka  # Kabupaten Kolaka
+335: kab-bogor  # Kabupaten Bogor
+336: kab-lampung-selatan  # Kabupaten Lampung Selatan
+337: kab-hulu-sungai-utara  # Kabupaten Hulu Sungai Utara
+338: kab-soppeng  # Kabupaten Soppeng
+339: kab-halmahera-utara  # Kabupaten Halmahera Utara
+340: kota-tegal  # Kota Tegal
+341: kota-semarang  # Kota Semarang
+342: kota-surakarta  # Kota Surakarta
+343: kab-seram-bagian-barat  # Kabupaten Seram Bagian Barat
+344: kab-tebo  # Kabupaten Tebo
+345: kab-bangka-tengah  # Kabupaten Bangka Tengah
+346: kab-tanah-datar  # Kabupaten Tanah Datar
+347: kab-ponorogo  # Kabupaten Ponorogo
+348: kab-sumedang  # Kabupaten Sumedang
+349: kota-langsa  # Kota Langsa
+350: kab-muara-enim  # Kabupaten Muara Enim
+351: kab-bangli  # Kabupaten Bangli
+352: kab-sanggau  # Kabupaten Sanggau
+353: kab-rokan-hulu  # Kabupaten Rokan Hulu
+354: kab-karanganyar  # Kabupaten Karanganyar
+355: kab-gunungkidul  # Kabupaten Gunungkidul
+356: kab-karawang  # Kabupaten Karawang
+357: kab-polewali-mandar  # Kabupaten Polewali Mandar
+358: kab-tapanuli-utara  # Kabupaten Tapanuli Utara
+359: kab-klungkung  # Kabupaten Klungkung
+360: kab-tulang-bawang  # Kabupaten Tulang Bawang
+361: kab-rembang  # Kabupaten Rembang
+362: kab-subang  # Kabupaten Subang
+363: kab-nunukan  # Kabupaten Nunukan
+364: kab-lima-puluh-kota  # Kabupaten Lima Puluh Kota
+365: kab-bulukumba  # Kabupaten Bulukumba
+366: kab-aceh-singkil  # Kabupaten Aceh Singkil
+367: kab-muna-barat  # Kabupaten Muna Barat
+368: kota-bekasi  # Kota Bekasi
+369: kab-kepulauan-selayar  # Kabupaten Kepulauan Selayar
+370: kab-muna  # Kabupaten Muna
+371: kota-pare-pare  # Kota Pare-Pare
+372: kab-lumajang  # Kabupaten Lumajang
+373: kota-jakarta-utara  # Kota Jakarta Utara
+374: kota-jakarta-barat  # Kota Jakarta Barat
+375: kota-jakarta-selatan  # Kota Jakarta Selatan
+376: kota-bengkulu  # Kota Bengkulu
+377: kab-manokwari  # Kabupaten Manokwari
+378: kab-mamberamo-tengah  # Kabupaten Mamberamo Tengah
+379: kab-buton-utara  # Kabupaten Buton Utara
+380: kota-palopo  # Kota Palopo
+381: kota-kendari  # Kota Kendari
+382: kab-indramayu  # Kabupaten Indramayu
+383: kab-cirebon  # Kabupaten Cirebon
+384: kab-sambas  # Kabupaten Sambas
+385: kab-pulau-morotai  # Kabupaten Pulau Morotai
+386: kab-ogan-komering-ulu-selatan  # Kabupaten Ogan Komering Ulu Selatan
+387: kota-jakarta-timur  # Kota Jakarta Timur
+388: kab-teluk-wondama  # Kabupaten Teluk Wondama
+389: kab-yahukimo  # Kabupaten Yahukimo
+390: kab-bandung-barat  # Kabupaten Bandung Barat
+391: kab-nabire  # Kabupaten Nabire
+392: kota-padang  # Kota Padang
+393: kab-luwu-utara  # Kabupaten Luwu Utara
+394: kab-ende  # Kabupaten Ende
+395: kab-toraja-utara  # Kabupaten Toraja utara
+396: kab-garut  # Kabupaten Garut
+397: kab-sabu-raijua  # Kabupaten Sabu Raijua
+398: kab-pidie-jaya  # Kabupaten Pidie Jaya
+399: kab-bungo  # Kabupaten Bungo
+400: kota-tebing-tinggi  # Kota Tebing Tinggi
+401: kab-katingan  # Kabupaten Katingan
+402: kab-indragiri-hulu  # Kabupaten Indragiri Hulu
+403: kab-sukoharjo  # Kabupaten Sukoharjo
+404: kab-nias-barat  # Kabupaten Nias Barat
+405: kab-manggarai-timur  # Kabupaten Manggarai Timur
+406: kota-palu  # Kota Palu
+407: kab-melawi  # Kabupaten Melawi
+408: kab-konawe-utara  # Kabupaten Konawe Utara
+409: kab-purworejo  # Kabupaten Purworejo
+410: kab-batang  # Kabupaten Batang
+411: kab-brebes  # Kabupaten Brebes
+412: kab-nias-selatan  # Kabupaten Nias Selatan
+413: kab-kepulauan-yapen  # Kabupaten Kepulauan Yapen
+414: kab-belu  # Kabupaten Belu
+415: kab-balangan  # Kabupaten Balangan
+416: kab-siak  # Kabupaten Siak
+417: kota-binjai  # Kota Binjai
+418: kab-bolaang-mongondow-utara  # Kabupaten Bolaang Mongondow Utara
+419: kab-serdang-bedagai  # Kabupaten Serdang Bedagai
+420: kab-demak  # Kabupaten Demak
+421: kab-lombok-tengah  # Kabupaten Lombok Tengah
+422: kab-pangandaran  # Kabupaten Pangandaran
+423: kab-buol  # Kabupaten Buol
+424: kab-deli-serdang  # Kabupaten Deli Serdang
+425: kab-timor-tengah-selatan  # Kabupaten Timor Tengah Selatan
+426: kab-tanjung-jabung-timur  # Kabupaten Tanjung Jabung Timur
+427: kab-mamuju-utara  # Kabupaten Mamuju Utara
+428: kota-denpasar  # Kota Denpasar
+429: kota-batam  # Kota Batam
+430: kab-jayawijaya  # Kabupaten Jayawijaya
+431: kab-kerinci  # Kabupaten Kerinci
+432: kota-pematang-siantar  # Kota Pematang Siantar
+433: kab-minahasa  # Kabupaten Minahasa
+434: kota-blitar  # Kota Blitar
+435: kab-kepulauan-seribu  # Kabupaten Kepulauan Seribu
+436: kab-berau  # Kabupaten Berau
+437: kab-solok-selatan  # Kabupaten Solok Selatan
+438: kab-morowali  # Kabupaten Morowali
+439: kab-bima  # Kabupaten Bima
+440: kab-kudus  # Kabupaten Kudus
+442: kab-kapuas  # Kabupaten Kapuas
+443: kab-tanah-laut  # Kabupaten Tanah Laut
+444: kab-seruyan  # Kabupaten Seruyan
+445: kab-maluku-tenggara-barat  # Kabupaten Maluku Tenggara Barat
+446: kota-surabaya  # Kota Surabaya
+447: kab-toba-samosir  # Kabupaten Toba Samosir
+448: kab-sarmi  # Kabupaten Sarmi
+449: kab-pamekasan  # Kabupaten Pamekasan
+450: kab-wakatobi  # Kabupaten Wakatobi
+451: kab-tambrauw  # Kabupaten Tambrauw
+452: kab-luwu  # Kabupaten Luwu
+453: kab-kampar  # Kabupaten Kampar
+454: kota-sawahlunto  # Kota Sawahlunto
+455: kab-boalemo  # Kabupaten Boalemo
+456: kota-tasikmalaya  # Kota Tasikmalaya
+457: kab-wajo  # Kabupaten Wajo
+458: kab-tanggamus  # Kabupaten Tanggamus
+459: kab-barito-utara  # Kabupaten Barito Utara
+460: kab-tapanuli-tengah  # Kabupaten Tapanuli Tengah
+461: kab-dairi  # Kabupaten Dairi
+462: kota-bogor  # Kota Bogor
+463: kab-ogan-komering-ilir  # Kabupaten Ogan Komering Ilir
+464: kota-bitung  # Kota Bitung
+465: kab-minahasa-tenggara  # Kabupaten Minahasa Tenggara
+466: kab-donggala  # Kabupaten Donggala
+467: kab-pesisir-barat  # Kabupaten Pesisir Barat
+468: kota-sabang  # Kota Sabang
+469: kab-magelang  # Kabupaten Magelang
+470: kab-mamasa  # Kabupaten Mamasa
+471: kab-cilacap  # Kabupaten Cilacap
+472: kab-kotabaru  # Kabupaten Kotabaru
+473: kab-madiun  # Kabupaten Madiun
+474: kab-aceh-barat  # Kabupaten Aceh Barat
+475: kota-jakarta-pusat  # Kota Jakarta Pusat
+476: kab-jayapura  # Kabupaten Jayapura
+477: kota-probolinggo  # Kota Probolinggo
+478: kab-labuhan-batu  # Kabupaten Labuhan Batu
+479: kab-ngada  # Kabupaten Ngada
+480: kab-penukal-abab-lematang-ilir  # Kabupaten Penukal Abab Lematang Ilir
+481: kab-aceh-utara  # Kabupaten Aceh Utara
+482: kota-ambon  # Kota Ambon
+483: kab-sorong  # Kabupaten Sorong
+484: kab-luwu-timur  # Kabupaten Luwu Timur
+485: kab-temanggung  # Kabupaten Temanggung
+486: kab-bengkalis  # Kabupaten Bengkalis
+487: kab-bantul  # Kabupaten Bantul
+488: kab-penajam-paser-utara  # Kabupaten Penajam Paser Utara
+489: kab-kendal  # Kabupaten Kendal
+490: kota-bukittinggi  # Kota Bukittinggi
+491: kab-klaten  # Kabupaten Klaten
+492: kab-jember  # Kabupaten Jember
+493: kab-minahasa-utara  # Kabupaten Minahasa Utara
+494: kota-bima  # Kota Bima
+495: kab-toli-toli  # Kabupaten Toli-Toli
+496: kab-sintang  # Kabupaten Sintang
+497: kab-pasaman  # Kabupaten Pasaman
+498: kab-lampung-utara  # Kabupaten Lampung Utara
+499: kab-merauke  # Kabupaten Merauke
+500: kab-dompu  # Kabupaten Dompu
+501: kab-bone-bolango  # Kabupaten Bone Bolango
+502: kab-minahasa-selatan  # Kabupaten Minahasa Selatan
+503: kab-banyuwangi  # Kabupaten Banyuwangi
+504: kab-nagekeo  # Kabupaten Nagekeo
+505: kab-buton-tengah  # Kabupaten Buton Tengah
+506: kab-boven-digoel  # Kabupaten Boven Digoel
+507: kab-samosir  # Kabupaten Samosir
+508: kab-timor-tengah-utara  # Kabupaten Timor Tengah Utara
+509: kab-kuantan-singingi  # Kabupaten Kuantan Singingi
+510: kab-sorong-selatan  # Kabupaten Sorong Selatan
+511: kab-halmahera-selatan  # Kabupaten Halmahera Selatan
+512: kab-banggai  # Kabupaten Banggai
+513: kota-bandung  # Kota Bandung
+514: kab-mappi  # Kabupaten Mappi
+515: kab-pohuwato  # Kabupaten Pohuwato
+516: kab-pacitan  # Kabupaten Pacitan
+517: kab-aceh-timur  # Kabupaten Aceh Timur
+518: kota-kotamobagu  # Kota Kotamobagu
+519: kab-mukomuko  # Kabupaten Mukomuko
+520: kab-maluku-tengah  # Kabupaten Maluku Tengah
+521: kab-belitung  # Kabupaten Belitung
+522: kab-kepulauan-sula  # Kabupaten Kepulauan Sula
+523: kab-gorontalo-utara  # Kabupaten Gorontalo Utara
+524: kota-payakumbuh  # Kota Payakumbuh
+525: kab-pandeglang  # Kabupaten Pandeglang
+526: kab-flores-timur  # Kabupaten Flores Timur
+527: kab-pesisir-selatan  # Kabupaten Pesisir Selatan
+528: kab-trenggalek  # Kabupaten Trenggalek
+529: kab-mamuju-tengah  # Kabupaten Mamuju Tengah
+530: kab-aceh-jaya  # Kabupaten Aceh Jaya
+531: kota-makassar  # Kota Makassar
+532: kab-morowali-utara  # Kabupaten Morowali Utara
+533: kab-takalar  # Kabupaten Takalar
+534: kab-labuhanbatu-utara  # Kabupaten Labuhanbatu Utara
+535: kab-ogan-komering-ulu-timur  # Kabupaten Ogan Komering Ulu Timur
+536: kota-ternate  # Kota Ternate
+537: kab-pasuruan  # Kabupaten Pasuruan
+538: kab-jembrana  # Kabupaten Jembrana
+539: kab-puncak  # Kabupaten Puncak
+540: kota-yogyakarta  # Kota Yogyakarta
+541: kab-biak-numfor  # Kabupaten Biak Numfor
+542: kab-pati  # Kabupaten Pati
+543: kab-nduga  # Kabupaten Nduga
+544: kota-tomohon  # Kota Tomohon
+545: kota-jambi  # Kota Jambi
+546: kab-nagan-raya  # Kabupaten Nagan Raya
+547: kab-barru  # Kabupaten Barru
+548: kab-grobogan  # Kabupaten Grobogan
+549: kab-manggarai-barat  # Kabupaten Manggarai Barat
+550: kab-konawe-kepulauan  # Kabupaten Konawe Kepulauan
+551: kab-magetan  # Kabupaten Magetan
+552: kota-lubuk-linggau  # Kota Lubuk Linggau
+553: kab-kayong-utara  # Kabupaten Kayong Utara
+554: kota-pariaman  # Kota Pariaman
+646: kab-pasangkayu  # Kabupaten Pasangkayu
+707: prov-papua-barat-daya  # Provinsi Papua Barat Daya
+708: prov-papua-selatan  # Provinsi Papua Selatan
+709: prov-papua-tengah  # Provinsi Papua Tengah
+710: prov-papua-pegunungan  # Provinsi Papua Pegunungan
