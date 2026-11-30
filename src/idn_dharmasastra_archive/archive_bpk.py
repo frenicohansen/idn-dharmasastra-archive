@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,8 +41,41 @@ PAGE_SIZE = 10   # regulations on a page of BPK's listing
 TYPE_TITLE = bpk.JENIS_TITLE
 
 
-def item_for(jenis: str, year: str) -> str:
-    return f"peraturan-indonesia-{jenis}-{year}"
+MAX_FILES = 9000   # archive.org advises fewer than 10,000 files an item
+_items: dict[str, dict] = {}
+
+
+def item_info(item: str) -> dict:
+    """archive.org's view of an item, read once per run: ``dark`` (taken offline) and ``files``
+    (how many it holds; 0 for an item that does not exist yet)."""
+    if item not in _items:
+        with urllib.request.urlopen(f"https://archive.org/metadata/{item}", timeout=60) as r:
+            meta = json.load(r)
+        _items[item] = {"dark": bool(meta.get("is_dark")), "files": int(meta.get("files_count") or 0)}
+    return _items[item]
+
+
+def pick_item(jenis: str, year: str, count: int = 1) -> str:
+    """The archive.org item for a type and year: peraturan-indonesia-<jenis>-<year>, or its
+    -part2, -part3, ... once the one before cannot take ``count`` more files."""
+    base = f"peraturan-indonesia-{jenis}-{year}"
+    part = 1
+    while True:
+        item = base if part == 1 else f"{base}-part{part}"
+        info = item_info(item)
+        if info["dark"] or info["files"] + count <= MAX_FILES:
+            return item
+        part += 1
+
+
+def item_is_dark(item: str) -> bool:
+    """True when archive.org took the item offline ("Access Denied - This item has been taken
+    offline"): every upload to it is refused, so its regulations are left alone, unmapped."""
+    info = item_info(item)
+    if info["dark"] and not info.get("reported"):
+        info["reported"] = True
+        print(f"skip {item}: taken offline by archive.org; its regulations stay unmapped", flush=True)
+    return info["dark"]
 
 
 def mapped(jenis: str) -> tuple[set[str], set[str]]:
@@ -111,7 +147,7 @@ def repair_pdf(pdf: Path) -> None:
 def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str, set[str]]:
     """Upload all PDFs of a regulation in one batch; returns (item, repaired_keys)."""
     global _last_ia_upload
-    item = item_for(jenis, year)
+    item = pick_item(jenis, year, len(files_map))
     metadata = {
         "title": f"Peraturan Indonesia: {TYPE_TITLE[jenis]} Tahun {year}",
         "creator": "Pemerintah Republik Indonesia",
@@ -122,6 +158,8 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
         "subject": ["peraturan perundang-undangan", "hukum indonesia", TYPE_TITLE[jenis].lower(),
                     jenis, f"tahun {year}"],
     }
+    if part := re.search(r"-part(\d+)$", item):
+        metadata["title"] += f" (Bagian {part[1]})"
     repaired_keys: set[str] = set()
     for attempt in range(1, 6):
         elapsed = time.monotonic() - _last_ia_upload
@@ -142,10 +180,14 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
             _last_ia_upload = time.monotonic()
             if not all(r.status_code in (200, None) for r in responses):
                 raise RuntimeError(f"{item}: upload rejected ({[r.status_code for r in responses]})")
+            item_info(item)["files"] += len(files_map)
             return item, repaired_keys
         except Exception as e:
             _last_ia_upload = time.monotonic()
             msg = str(e)
+            if "taken offline" in msg:
+                item_info(item)["dark"] = True   # taken down while we were uploading: leave the rest of its year
+                raise
             if REJECTED_SYNTAX in msg:
                 any_repaired = False
                 for k, p in files_map.items():
@@ -166,6 +208,9 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
 
 def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) -> list[str]:
     detail_url = BASE + listing.path
+    # the listing path names the year (/Details/4947/pp-no-29-tahun-2009): no request for a dead item
+    if (m := re.search(r"-tahun-(\d{4})$", listing.path)) and item_is_dark(pick_item(jenis, m[1])):
+        return []
     d = bpk.parse_detail(session.get(listing.path).text)
     if not d["meta"].get("Nomor"):
         return [f"skip {listing.path}: no metadata"]
