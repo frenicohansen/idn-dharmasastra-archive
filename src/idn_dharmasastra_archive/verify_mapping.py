@@ -45,7 +45,7 @@ def main() -> int:
     folders = [MAPPING / args.jenis] if args.jenis else sorted(MAPPING.glob("*"))
     todo: dict[str, list[tuple[Path, dict]]] = defaultdict(list)
     for folder in folders:
-        for path in sorted(folder.glob("*.yaml")):
+        for path in sorted(folder.rglob("*.yaml")):
             entry = yaml.safe_load(path.read_text())
             if "verified_at" not in entry:
                 todo[entry["archive_item"]].append((path, entry))
@@ -70,7 +70,7 @@ def main() -> int:
 
     deleted = 0
     if args.delete_missing and bad_regulations:
-        for path in sorted(MAPPING.glob("*/*.yaml")):
+        for path in sorted(MAPPING.rglob("*.yaml")):
             if yaml.safe_load(path.read_text())["bpk_detail_url"] in bad_regulations:
                 print(f"DELETED {path.stem}: will be uploaded again by archive-bpk")
                 path.unlink()

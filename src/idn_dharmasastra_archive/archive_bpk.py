@@ -78,10 +78,18 @@ def item_is_dark(item: str) -> bool:
     return info["dark"]
 
 
+def mapping_file(jenis: str, file_id: str) -> Path:
+    """data/mapping/<jenis>/<year>/<id>.yaml (the year is the third part of the id, uu_4_2009).
+    Files of the flat layout, data/mapping/<jenis>/<id>.yaml, are still read."""
+    parts = file_id.split("_")
+    year = parts[2] if len(parts) > 2 and re.fullmatch(r"\d{4}", parts[2]) else "other"
+    return MAPPING / jenis / year / f"{file_id}.yaml"
+
+
 def mapped(jenis: str) -> tuple[set[str], set[str]]:
     """(ids, BPK detail URLs) already in the mapping."""
     ids, urls = set(), set()
-    for p in (MAPPING / jenis).glob("*.yaml"):
+    for p in (MAPPING / jenis).rglob("*.yaml"):
         ids.add(p.stem)
         urls.add(yaml.safe_load(p.read_text())["bpk_detail_url"])
     return ids, urls
@@ -256,10 +264,10 @@ def process(session, listing, jenis: str, only: set[str], done_ids: set[str]) ->
                 "uploaded_at": datetime.now(UTC).isoformat(timespec="seconds"),
             }))
     # written only once every PDF of the regulation is up, so a crash re-does the whole regulation
-    (MAPPING / jenis).mkdir(parents=True, exist_ok=True)
     for file_id, entry in entries:
-        (MAPPING / jenis / f"{file_id}.yaml").write_text(
-            yaml.safe_dump(entry, sort_keys=False, allow_unicode=True))
+        path = mapping_file(jenis, file_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(entry, sort_keys=False, allow_unicode=True))
     return [f"ok   {e[0]} -> {e[1]['archive_url']}" for e in entries]
 
 
