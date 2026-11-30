@@ -28,7 +28,7 @@ from pathlib import Path
 import internetarchive
 import yaml
 from . import peraturan_bpk as bpk
-from .bpk_session import BASE, Session
+from .bpk_session import BASE, Challenged, Session
 
 MAPPING = Path("data/mapping")
 TYPE_TITLE = bpk.JENIS_TITLE
@@ -181,39 +181,42 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="stop after N regulations uploaded (0 = all)")
     ap.add_argument("--only", default="", help="comma-separated ids (uu_4_2009,...): just these")
     ap.add_argument("--budget-minutes", type=float, default=0,
-                    help="stop starting new regulations after this long (0 = no limit); "
-                         "sets output left=yes in $GITHUB_OUTPUT so the workflow can chain")
+                    help="stop starting new regulations after this long (0 = no limit)")
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between BPK requests")
     args = ap.parse_args()
 
     only = {i for i in args.only.split(",") if i}
     done_ids, done_urls = mapped(args.jenis)
     session = Session(delay=args.delay, state=Path(os.environ.get("BPK_STATE_FILE", "bpk-state.json")))
-    uploaded, left = 0, False
+    uploaded, left, blocked = 0, False, False
     deadline = time.monotonic() + args.budget_minutes * 60
-    for listing in bpk.listings(session, args.jenis):
-        if BASE + listing.path in done_urls:
-            continue
-        if args.budget_minutes and time.monotonic() >= deadline:
-            left = True
-            break
-        try:
-            lines = process(session, listing, args.jenis, only, done_ids)
-        except Exception as e:
-            if type(e).__name__ == "Challenged":
-                print(f"STOP Cloudflare: {e}")
-                return 1
-            print(f"FAIL {listing.path}: {type(e).__name__}: {e}")
-            continue
-        print("\n".join(lines), flush=True)
-        uploaded += sum(l.startswith("ok") for l in lines) > 0
-        if args.limit and uploaded >= args.limit:
-            break
-    print(f"done {uploaded} regulation(s)" + ("; out of time, work left" if left else ""))
+    try:
+        for listing in bpk.listings(session, args.jenis):
+            if BASE + listing.path in done_urls:
+                continue
+            if args.budget_minutes and time.monotonic() >= deadline:
+                left = True
+                break
+            try:
+                lines = process(session, listing, args.jenis, only, done_ids)
+            except Challenged:
+                raise
+            except Exception as e:
+                print(f"FAIL {listing.path}: {type(e).__name__}: {e}")
+                continue
+            print("\n".join(lines), flush=True)
+            uploaded += sum(l.startswith("ok") for l in lines) > 0
+            if args.limit and uploaded >= args.limit:
+                break
+    except Challenged as e:
+        print(f"STOP Cloudflare: {e}")
+        left = blocked = True
+    print(f"done {uploaded} regulation(s)" + ("; work left" if left else ""))
+    # for the workflow: it starts the next run while work is left (out of time, or Cloudflare)
     if out := os.environ.get("GITHUB_OUTPUT"):
         with open(out, "a") as f:
             f.write(f"uploaded={uploaded}\nleft={'yes' if left else 'no'}\n")
-    return 0
+    return 1 if blocked else 0
 
 
 if __name__ == "__main__":

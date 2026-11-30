@@ -4,7 +4,9 @@ name: Archive BPK PDFs
 # the mapping (BPK url -> archive.org url) to data/mapping/<jenis>/<id>.yaml. Ids follow
 # <jenis>_<nomor>_<tahun> (uu_4_2009). Regulations already mapped are skipped, so runs resume.
 # A run is stopped at 6 h (GitHub's limit for a job); this one stops starting new regulations
-# after 5 h 25 min, commits, and starts the next run itself while work is left.
+# after 5 h 25 min, commits, and starts the next run itself while work is left. The same when
+# Cloudflare blocks BPK (a new run starts with a fresh browser); after 5 such runs in a row
+# without uploading anything it stops, so a lasting block does not loop forever.
 on:
   workflow_dispatch:
     inputs:
@@ -19,6 +21,9 @@ on:
       only:
         description: "Just these ids, comma-separated (e.g. uu_4_2009,uu_31_1999)"
         default: ""
+      stalled:
+        description: "Set by the workflow itself: runs in a row that ended without uploading anything"
+        default: "0"
 
 permissions:
   contents: write
@@ -57,6 +62,7 @@ jobs:
           JENIS: ${{ inputs.jenis }}
           LIMIT: ${{ inputs.limit }}
           ONLY: ${{ inputs.only }}
+          STALLED: ${{ inputs.stalled || '0' }}
           LEFT: ${{ steps.archive.outputs.left }}
           UPLOADED: ${{ steps.archive.outputs.uploaded }}
           GH_TOKEN: ${{ github.token }}
@@ -71,9 +77,15 @@ jobs:
               sleep $((i * 20))
             done
           fi
-          # Out of time with work left, and this run got something done (not stuck on errors):
-          # start the next run with the same inputs.
-          if [ "$LEFT" = yes ] && [ "${UPLOADED:-0}" -gt 0 ] && [ -z "$ONLY" ]; then
-            echo "Time is up with work left: starting the next run" | tee -a "$GITHUB_STEP_SUMMARY"
-            gh workflow run archive-bpk.yml --ref "$GITHUB_REF_NAME" -f jenis="$JENIS" -f limit="$LIMIT"
+          # Work left (out of time, or Cloudflare stopped the run): start the next run with the same
+          # inputs. Runs that uploaded nothing are counted, and the chain ends after 5 in a row.
+          if [ "$LEFT" = yes ] && [ -z "$ONLY" ]; then
+            stalled=0
+            [ "${UPLOADED:-0}" -gt 0 ] || stalled=$((STALLED + 1))
+            if [ "$stalled" -lt 5 ]; then
+              echo "Work left: starting the next run (runs without progress in a row: $stalled)" | tee -a "$GITHUB_STEP_SUMMARY"
+              gh workflow run archive-bpk.yml --ref "$GITHUB_REF_NAME" -f jenis="$JENIS" -f limit="$LIMIT" -f stalled="$stalled"
+            else
+              echo "::error::5 runs in a row uploaded nothing (Cloudflare?); not starting another"
+            fi
           fi
