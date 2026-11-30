@@ -25,7 +25,7 @@ regulation with several PDFs gets `uu_4_2009_2`, `uu_4_2009_3`, …
 
 | What | Where |
 |---|---|
-| archive.org item (one per type and year; `-part2`, `-part3`, … once one holds 9,000 files) | `peraturan-indonesia-<jenis>-<tahun>` |
+| archive.org item (one per type and year) | `peraturan-indonesia-<jenis>-<tahun>` |
 | file in the item | `<id>.pdf` |
 | download URL | `https://archive.org/download/peraturan-indonesia-<jenis>-<tahun>/<id>.pdf` |
 | mapping | `data/mapping/<jenis>/<tahun>/<id>.yaml` |
