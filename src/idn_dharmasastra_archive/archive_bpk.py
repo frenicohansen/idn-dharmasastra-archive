@@ -107,9 +107,11 @@ def catalog(session, jenis: str, entity: int | None = None, region: str | None =
             items = new + items
             yield from new
         yield from saved
-        page = max(1, len(items) // PAGE_SIZE)  # one page back: what is known is skipped
+        page = first = max(1, len(items) // PAGE_SIZE)  # one page back: what is known is skipped
         while not complete and (fetched := fetch_page(session, jenis, page, entity)):
             fresh = [i for i in fetched if i.path not in known]
+            if not fresh and page > first:      # past the end BPK may repeat a page instead of an empty one
+                break
             known |= {i.path for i in fresh}
             items += fresh
             yield from fresh
@@ -284,6 +286,7 @@ def main() -> int:
             sys.exit(f"unknown jenis {args.jenis!r}; try 'all' or e.g. peraturan-menteri-keuangan")
         regions = bpk.load_regions()
         for jenis in (every_jenis() if args.jenis == "all" else [args.jenis]):
+            print(f"== {jenis}", flush=True)
             done = mapped(jenis)
             done_urls = set(done.values())
             # a regional type is walked one region at a time (BPK's entitas filter)
