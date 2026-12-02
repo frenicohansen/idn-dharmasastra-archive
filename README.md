@@ -34,6 +34,7 @@ A mapping file:
 
 ```yaml
 id: uu_4_2009
+bpk_id: 38578   # the number in bpk_detail_url; the PDFs of one regulation share it
 bpk_detail_url: https://peraturan.bpk.go.id/Details/38578/uu-no-4-tahun-2009
 bpk_url: https://peraturan.bpk.go.id/Download/...
 bpk_filename: ...
