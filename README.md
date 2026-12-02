@@ -67,6 +67,7 @@ https://github.com/frenicohansen/idn-dharmasastra-archive/releases/latest/downlo
 ```
 
 One JSON object per line: `id`, `jenis`, `nomor`, `tahun`, `part` (1, or 2 for `<id>_2`, …),
+`bpk_id` (the number in the detail URL; every PDF of a regulation shares it, so group by it),
 `bpk_detail_url` (the regulation's page on BPK, the lookup key), `bpk_url` (the PDF on BPK, where
 it came from; it may stop working, so do not rely on it staying live), `bpk_filename`,
 `archive_url`, `sha256`, `bytes`, `verified` (checked on archive.org). `SHA256SUMS` is in the release too.

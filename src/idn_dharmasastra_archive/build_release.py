@@ -5,9 +5,10 @@ Writes to the output directory (default `dist`):
   mapping-<jenis>.jsonl.gz  the same, one file per type of regulation
   SHA256SUMS
 
-Line: id, jenis, nomor, tahun, part, bpk_detail_url, bpk_url, bpk_filename, archive_url, sha256,
+Line: id, jenis, nomor, tahun, part, bpk_id, bpk_detail_url, bpk_url, bpk_filename, archive_url, sha256,
 bytes, verified (true when the file was checked on archive.org). `part` is 1 for a regulation's
-first PDF, 2 for `<id>_2`, ...
+first PDF, 2 for `<id>_2`, ... `bpk_id` is the number in the detail URL (/Details/<bpk_id>/...):
+the PDFs of one regulation share it.
 
 Usage: build-release [outdir]
 """
@@ -37,6 +38,7 @@ def line(path: Path) -> dict:
         "nomor": m["nomor"] if m else None,
         "tahun": int(m["tahun"]) if m else None,
         "part": int(m["part"] or 1) if m else 1,
+        "bpk_id": int(re.search(r"/Details/(\d+)", e["bpk_detail_url"])[1]),
         "bpk_detail_url": e["bpk_detail_url"],
         "bpk_url": e["bpk_url"],
         "bpk_filename": e["bpk_filename"],
