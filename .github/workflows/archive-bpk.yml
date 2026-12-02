@@ -19,6 +19,10 @@ on:
       only:
         description: "Just these ids, comma-separated (e.g. uu_4_2009,uu_31_1999)"
         default: ""
+      rescan:
+        description: "Walk BPK's whole listing again, to find regulations added in the middle of it (slow; the chained runs do not repeat it)"
+        type: boolean
+        default: false
       stalled:
         description: "Set by the workflow itself: runs in a row that ended without uploading anything"
         default: "0"
@@ -53,8 +57,9 @@ jobs:
           JENIS: ${{ inputs.jenis }}
           LIMIT: ${{ inputs.limit }}
           ONLY: ${{ inputs.only }}
+          RESCAN: ${{ inputs.rescan && '--rescan' || '' }}
         run: |
-          xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 --only "$ONLY" | tee -a "$GITHUB_STEP_SUMMARY"
+          xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 --only "$ONLY" $RESCAN | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Commit mapping
         if: always()   # keep what was uploaded even when the run failed or timed out
         env:

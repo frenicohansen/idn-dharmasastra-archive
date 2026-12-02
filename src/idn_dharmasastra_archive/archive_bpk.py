@@ -82,7 +82,8 @@ def fetch_page(session, jenis: str, page: int, entity: int | None = None) -> lis
     return bpk.parse_listing(session.get(f"/Search?jenis={bpk.JENIS_ID[jenis]}{where}&p={page}").text)
 
 
-def catalog(session, jenis: str, entity: int | None = None, region: str | None = None) -> Iterator[Listing]:
+def catalog(session, jenis: str, entity: int | None = None, region: str | None = None,
+            rescan: bool = False) -> Iterator[Listing]:
     """Every regulation of ``jenis`` on BPK, newest first, without walking the pages again.
 
     Walking BPK's listing costs ~3 s a page, and it used to start from page 1 on every run just
@@ -90,9 +91,12 @@ def catalog(session, jenis: str, entity: int | None = None, region: str | None =
     so far are kept in data/listing/<jenis>.txt, one detail path per line in listing order. A run
     reads the front of the listing for new regulations, yields the saved ones, then goes on
     walking where the last run stopped. The file is saved when the generator ends, however
-    it ends."""
+    it ends.
+
+    ``rescan`` walks the whole listing again from page 1 instead of trusting the saved file: it
+    finds regulations that BPK added in the middle of the list, and drops removed ones."""
     path = LISTING / f"{jenis}.txt" if not region else LISTING / jenis / f"{region}.txt"
-    lines = path.read_text().split() if path.exists() else []
+    lines = path.read_text().split() if path.exists() and not rescan else []
     complete = "#complete" in lines   # the walk reached the end once: only the front is read again
     items = [Listing(p, int(p.split("/")[2])) for p in lines if p != "#complete"]
     known = {i.path for i in items}
@@ -272,6 +276,8 @@ def main() -> int:
     ap.add_argument("--only", default="", help="comma-separated ids (uu_4_2009,...): just these")
     ap.add_argument("--budget-minutes", type=float, default=0,
                     help="stop starting new regulations after this long (0 = no limit)")
+    ap.add_argument("--rescan", action="store_true",
+                    help="walk the listing of BPK again from page 1, not just its front (finds late additions)")
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between BPK requests")
     args = ap.parse_args()
 
@@ -292,7 +298,7 @@ def main() -> int:
             # a regional type is walked one region at a time (BPK's entitas filter)
             scopes = list(regions.items()) if jenis in bpk.REGIONAL else [(None, None)]
             for entity, region in scopes:
-                for listing in catalog(session, jenis, entity, region):
+                for listing in catalog(session, jenis, entity, region, args.rescan):
                     if BASE + listing.path in done_urls:
                         continue
                     if args.budget_minutes and time.monotonic() >= deadline:
