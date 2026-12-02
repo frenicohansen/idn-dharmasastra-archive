@@ -56,6 +56,25 @@ Actions → *Archive BPK PDFs* → Run workflow.
 
 Try `only=uu_4_2009`, `limit=1` first.
 
+## Using the mapping from another repo
+
+Actions → *Release mapping* → Run workflow (when an *Archive BPK PDFs* chain has finished) publishes
+the mapping as a GitHub release tagged with the date. Always the newest:
+
+```
+https://github.com/frenicohansen/idn-dharmasastra-archive/releases/latest/download/mapping.jsonl.gz
+https://github.com/frenicohansen/idn-dharmasastra-archive/releases/latest/download/mapping-uu.jsonl.gz   # one type
+```
+
+One JSON object per line: `id`, `jenis`, `nomor`, `tahun`, `part` (1, or 2 for `<id>_2`, …),
+`bpk_detail_url` (the regulation's page on BPK, the lookup key), `bpk_url` (the PDF on BPK, where
+it came from; it may stop working, so do not rely on it staying live), `bpk_filename`,
+`archive_url`, `sha256`, `bytes`, `verified` (checked on archive.org). `SHA256SUMS` is in the release too.
+
+```
+curl -sL .../releases/latest/download/mapping.jsonl.gz | zcat | jq -r 'select(.verified) | .archive_url'
+```
+
 ## License
 
 See [LICENSE](LICENSE).
