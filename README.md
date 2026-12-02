@@ -53,6 +53,7 @@ Actions → *Archive BPK PDFs* → Run workflow.
 |---|---|
 | `jenis` | `uu`, `perppu`, `pp`, `perpres`, the regional `perda`, `perbup`, `pergub`, `perwali`, `qanun`, `perdasus-papua`, `perda-istimewa`, any other type of BPK's *Jenis* page as lowercase words with dashes (`peraturan-menteri-keuangan`), or `all` (the regional ones come last) |
 | `limit` | max regulations to upload (0 = all; runs chain by themselves) |
+| `rescan` | walk BPK's whole listing again (slow, ~3 s a page), to find regulations added in the middle of it; a normal run only reads the front and what is new. Chained runs do not repeat it |
 | `only` | just these ids, comma-separated (e.g. `uu_4_2009,uu_31_1999`); never chains |
 
 Try `only=uu_4_2009`, `limit=1` first.
