@@ -1927,3 +1927,4 @@
 /Details/25391/uu-no-2-tahun-1946
 /Details/25029/uu-no-1-tahun-1946
 /Details/25025/uu-no-1-tahun-1945
+#complete
