@@ -38,7 +38,7 @@ def line(path: Path) -> dict:
         "nomor": m["nomor"] if m else None,
         "tahun": int(m["tahun"]) if m else None,
         "part": int(m["part"] or 1) if m else 1,
-        "bpk_id": int(re.search(r"/Details/(\d+)", e["bpk_detail_url"])[1]),
+        "bpk_id": e["bpk_id"],
         "bpk_detail_url": e["bpk_detail_url"],
         "bpk_url": e["bpk_url"],
         "bpk_filename": e["bpk_filename"],

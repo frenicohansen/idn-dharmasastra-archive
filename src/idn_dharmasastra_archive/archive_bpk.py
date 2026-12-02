@@ -237,6 +237,7 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
             uploaded = pdf.read_bytes()   # what archive.org has: differs from BPK's when repaired
             entries.append((file_id, {
                 "id": file_id,
+                "bpk_id": int(re.search(r"/Details/(\d+)", detail_url)[1]),   # shared by the PDFs of a regulation
                 "bpk_detail_url": detail_url,
                 "bpk_url": f["url"],
                 "bpk_filename": f["filename"],
