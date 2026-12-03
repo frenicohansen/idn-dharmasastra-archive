@@ -11,6 +11,9 @@ on:
         description: "Sites to try, space-separated"
         default: "https://peraturan.go.id https://www.jdihn.go.id https://jdih.kemenkeu.go.id https://jdih.pu.go.id https://jdih.kemenkes.go.id https://jdih.ojk.go.id"
 
+      slugs:
+        description: "File in the repo with BPK slugs (one per line): check whether peraturan.go.id has /files/<slug>.pdf"
+        default: ""
       fetch:
         description: "Pages to save through the tunnel (space-separated URLs), uploaded as the artifact 'pages'"
         default: ""
@@ -21,8 +24,9 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v5
       - name: Start the tunnel
         env:
           WG_CONF: ${{ secrets.WG_CONF }}
@@ -55,12 +59,30 @@ jobs:
             printf '%s -> ' "$u"
             curl -s -o /dev/null -m 15 -A "Mozilla/5.0" -w '%{http_code}\n' "$u" || echo "no answer"
           done
+      - name: Does peraturan.go.id have a PDF for these BPK slugs?
+        if: inputs.slugs != ''
+        env:
+          SLUGS: ${{ inputs.slugs }}
+        run: |
+          mkdir -p pages
+          while read -r s; do
+            [ -n "$s" ] || continue
+            kabu=${s/perda-kab-/perda-kabupaten-}; kabu=${kabu/perda-prov-/perda-provinsi-}
+            found=no
+            for v in "$kabu" "$s"; do
+              r=$(curl -s -o /dev/null -m 30 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -r 0-3 -w '%{http_code} %{content_type}' "https://peraturan.go.id/files/$v.pdf")
+              echo "$s | $v | $r" >> pages/slugs.txt
+              case "$r" in 20*pdf*) found=yes; break;; esac
+              sleep 1
+            done
+            echo "$s $found"
+          done < "$SLUGS" | tee pages/summary.txt | awk '{c[$2]++} END{for(k in c) print k, c[k]}'
       - name: Save pages
         if: inputs.fetch != ''
         env:
           FETCH: ${{ inputs.fetch }}
         run: |
-          mkdir pages
+          mkdir -p pages
           i=0
           for u in $FETCH; do
             i=$((i + 1))
@@ -68,7 +90,7 @@ jobs:
             echo "$i $u $(wc -c < "pages/$i.body" 2>/dev/null) bytes"
           done
       - uses: actions/upload-artifact@v4
-        if: inputs.fetch != ''
+        if: inputs.fetch != '' || inputs.slugs != ''
         with:
           name: pages
           path: pages
