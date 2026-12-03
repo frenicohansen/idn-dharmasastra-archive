@@ -62,24 +62,26 @@ jobs:
             printf '%s -> ' "$u"
             curl -s -o /dev/null -m 15 -A "Mozilla/5.0" -w '%{http_code}\n' "$u" || echo "no answer"
           done
-      - name: Does peraturan.go.id have a PDF for these BPK slugs?
+      - name: Does peraturan.go.id have a page, and a file, for these BPK slugs?
         if: inputs.slugs != ''
         env:
           SLUGS: ${{ inputs.slugs }}
         run: |
-          mkdir -p pages
+          mkdir -p pages/detail
           while read -r s; do
             [ -n "$s" ] || continue
             kabu=${s/perda-kab-/perda-kabupaten-}; kabu=${kabu/perda-prov-/perda-provinsi-}
-            found=no
-            for v in "$kabu" "$s"; do
-              r=$(curl -s -o /dev/null -m 30 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -r 0-3 -w '%{http_code} %{content_type}' "https://peraturan.go.id/files/$v.pdf")
-              echo "$s | $v | $r" >> pages/slugs.txt
-              case "$r" in 20*pdf*) found=yes; break;; esac
+            res="page=no"
+            for v in "$kabu" "$s" "${s/perpu-/perppu-}"; do
+              code=$(curl -s -m 30 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -o "pages/detail/$s.html" -w '%{http_code}' "https://peraturan.go.id/id/$v")
+              if [ "$code" = 200 ]; then
+                files=$(grep -oE 'href="/files2?/[^"]+"' "pages/detail/$s.html" | sort -u | tr '\n' ' ')
+                res="page=yes variant=$v files=[${files}]"; break
+              fi
               sleep 1
             done
-            echo "$s $found"
-          done < "$SLUGS" | tee pages/summary.txt | awk '{c[$2]++} END{for(k in c) print k, c[k]}'
+            echo "$s $res"
+          done < "$SLUGS" | tee pages/detail.txt | awk '{print $2, ($0 ~ /files=\[\]/ ? "no-file" : ($2=="page=yes" ? "has-file" : ""))}' | sort | uniq -c
       - name: Search peraturan.go.id by region and save every result page
         if: inputs.search != ''
         env:
