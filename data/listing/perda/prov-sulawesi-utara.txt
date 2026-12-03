@@ -48,3 +48,5 @@
 /Details/50758/perda-prov-sulawesi-utara-no-5-tahun-2012
 /Details/50754/perda-prov-sulawesi-utara-no-3-tahun-2012
 /Details/53788/perda-prov-sulawesi-utara-no-2-tahun-2012
+/Details/50589/perda-prov-sulawesi-utara-no-1-tahun-2012
+#complete
