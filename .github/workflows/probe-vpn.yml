@@ -11,6 +11,10 @@ on:
         description: "Sites to try, space-separated"
         default: "https://peraturan.go.id https://www.jdihn.go.id https://jdih.kemenkeu.go.id https://jdih.pu.go.id https://jdih.kemenkes.go.id https://jdih.ojk.go.id"
 
+      fetch:
+        description: "Pages to save through the tunnel (space-separated URLs), uploaded as the artifact 'pages'"
+        default: ""
+
 permissions:
   contents: read
 
@@ -51,6 +55,23 @@ jobs:
             printf '%s -> ' "$u"
             curl -s -o /dev/null -m 15 -A "Mozilla/5.0" -w '%{http_code}\n' "$u" || echo "no answer"
           done
+      - name: Save pages
+        if: inputs.fetch != ''
+        env:
+          FETCH: ${{ inputs.fetch }}
+        run: |
+          mkdir pages
+          i=0
+          for u in $FETCH; do
+            i=$((i + 1))
+            curl -sL -m 60 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -D "pages/$i.headers" -o "pages/$i.body" "$u" || echo "no answer: $u"
+            echo "$i $u $(wc -c < "pages/$i.body" 2>/dev/null) bytes"
+          done
+      - uses: actions/upload-artifact@v4
+        if: inputs.fetch != ''
+        with:
+          name: pages
+          path: pages
       - name: Tunnel log
         if: always()
         run: tail -n 20 "$RUNNER_TEMP/wireproxy.log" | sed -E 's/(PrivateKey|PresharedKey)[^ ]*.*/\1 (hidden)/'
