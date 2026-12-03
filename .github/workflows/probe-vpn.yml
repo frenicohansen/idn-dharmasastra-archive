@@ -27,7 +27,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - name: Start the tunnel
@@ -90,9 +90,9 @@ jobs:
           sed -E 's/^(perda|perpu|perppu)-(kab|prov|kota)-//; s/-no-.*//' "$SLUGS" | sort -u | while read -r region; do
             q=${region//-/+}
             page=1
-            while [ "$page" -le 80 ]; do
+            while [ "$page" -le 12 ]; do
               f="pages/search/$region.$page.html"
-              curl -s -m 40 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -o "$f" "https://peraturan.go.id/cariglobal?PeraturanSearch%5Bidglobal%5D=$q&page=$page" || break
+              curl -s -m 20 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -o "$f" "https://peraturan.go.id/cariglobal?PeraturanSearch%5Bidglobal%5D=$q&page=$page" || break
               grep -q 'href="/id/[a-z]' "$f" || { rm -f "$f"; break; }
               page=$((page + 1)); sleep 1
             done
@@ -111,7 +111,7 @@ jobs:
             echo "$i $u $(wc -c < "pages/$i.body" 2>/dev/null) bytes"
           done
       - uses: actions/upload-artifact@v4
-        if: inputs.fetch != '' || inputs.slugs != '' || inputs.search != ''
+        if: always() && (inputs.fetch != '' || inputs.slugs != '' || inputs.search != '')
         with:
           name: pages
           path: pages
