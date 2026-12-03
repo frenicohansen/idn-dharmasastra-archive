@@ -80,18 +80,24 @@ jobs:
             done
             echo "$s $found"
           done < "$SLUGS" | tee pages/summary.txt | awk '{c[$2]++} END{for(k in c) print k, c[k]}'
-      - name: Search peraturan.go.id for each slug
+      - name: Search peraturan.go.id by region and save every result page
         if: inputs.search != ''
         env:
           SLUGS: ${{ inputs.search }}
         run: |
           mkdir -p pages/search
-          while read -r s; do
-            [ -n "$s" ] || continue
-            q=${s//-/+}; q=${q/perda+kab+/perda+kabupaten+}; q=${q/perda+prov+/perda+provinsi+}
-            curl -s -m 40 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -o "pages/search/$s.html" -w "$s %{http_code} %{size_download}\n" "https://peraturan.go.id/cariglobal?PeraturanSearch%5Bidglobal%5D=$q" || echo "$s no answer"
-            sleep 1
-          done < "$SLUGS" | tail -5
+          # region words of the BPK slugs: perda-kab-<region>-no-N-tahun-Y -> <region>
+          sed -E 's/^(perda|perpu|perppu)-(kab|prov|kota)-//; s/-no-.*//' "$SLUGS" | sort -u | while read -r region; do
+            q=${region//-/+}
+            page=1
+            while [ "$page" -le 80 ]; do
+              f="pages/search/$region.$page.html"
+              curl -s -m 40 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -o "$f" "https://peraturan.go.id/cariglobal?PeraturanSearch%5Bidglobal%5D=$q&page=$page" || break
+              grep -q 'href="/id/[a-z]' "$f" || { rm -f "$f"; break; }
+              page=$((page + 1)); sleep 1
+            done
+            echo "$region: $((page - 1)) page(s)"
+          done
       - name: Save pages
         if: inputs.fetch != ''
         env:
