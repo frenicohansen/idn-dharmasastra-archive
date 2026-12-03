@@ -188,3 +188,10 @@
 /Details/26048/perda-prov-diy-no-3-tahun-2008
 /Details/26046/perda-prov-diy-no-2-tahun-2008
 /Details/26043/perda-prov-diy-no-1-tahun-2008
+/Details/44225/perda-prov-diy-no-3-tahun-2007
+/Details/44223/perda-prov-diy-no-6-tahun-2006
+/Details/44220/perda-prov-diy-no-2-tahun-2006
+/Details/316753/perda-prov-diy-no-9-tahun-2005
+/Details/316747/perda-prov-diy-no-8-tahun-2005
+/Details/44215/perda-prov-diy-no-1-tahun-2005
+#complete
