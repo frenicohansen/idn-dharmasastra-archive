@@ -14,6 +14,9 @@ on:
       slugs:
         description: "File in the repo with BPK slugs (one per line): check whether peraturan.go.id has /files/<slug>.pdf"
         default: ""
+      search:
+        description: "File in the repo with BPK slugs: save peraturan.go.id's search page for each"
+        default: ""
       fetch:
         description: "Pages to save through the tunnel (space-separated URLs), uploaded as the artifact 'pages'"
         default: ""
@@ -77,6 +80,18 @@ jobs:
             done
             echo "$s $found"
           done < "$SLUGS" | tee pages/summary.txt | awk '{c[$2]++} END{for(k in c) print k, c[k]}'
+      - name: Search peraturan.go.id for each slug
+        if: inputs.search != ''
+        env:
+          SLUGS: ${{ inputs.search }}
+        run: |
+          mkdir -p pages/search
+          while read -r s; do
+            [ -n "$s" ] || continue
+            q=${s//-/+}; q=${q/perda+kab+/perda+kabupaten+}; q=${q/perda+prov+/perda+provinsi+}
+            curl -s -m 40 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -o "pages/search/$s.html" -w "$s %{http_code} %{size_download}\n" "https://peraturan.go.id/cariglobal?PeraturanSearch%5Bidglobal%5D=$q" || echo "$s no answer"
+            sleep 1
+          done < "$SLUGS" | tail -5
       - name: Save pages
         if: inputs.fetch != ''
         env:
@@ -90,7 +105,7 @@ jobs:
             echo "$i $u $(wc -c < "pages/$i.body" 2>/dev/null) bytes"
           done
       - uses: actions/upload-artifact@v4
-        if: inputs.fetch != '' || inputs.slugs != ''
+        if: inputs.fetch != '' || inputs.slugs != '' || inputs.search != ''
         with:
           name: pages
           path: pages
