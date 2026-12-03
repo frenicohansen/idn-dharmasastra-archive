@@ -14,6 +14,9 @@ on:
       slugs:
         description: "File in the repo with BPK slugs (one per line): check whether peraturan.go.id has /files/<slug>.pdf"
         default: ""
+      queries:
+        description: "File with lines '<bpk slug> <pemda id> <nomor> <tahun>': ask the perda search of peraturan.go.id"
+        default: ""
       search:
         description: "File in the repo with BPK slugs: save peraturan.go.id's search page for each"
         default: ""
@@ -82,6 +85,18 @@ jobs:
             done
             echo "$s $res"
           done < "$SLUGS" | tee pages/detail.txt | awk '{print $2, ($0 ~ /files=\[\]/ ? "no-file" : ($2=="page=yes" ? "has-file" : ""))}' | sort | uniq -c
+      - name: Ask peraturan.go.id's perda search (nomor, tahun, pemda) for each regulation
+        if: inputs.queries != ''
+        env:
+          QUERIES: ${{ inputs.queries }}
+        run: |
+          mkdir -p pages/cariperda
+          while read -r s pemda nomor tahun; do
+            [ -n "$s" ] || continue
+            curl -s -m 30 --socks5-hostname 127.0.0.1:25344 -A "Mozilla/5.0" -o "pages/cariperda/$s.html" -w "$s %{http_code}\n" \
+              "https://peraturan.go.id/cariperda?PerdaSearch%5Bnomor%5D=$nomor&PerdaSearch%5Btahun%5D=$tahun&PerdaSearch%5Bpemrakarsa_id%5D=$pemda" || echo "$s no answer"
+            sleep 1
+          done < "$QUERIES" | awk '{print $2}' | sort | uniq -c
       - name: Search peraturan.go.id by region and save every result page
         if: inputs.search != ''
         env:
@@ -113,7 +128,7 @@ jobs:
             echo "$i $u $(wc -c < "pages/$i.body" 2>/dev/null) bytes"
           done
       - uses: actions/upload-artifact@v4
-        if: always() && (inputs.fetch != '' || inputs.slugs != '' || inputs.search != '')
+        if: always() && (inputs.fetch != '' || inputs.slugs != '' || inputs.search != '' || inputs.queries != '')
         with:
           name: pages
           path: pages
