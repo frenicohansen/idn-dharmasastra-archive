@@ -68,3 +68,6 @@
 /Details/67869/perda-kab-bintan-no-1-tahun-2006
 /Details/67844/perda-kab-bintan-no-7-tahun-2005
 /Details/173965/perda-kab-bintan-no-6-tahun-2005
+/Details/67842/perda-kab-bintan-no-4-tahun-2005
+/Details/67840/perda-kab-bintan-no-3-tahun-2005
+#complete
