@@ -48,3 +48,5 @@
 /Details/35314/perda-kota-mojokerto-no-6-tahun-2017
 /Details/35323/perda-kota-mojokerto-no-4-tahun-2017
 /Details/86338/perda-kota-mojokerto-no-3-tahun-2017
+/Details/86243/perda-kota-mojokerto-no-1-tahun-2017
+#complete
