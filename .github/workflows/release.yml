@@ -3,7 +3,8 @@ name: Release mapping
 # Bundles data/mapping into a GitHub release (mapping.jsonl.gz, mapping-<jenis>.jsonl.gz,
 # SHA256SUMS) under a date tag. Consumers use
 # https://github.com/<owner>/<repo>/releases/latest/download/mapping.jsonl.gz
-# Run it when an archive-bpk chain has finished (it waits for the chain, see the concurrency group).
+# It bundles the mapping as checked out, a snapshot: it does not have to wait for an archive-bpk chain,
+# and the next release has what the chain adds meanwhile.
 on:
   workflow_dispatch:
 
@@ -11,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: archive-bpk   # never read the mapping while archive-bpk is committing to it
+  group: release
   cancel-in-progress: false
 
 jobs:
