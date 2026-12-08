@@ -143,7 +143,7 @@ def detect_format(content: bytes, filename: str) -> str:
     """What a downloaded file really is, from its first bytes (BPK's names are sometimes cut off,
     ".do"); the name only tells docx from xlsx from a plain zip, and doc from xls."""
     hint = extension(filename)
-    if content.startswith(b"%PDF"):
+    if b"%PDF-" in content[:1024]:   # the PDF spec lets the header follow some junk (BOM, blank lines)
         return "pdf"
     if content.startswith(b"{\\rtf"):
         return "rtf"
@@ -164,7 +164,7 @@ def detect_format(content: bytes, filename: str) -> str:
             if any(n.startswith(folder) for n in names):
                 return fmt
         return "zip"
-    raise RuntimeError("not a PDF, Office, RTF or archive file")
+    raise RuntimeError(f"{filename!r} is not a PDF, Office, RTF or archive file (starts with {content[:16]!r})")
 
 
 MAX_EXTRACTED_BYTES = 500 * 1024 * 1024
