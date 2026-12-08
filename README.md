@@ -21,13 +21,13 @@ itself while work is left. Runs started with `only` or by failing do not chain.
 ## Ids and layout
 
 Ids are `<jenis>_<nomor>_<tahun>`, e.g. `uu_4_2009` or `peraturan-menteri-keuangan_12_2020`. Regional ids carry the region, since every region has its own no. 5: `perda-kab-kudus_5_2026`. Regional types are walked one region at a time with BPK's `entitas` filter; `data/regions.yaml` maps each entitas id to its slug (`517: kab-aceh-timur`). Two regulations never share an id: the second is reported and left out. A
-regulation with several PDFs gets `uu_4_2009_2`, `uu_4_2009_3`, …
+regulation with several files gets `uu_4_2009_2`, `uu_4_2009_3`, … in BPK's order. Every file keeps its real extension (`uu_4_2009_2.docx`, `…_3.xlsx`), found from its first bytes, and sits in the same item as the PDFs, right after the main file in the item's alphabetical list. Archives (`.zip`, `.rar`, `.7z`) are not uploaded yet.
 
 | What | Where |
 |---|---|
 | archive.org item (one per type and year) | `peraturan-indonesia-<jenis>-<tahun>` |
-| file in the item | `<id>.pdf` |
-| download URL | `https://archive.org/download/peraturan-indonesia-<jenis>-<tahun>/<id>.pdf` |
+| file in the item | `<id>.<ext>` (`pdf`, `docx`, `xlsx`, …) |
+| download URL | `https://archive.org/download/peraturan-indonesia-<jenis>-<tahun>/<id>.<ext>` |
 | mapping | `data/mapping/<jenis>/<tahun>/<id>.yaml` |
 
 A mapping file:
@@ -54,9 +54,20 @@ Actions → *Archive BPK PDFs* → Run workflow.
 | `jenis` | `uu`, `perppu`, `pp`, `perpres`, the regional `perda`, `perbup`, `pergub`, `perwali`, `qanun`, `perdasus-papua`, `perda-istimewa`, any other type of BPK's *Jenis* page as lowercase words with dashes (`peraturan-menteri-keuangan`), or `all` (the regional ones come last) |
 | `limit` | max regulations to upload (0 = all; runs chain by themselves) |
 | `rescan` | walk BPK's whole listing again (slow, ~3 s a page), to find regulations added in the middle of it; a normal run only reads the front and what is new. Chained runs do not repeat it |
+| `retry_skipped` | look again at regulations the listing tags as left alone, see below |
+| `urls` | just these BPK detail paths (comma-separated `/Details/…`, one `jenis`), not the listing |
+| `dry_run` | download and classify the files and print what would be uploaded; uploads and writes nothing |
 | `only` | just these ids, comma-separated (e.g. `uu_4_2009,uu_31_1999`); never chains |
 
-Try `only=uu_4_2009`, `limit=1` first.
+Try `only=uu_4_2009`, `limit=1` first, or a `dry_run` with `urls`.
+
+### Tags in the listing
+
+When a run leaves a regulation alone for good, its line in `data/listing` gets a tag after the path
+(`/Details/… no-files`), so later runs do not fetch it again: `no-metadata`, `no-files` (BPK has no
+file), `invalid-id` (the number cannot make an id), `rejected` (archive.org refuses the content),
+`archive` (uploaded, except `.zip`/`.rar`/`.7z` files). Network errors, rate limits and Cloudflare are
+not tagged and are tried again. `retry_skipped` looks at the tagged ones again, `rescan` drops all tags.
 
 ## Using the mapping from another repo
 
@@ -72,7 +83,7 @@ One JSON object per line: `id`, `jenis`, `nomor`, `tahun`, `part` (1, or 2 for `
 `bpk_id` (the number in the detail URL; every PDF of a regulation shares it, so group by it),
 `bpk_detail_url` (the regulation's page on BPK, the lookup key), `bpk_url` (the PDF on BPK, where
 it came from; it may stop working, so do not rely on it staying live), `bpk_filename`,
-`archive_url`, `sha256`, `bytes`, `verified` (checked on archive.org). `SHA256SUMS` is in the release too.
+`archive_url`, `format` (`pdf`, `docx`, …), `sha256`, `bytes`, `verified` (checked on archive.org). `SHA256SUMS` is in the release too.
 
 ```
 curl -sL .../releases/latest/download/mapping.jsonl.gz | zcat | jq -r 'select(.verified) | .archive_url'
