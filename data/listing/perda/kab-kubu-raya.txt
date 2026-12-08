@@ -187,6 +187,6 @@
 /Details/102067/perda-kab-kubu-raya-no-9-tahun-2008
 /Details/66416/perda-kab-kubu-raya-no-4-tahun-2008
 /Details/66408/perda-kab-kubu-raya-no-3-tahun-2008
-/Details/66404/perda-kab-kubu-raya-no-2-tahun-2008
+/Details/66404/perda-kab-kubu-raya-no-2-tahun-2008 rejected
 /Details/66400/perda-kab-kubu-raya-no-1-tahun-2008
 #complete

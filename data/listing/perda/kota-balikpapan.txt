@@ -37,7 +37,7 @@
 /Details/188389/perda-kota-balikpapan-no-5-tahun-2019
 /Details/127737/perda-kota-balikpapan-no-4-tahun-2019
 /Details/127734/perda-kota-balikpapan-no-3-tahun-2019
-/Details/189140/perda-kota-balikpapan-no-02-tahun-2019
+/Details/189140/perda-kota-balikpapan-no-02-tahun-2019 no-files
 /Details/127728/perda-kota-balikpapan-no-1-tahun-2019
 /Details/188602/perda-kota-balikpapan-no-08-tahun-2018
 /Details/188606/perda-kota-balikpapan-no-7-tahun-2018
@@ -65,7 +65,7 @@
 /Details/60093/perda-kota-balikpapan-no-08-tahun-2016
 /Details/74607/perda-kota-balikpapan-no-8-tahun-2016
 /Details/60091/perda-kota-balikpapan-no-07-tahun-2016
-/Details/74601/perda-kota-balikpapan-no-7-tahun-2016
+/Details/74601/perda-kota-balikpapan-no-7-tahun-2016 no-files
 /Details/60082/perda-kota-balikpapan-no-6-tahun-2016
 /Details/60073/perda-kota-balikpapan-no-05-tahun-2016
 /Details/74560/perda-kota-balikpapan-no-5-tahun-2016
