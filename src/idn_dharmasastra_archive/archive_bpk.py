@@ -75,7 +75,9 @@ def mapped(jenis: str) -> dict[str, str]:
     out = {}
     for p in (MAPPING / jenis).rglob("*.yaml"):
         m = re.search(r"^bpk_detail_url: (\S+)$", p.read_text(), re.MULTILINE)
-        out[p.stem] = m[1] if m else yaml.safe_load(p.read_text())["bpk_detail_url"]
+        out[p.stem] = url = m[1] if m else yaml.safe_load(p.read_text())["bpk_detail_url"]
+        if re.search(r"_\d{4}_\d+_\d+$", p.stem):   # <work>_<n>_<k>: taken from archive <n>, which is done
+            out[p.stem.rsplit("_", 1)[0]] = url
     return out
 
 
@@ -129,7 +131,7 @@ def catalog(session, jenis: str, entity: int | None = None, region: str | None =
         path.write_text("".join(f"{i.path} {i.tag}".rstrip() + "\n" for i in items) + ("#complete\n" if complete else ""))
 
 
-ARCHIVES = {"zip", "rar", "7z"}   # not uploaded yet: their contents are, in a later step
+ARCHIVES = {"zip", "rar", "7z"}   # not uploaded: their files are
 OFFICE_ZIP = {"docx", "xlsx", "pptx", "odt", "ods", "odp"}
 
 
@@ -163,6 +165,41 @@ def detect_format(content: bytes, filename: str) -> str:
                 return fmt
         return "zip"
     raise RuntimeError("not a PDF, Office, RTF or archive file")
+
+
+MAX_EXTRACTED_BYTES = 500 * 1024 * 1024
+MAX_EXTRACTED_FILES = 300
+JUNK = {".ds_store", "thumbs.db", "desktop.ini"}
+
+
+def unpack(content: bytes, fmt: str, dest: Path) -> list[tuple[str, Path]]:
+    """Extract a zip, rar or 7z one level deep into ``dest``: [(path inside the archive, file)] in
+    path order. Refuses archives that are too big before extracting; symlinks and junk are left out."""
+    exe = next((e for e in ("7zz", "7z") if shutil.which(e)), None)
+    if exe is None:
+        raise RuntimeError("7zip (7zz or 7z) is needed to extract archives")
+    dest.mkdir(parents=True)
+    archive = dest.parent / f"{dest.name}.{fmt}"
+    archive.write_bytes(content)
+    # no stdin: an encrypted archive must fail, not wait for a password
+    run = dict(stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+    try:
+        listing = subprocess.run([exe, "l", "-slt", "-bd", "-y", str(archive)], text=True, check=True, **run).stdout
+    except subprocess.CalledProcessError:
+        raise RuntimeError("cannot read it (password protected headers, or damaged)") from None
+    if re.search(r"^Encrypted = \+", listing, re.MULTILINE):
+        raise RuntimeError("password protected")
+    sizes = [int(n) for n in re.findall(r"^Size = (\d+)$", listing, re.MULTILINE)]
+    if sum(sizes) > MAX_EXTRACTED_BYTES or len(sizes) > MAX_EXTRACTED_FILES:
+        raise RuntimeError(f"too big to extract ({len(sizes)} entries, {sum(sizes)} bytes)")
+    try:
+        subprocess.run([exe, "x", "-y", "-bd", f"-o{dest}", str(archive)], check=True, **run)
+    except subprocess.CalledProcessError:
+        raise RuntimeError("extraction failed (wrong or missing password, or damaged)") from None
+    found = [p for p in dest.rglob("*") if p.is_file() and not p.is_symlink()
+             and p.name.lower() not in JUNK and "__MACOSX" not in p.parts]
+    return sorted(((str(p.relative_to(dest)).encode("utf-8", "replace").decode(), p) for p in found),
+                  key=lambda x: x[0].lower())
 
 
 # why a run leaves a regulation alone for good (written after its path in data/listing, until
@@ -258,9 +295,11 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
     """Archive the files of one regulation; returns (log lines, tag).
 
     Every file goes to the item of its jenis and year under its real extension (<id>.pdf,
-    <id>_2.docx, ...). Archives (zip, rar, 7z) are left for later: the regulation then gets the tag
-    "archive". Other tags: no-metadata, no-files. A dry run downloads and classifies the files, but
-    uploads and writes nothing."""
+    <id>_2.docx, ...). A zip, rar or 7z is not uploaded: its files are, one level deep, as
+    <work>_<n>_<k>.<ext> (n: the archive's place among BPK's files, k: counted in path order). The
+    regulation gets the tag "archive" when an archive could not be extracted or held files that
+    are not PDF, Office or RTF. Other tags: no-metadata, no-files. A dry run downloads, extracts
+    and classifies the files, but uploads and writes nothing."""
     detail_url = BASE + listing.path
     # the listing path names the year (/Details/4947/pp-no-29-tahun-2009): no request for a dead item
     if (m := re.search(r"-tahun-(\d{4})$", listing.path)) and item_is_dark(item_for(jenis, m[1])):
@@ -278,52 +317,76 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
     year = d["meta"]["Tahun"]
     lines: list[str] = []
     tag = ""
-    entries = []
     with tempfile.TemporaryDirectory() as tmp:
-        downloaded: list[tuple[str, str, dict, bytes, Path]] = []   # (file_id, format, file, content, path)
+        # (file id, format, BPK file, sha256 of the BPK file, path to upload, path inside its archive)
+        downloaded: list[tuple[str, str, dict, str, Path, str | None]] = []
         for n, f in enumerate(d["files"], start=1):
             file_id = work if n == 1 else f"{work}_{n}"
-            if file_id in done:
-                continue
-            if extension(f["filename"]) in ARCHIVES:   # by its name: no download for it
-                lines.append(f"skip {file_id}: archive {f['filename']} (contents come later)")
-                tag = "archive"
+            if file_id in done or f"{work}_{n}" in done:   # the second: an archive whose files are up
                 continue
             content = session.get(f["url"]).content
             fmt = detect_format(content, f["filename"])
-            if fmt in ARCHIVES:
-                lines.append(f"skip {file_id}: archive {f['filename']} (contents come later)")
+            bpk_sha = hashlib.sha256(content).hexdigest()
+            if fmt not in ARCHIVES:
+                path = Path(tmp) / f"{file_id}.{fmt}"
+                path.write_bytes(content)
+                downloaded.append((file_id, fmt, f, bpk_sha, path, None))
+                continue
+            try:
+                inner = unpack(content, fmt, Path(tmp) / f"unpack{n}")
+            except Exception as e:   # encrypted, damaged, too big, no 7zip
+                lines.append(f"skip {work}_{n}: cannot extract {f['filename']}: {str(e)[:120]}")
                 tag = "archive"
                 continue
-            path = Path(tmp) / f"{file_id}.{fmt}"
-            path.write_bytes(content)
-            downloaded.append((file_id, fmt, f, content, path))
+            k = 0
+            for rel, src in inner:
+                data = src.read_bytes()
+                try:
+                    inner_fmt = detect_format(data, src.name)
+                except RuntimeError:
+                    lines.append(f"skip {rel} of {f['filename']}: not a PDF, Office or RTF file")
+                    tag = "archive"
+                    continue
+                if inner_fmt in ARCHIVES:
+                    lines.append(f"skip {rel} of {f['filename']}: an archive in an archive")
+                    tag = "archive"
+                    continue
+                k += 1
+                path = Path(tmp) / f"{work}_{n}_{k}.{inner_fmt}"
+                path.write_bytes(data)
+                downloaded.append((f"{work}_{n}_{k}", inner_fmt, f, bpk_sha, path, rel))
 
         if not downloaded:
             return lines, tag
         item = item_for(jenis, year)
         if dry_run:
-            lines += [f"would upload {fid}.{fmt} -> {item} ({len(c)} bytes, BPK name {f['filename']})"
-                      for fid, fmt, f, c, _ in downloaded]
+            lines += [f"would upload {p.name} -> {item} ({p.stat().st_size} bytes, BPK name {f['filename']}"
+                      + (f", inside it {rel}" if rel else "") + ")" for _, _, f, _, p, rel in downloaded]
             return lines, tag
 
-        item, repaired_keys = upload_batch(jenis, year, {p.name: p for *_, p in downloaded})
-        for file_id, fmt, f, content, path in downloaded:
+        item, repaired_keys = upload_batch(jenis, year, {p.name: p for *_, p, _ in downloaded})
+        entries = []
+        for file_id, fmt, f, bpk_sha, path, rel in downloaded:
             uploaded = path.read_bytes()   # what archive.org has: differs from BPK's when repaired
-            entries.append((file_id, {
+            entry = {
                 "id": file_id,
                 "bpk_id": int(re.search(r"/Details/(\d+)", detail_url)[1]),   # shared by the files of a regulation
                 "bpk_detail_url": detail_url,
                 "bpk_url": f["url"],
                 "bpk_filename": f["filename"],
-                "bpk_sha256": hashlib.sha256(content).hexdigest(),
+                "bpk_sha256": bpk_sha,   # of BPK's file: for one taken from an archive, the archive
+            }
+            if rel:
+                entry["inner_path"] = rel
+            entry |= {
                 "archive_item": item,
                 "archive_url": f"https://archive.org/download/{item}/{path.name}",
                 "sha256": hashlib.sha256(uploaded).hexdigest(),
                 "bytes": len(uploaded),
                 "repaired": path.name in repaired_keys,
                 "uploaded_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            }))
+            }
+            entries.append((file_id, entry))
     # written only once every file of the regulation is up, so a crash re-does the whole regulation
     for file_id, entry in entries:
         path = mapping_file(jenis, file_id)

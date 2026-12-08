@@ -5,9 +5,11 @@ Writes to the output directory (default `dist`):
   mapping-<jenis>.jsonl.gz  the same, one file per type of regulation
   SHA256SUMS
 
-Line: id, jenis, nomor, tahun, part, bpk_id, bpk_detail_url, bpk_url, bpk_filename, archive_url, format, sha256,
+Line: id, jenis, nomor, tahun, part, inner, inner_path, bpk_id, bpk_detail_url, bpk_url, bpk_filename, archive_url, format, sha256,
 bytes, verified (true when the file was checked on archive.org). `part` is 1 for a regulation's
-first PDF, 2 for `<id>_2`, ... `bpk_id` is the number in the detail URL (/Details/<bpk_id>/...):
+first file, 2 for `<id>_2`, ... A file taken from an archive is `<work>_<part>_<inner>`: `part` is the
+archive's place among BPK's files, `inner` its number in it and `inner_path` its path inside; the
+BPK fields are the archive's. `bpk_id` is the number in the detail URL (/Details/<bpk_id>/...):
 the PDFs of one regulation share it.
 
 Usage: build-release [outdir]
@@ -25,7 +27,7 @@ from pathlib import Path
 import yaml
 
 MAPPING = Path("data/mapping")
-ID = re.compile(r"^.+?_(?P<nomor>[^_]+)_(?P<tahun>\d{4})(?:_(?P<part>\d+))?$")
+ID = re.compile(r"^.+?_(?P<nomor>[^_]+)_(?P<tahun>\d{4})(?:_(?P<part>\d+)(?:_(?P<inner>\d+))?)?$")
 Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
@@ -38,6 +40,8 @@ def line(path: Path) -> dict:
         "nomor": m["nomor"] if m else None,
         "tahun": int(m["tahun"]) if m else None,
         "part": int(m["part"] or 1) if m else 1,
+        "inner": int(m["inner"]) if m and m["inner"] else None,   # n-th file taken from the archive that is `part`
+        "inner_path": e.get("inner_path"),
         "bpk_id": e["bpk_id"],
         "bpk_detail_url": e["bpk_detail_url"],
         "bpk_url": e["bpk_url"],
