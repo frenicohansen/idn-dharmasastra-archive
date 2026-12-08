@@ -21,7 +21,7 @@ itself while work is left. Runs started with `only` or by failing do not chain.
 ## Ids and layout
 
 Ids are `<jenis>_<nomor>_<tahun>`, e.g. `uu_4_2009` or `peraturan-menteri-keuangan_12_2020`. Regional ids carry the region, since every region has its own no. 5: `perda-kab-kudus_5_2026`. Regional types are walked one region at a time with BPK's `entitas` filter; `data/regions.yaml` maps each entitas id to its slug (`517: kab-aceh-timur`). Two regulations never share an id: the second is reported and left out. A
-regulation with several files gets `uu_4_2009_2`, `uu_4_2009_3`, … in BPK's order. Every file keeps its real extension (`uu_4_2009_2.docx`, `…_3.xlsx`), found from its first bytes, and sits in the same item as the PDFs, right after the main file in the item's alphabetical list. Archives (`.zip`, `.rar`, `.7z`) are not uploaded yet.
+regulation with several files gets `uu_4_2009_2`, `uu_4_2009_3`, … in BPK's order. Every file keeps its real extension (`uu_4_2009_2.docx`, `…_3.xlsx`), found from its first bytes, and sits in the same item as the PDFs, right after the main file in the item's alphabetical list. A `.zip`, `.rar` or `.7z` is not uploaded itself: its files are, one level deep, as `<id>_<n>_<k>.<ext>` (`n`: the archive's place among BPK's files, `k`: counted in path order), e.g. `perda-kab-pekalongan_1_2018_1_2.docx`. Their mapping files carry `inner_path` (the path inside the archive) and the archive's BPK url, name and `bpk_sha256`, so the files of one archive share them. Password-protected, damaged or oversized archives (500 MB, 300 files) are skipped and the regulation tagged `archive`; so are files in them that are not PDF, Office or RTF, and archives in archives. Extracting needs 7-Zip (`7zz`).
 
 | What | Where |
 |---|---|
@@ -66,7 +66,7 @@ Try `only=uu_4_2009`, `limit=1` first, or a `dry_run` with `urls`.
 When a run leaves a regulation alone for good, its line in `data/listing` gets a tag after the path
 (`/Details/… no-files`), so later runs do not fetch it again: `no-metadata`, `no-files` (BPK has no
 file), `invalid-id` (the number cannot make an id), `rejected` (archive.org refuses the content),
-`archive` (uploaded, except `.zip`/`.rar`/`.7z` files). Network errors, rate limits and Cloudflare are
+`archive` (uploaded, except an archive that could not be extracted, or files in one that were left out). Network errors, rate limits and Cloudflare are
 not tagged and are tried again. `retry_skipped` looks at the tagged ones again, `rescan` drops all tags.
 
 ## Using the mapping from another repo
@@ -79,7 +79,7 @@ https://github.com/frenicohansen/idn-dharmasastra-archive/releases/latest/downlo
 https://github.com/frenicohansen/idn-dharmasastra-archive/releases/latest/download/mapping-uu.jsonl.gz   # one type
 ```
 
-One JSON object per line: `id`, `jenis`, `nomor`, `tahun`, `part` (1, or 2 for `<id>_2`, …),
+One JSON object per line: `id`, `jenis`, `nomor`, `tahun`, `part` (1, or 2 for `<id>_2`, …), `inner` and `inner_path` (for a file taken from an archive: its number and path in it; `part` is then the archive's),
 `bpk_id` (the number in the detail URL; every PDF of a regulation shares it, so group by it),
 `bpk_detail_url` (the regulation's page on BPK, the lookup key), `bpk_url` (the PDF on BPK, where
 it came from; it may stop working, so do not rely on it staying live), `bpk_filename`,
