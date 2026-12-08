@@ -295,8 +295,9 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
     """Archive the files of one regulation; returns (log lines, tag).
 
     Every file goes to the item of its jenis and year under its real extension (<id>.pdf,
-    <id>_2.docx, ...). A zip, rar or 7z is not uploaded: its files are, one level deep, as
-    <work>_<n>_<k>.<ext> (n: the archive's place among BPK's files, k: counted in path order). The
+    <id>_2.docx, ...). A zip, rar or 7z is not uploaded: its files are, one level deep. A single
+    file takes the archive's place (<work>_<n>.<ext>); several are <work>_<n>_<k>.<ext> (n: the
+    archive's place among BPK's files, k: counted in path order). The
     regulation gets the tag "archive" when an archive could not be extracted or held files that
     are not PDF, Office or RTF. Other tags: no-metadata, no-files. A dry run downloads, extracts
     and classifies the files, but uploads and writes nothing."""
@@ -338,11 +339,10 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
                 lines.append(f"skip {work}_{n}: cannot extract {f['filename']}: {str(e)[:120]}")
                 tag = "archive"
                 continue
-            k = 0
+            usable: list[tuple[str, Path, str]] = []   # (path inside, file, format)
             for rel, src in inner:
-                data = src.read_bytes()
                 try:
-                    inner_fmt = detect_format(data, src.name)
+                    inner_fmt = detect_format(src.read_bytes(), src.name)
                 except RuntimeError:
                     lines.append(f"skip {rel} of {f['filename']}: not a PDF, Office or RTF file")
                     tag = "archive"
@@ -351,10 +351,13 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
                     lines.append(f"skip {rel} of {f['filename']}: an archive in an archive")
                     tag = "archive"
                     continue
-                k += 1
-                path = Path(tmp) / f"{work}_{n}_{k}.{inner_fmt}"
-                path.write_bytes(data)
-                downloaded.append((f"{work}_{n}_{k}", inner_fmt, f, bpk_sha, path, rel))
+                usable.append((rel, src, inner_fmt))
+            for k, (rel, src, inner_fmt) in enumerate(usable, start=1):
+                # one file in the archive takes the archive's own place (<work>_<n>); several are numbered
+                fid = file_id if len(usable) == 1 else f"{work}_{n}_{k}"
+                path = Path(tmp) / f"{fid}.{inner_fmt}"
+                path.write_bytes(src.read_bytes())
+                downloaded.append((fid, inner_fmt, f, bpk_sha, path, rel))
 
         if not downloaded:
             return lines, tag
