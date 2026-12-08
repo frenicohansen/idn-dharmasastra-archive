@@ -55,7 +55,7 @@ def main() -> int:
     for item, entries in sorted(todo.items()):
         files = item_files(item)
         for path, entry in entries:
-            name = f"{entry['id']}.pdf"
+            name = entry["archive_url"].rsplit("/", 1)[-1]
             if name not in files:
                 print(f"MISSING {entry['id']}: not in {item} (yet)")
             elif files[name] != entry["bytes"]:

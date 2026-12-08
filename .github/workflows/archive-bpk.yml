@@ -23,6 +23,17 @@ on:
         description: "Walk BPK's whole listing again, to find regulations added in the middle of it (slow; the chained runs do not repeat it)"
         type: boolean
         default: false
+      retry_skipped:
+        description: "Look again at regulations the listing tags as left alone (no-files, invalid-id, archive, ...)"
+        type: boolean
+        default: false
+      urls:
+        description: "Just these BPK detail paths, comma-separated (/Details/…); with a single jenis"
+        default: ""
+      dry_run:
+        description: "Download and classify the files, print what would be uploaded; upload and write nothing"
+        type: boolean
+        default: false
       stalled:
         description: "Set by the workflow itself: runs in a row that ended without uploading anything"
         default: "0"
@@ -57,15 +68,18 @@ jobs:
           JENIS: ${{ inputs.jenis }}
           LIMIT: ${{ inputs.limit }}
           ONLY: ${{ inputs.only }}
-          RESCAN: ${{ inputs.rescan && '--rescan' || '' }}
+          URLS: ${{ inputs.urls }}
+          FLAGS: ${{ inputs.rescan && '--rescan' || '' }} ${{ inputs.retry_skipped && '--retry-skipped' || '' }} ${{ inputs.dry_run && '--dry-run' || '' }}
         run: |
-          xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 --only "$ONLY" $RESCAN | tee -a "$GITHUB_STEP_SUMMARY"
+          xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 --only "$ONLY" --urls "$URLS" $FLAGS | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Commit mapping
         if: always()   # keep what was uploaded even when the run failed or timed out
         env:
           JENIS: ${{ inputs.jenis }}
           LIMIT: ${{ inputs.limit }}
           ONLY: ${{ inputs.only }}
+          URLS: ${{ inputs.urls }}
+          DRY: ${{ inputs.dry_run }}
           STALLED: ${{ inputs.stalled || '0' }}
           LEFT: ${{ steps.archive.outputs.left }}
           UPLOADED: ${{ steps.archive.outputs.uploaded }}
@@ -93,7 +107,7 @@ jobs:
           fi
           # Work left (out of time, or Cloudflare stopped the run): start the next run with the same
           # inputs. Runs that uploaded nothing are counted, and the chain ends after 5 in a row.
-          if [ "$LEFT" = yes ] && [ -z "$ONLY" ]; then
+          if [ "$LEFT" = yes ] && [ -z "$ONLY" ] && [ -z "$URLS" ] && [ "$DRY" != true ]; then
             stalled=0
             [ "${UPLOADED:-0}" -gt 0 ] || stalled=$((STALLED + 1))
             if [ "$stalled" -lt 5 ]; then

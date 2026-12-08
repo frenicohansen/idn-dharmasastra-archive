@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+import zipfile
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -90,15 +92,16 @@ def catalog(session, jenis: str, entity: int | None = None, region: str | None =
     to skip what was done (12 minutes a run at 2000 mapped, and growing). The regulations seen
     so far are kept in data/listing/<jenis>.txt, one detail path per line in listing order. A run
     reads the front of the listing for new regulations, yields the saved ones, then goes on
-    walking where the last run stopped. The file is saved when the generator ends, however
+    walking where the last run stopped. A line can carry a tag after the path (`/Details/… no-files`):
+    the reason a run left that regulation alone for good, so the next runs do not look at it again. The file is saved when the generator ends, however
     it ends.
 
     ``rescan`` walks the whole listing again from page 1 instead of trusting the saved file: it
     finds regulations that BPK added in the middle of the list, and drops removed ones."""
     path = LISTING / f"{jenis}.txt" if not region else LISTING / jenis / f"{region}.txt"
-    lines = path.read_text().split() if path.exists() and not rescan else []
-    complete = "#complete" in lines   # the walk reached the end once: only the front is read again
-    items = [Listing(p, int(p.split("/")[2])) for p in lines if p != "#complete"]
+    rows = [l.split(None, 1) for l in path.read_text().splitlines() if l.strip()] if path.exists() and not rescan else []
+    complete = ["#complete"] in rows   # the walk reached the end once: only the front is read again
+    items = [Listing(r[0], int(r[0].split("/")[2]), r[1] if len(r) > 1 else "") for r in rows if r[0] != "#complete"]
     known = {i.path for i in items}
     try:
         saved, new = list(items), []
@@ -123,7 +126,54 @@ def catalog(session, jenis: str, entity: int | None = None, region: str | None =
         complete = True
     finally:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(f"{i.path}\n" for i in items) + ("#complete\n" if complete else ""))
+        path.write_text("".join(f"{i.path} {i.tag}".rstrip() + "\n" for i in items) + ("#complete\n" if complete else ""))
+
+
+ARCHIVES = {"zip", "rar", "7z"}   # not uploaded yet: their contents are, in a later step
+OFFICE_ZIP = {"docx", "xlsx", "pptx", "odt", "ods", "odp"}
+
+
+def extension(filename: str) -> str:
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+
+def detect_format(content: bytes, filename: str) -> str:
+    """What a downloaded file really is, from its first bytes (BPK's names are sometimes cut off,
+    ".do"); the name only tells docx from xlsx from a plain zip, and doc from xls."""
+    hint = extension(filename)
+    if content.startswith(b"%PDF"):
+        return "pdf"
+    if content.startswith(b"{\\rtf"):
+        return "rtf"
+    if content.startswith(b"Rar!"):
+        return "rar"
+    if content.startswith(b"7z\xbc\xaf\x27\x1c"):
+        return "7z"
+    if content.startswith(bytes.fromhex("d0cf11e0a1b11ae1")):   # the old Office formats
+        return hint if hint in {"doc", "xls", "ppt"} else "doc"
+    if content.startswith(b"PK\x03\x04"):                       # zip, and the new Office formats in it
+        if hint in OFFICE_ZIP:
+            return hint
+        try:
+            names = zipfile.ZipFile(io.BytesIO(content)).namelist()
+        except zipfile.BadZipFile:
+            return "zip"
+        for folder, fmt in (("word/", "docx"), ("xl/", "xlsx"), ("ppt/", "pptx")):
+            if any(n.startswith(folder) for n in names):
+                return fmt
+        return "zip"
+    raise RuntimeError("not a PDF, Office, RTF or archive file")
+
+
+# why a run leaves a regulation alone for good (written after its path in data/listing, until
+# --retry-skipped); anything else that goes wrong (network, rate limit, Cloudflare) is tried again
+def permanent_tag(e: Exception) -> str | None:
+    msg = str(e)
+    if isinstance(e, ValueError) and msg.startswith("invalid id"):
+        return "invalid-id"
+    if "Uploaded content is unacceptable" in msg:
+        return "rejected"
+    return None
 
 
 REJECTED_SYNTAX = "Syntax error detected in pdf data"
@@ -188,7 +238,7 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
             if REJECTED_SYNTAX in msg:
                 any_repaired = False
                 for k, p in files_map.items():
-                    if k not in repaired_keys:
+                    if k not in repaired_keys and k.endswith(".pdf"):
                         repair_pdf(p)
                         repaired_keys.add(k)
                         any_repaired = True
@@ -203,64 +253,106 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
     raise RuntimeError(f"Failed uploading to {item} after 5 attempts")
 
 
-def process(session, listing, jenis: str, region: str | None, only: set[str], done: dict[str, str]) -> list[str]:
+def process(session, listing, jenis: str, region: str | None, only: set[str], done: dict[str, str],
+            dry_run: bool = False) -> tuple[list[str], str]:
+    """Archive the files of one regulation; returns (log lines, tag).
+
+    Every file goes to the item of its jenis and year under its real extension (<id>.pdf,
+    <id>_2.docx, ...). Archives (zip, rar, 7z) are left for later: the regulation then gets the tag
+    "archive". Other tags: no-metadata, no-files. A dry run downloads and classifies the files, but
+    uploads and writes nothing."""
     detail_url = BASE + listing.path
     # the listing path names the year (/Details/4947/pp-no-29-tahun-2009): no request for a dead item
     if (m := re.search(r"-tahun-(\d{4})$", listing.path)) and item_is_dark(item_for(jenis, m[1])):
-        return []
+        return [], ""
     d = bpk.parse_detail(session.get(listing.path).text)
     if not d["meta"].get("Nomor"):
-        return [f"skip {listing.path}: no metadata"]
+        return [f"skip {listing.path}: no metadata"], "no-metadata"
     work = bpk.work_id(d["meta"], jenis, region)
     if only and work not in only:
-        return []
+        return [], ""
     if not d["files"]:
-        return [f"skip {work}: no PDF on BPK"]
+        return [f"skip {work}: no files on BPK"], "no-files"
     if done.get(work, detail_url) != detail_url:   # two regulations, one id: never overwrite
-        return [f"skip {detail_url}: id {work} is taken by {done[work]}"]
+        return [f"skip {detail_url}: id {work} is taken by {done[work]}"], ""
     year = d["meta"]["Tahun"]
+    lines: list[str] = []
+    tag = ""
     entries = []
     with tempfile.TemporaryDirectory() as tmp:
-        downloaded: list[tuple[str, dict, bytes, Path]] = []
+        downloaded: list[tuple[str, str, dict, bytes, Path]] = []   # (file_id, format, file, content, path)
         for n, f in enumerate(d["files"], start=1):
             file_id = work if n == 1 else f"{work}_{n}"
             if file_id in done:
                 continue
+            if extension(f["filename"]) in ARCHIVES:   # by its name: no download for it
+                lines.append(f"skip {file_id}: archive {f['filename']} (contents come later)")
+                tag = "archive"
+                continue
             content = session.get(f["url"]).content
-            if not content.startswith(b"%PDF"):
-                raise RuntimeError(f"{f['url']}: not a PDF")
-            pdf = Path(tmp) / f"{file_id}.pdf"
-            pdf.write_bytes(content)
-            downloaded.append((file_id, f, content, pdf))
+            fmt = detect_format(content, f["filename"])
+            if fmt in ARCHIVES:
+                lines.append(f"skip {file_id}: archive {f['filename']} (contents come later)")
+                tag = "archive"
+                continue
+            path = Path(tmp) / f"{file_id}.{fmt}"
+            path.write_bytes(content)
+            downloaded.append((file_id, fmt, f, content, path))
 
         if not downloaded:
-            return []
+            return lines, tag
+        item = item_for(jenis, year)
+        if dry_run:
+            lines += [f"would upload {fid}.{fmt} -> {item} ({len(c)} bytes, BPK name {f['filename']})"
+                      for fid, fmt, f, c, _ in downloaded]
+            return lines, tag
 
-        files_map = {f"{file_id}.pdf": pdf for file_id, _, _, pdf in downloaded}
-        item, repaired_keys = upload_batch(jenis, year, files_map)
-
-        for file_id, f, content, pdf in downloaded:
-            uploaded = pdf.read_bytes()   # what archive.org has: differs from BPK's when repaired
+        item, repaired_keys = upload_batch(jenis, year, {p.name: p for *_, p in downloaded})
+        for file_id, fmt, f, content, path in downloaded:
+            uploaded = path.read_bytes()   # what archive.org has: differs from BPK's when repaired
             entries.append((file_id, {
                 "id": file_id,
-                "bpk_id": int(re.search(r"/Details/(\d+)", detail_url)[1]),   # shared by the PDFs of a regulation
+                "bpk_id": int(re.search(r"/Details/(\d+)", detail_url)[1]),   # shared by the files of a regulation
                 "bpk_detail_url": detail_url,
                 "bpk_url": f["url"],
                 "bpk_filename": f["filename"],
                 "bpk_sha256": hashlib.sha256(content).hexdigest(),
                 "archive_item": item,
-                "archive_url": f"https://archive.org/download/{item}/{file_id}.pdf",
+                "archive_url": f"https://archive.org/download/{item}/{path.name}",
                 "sha256": hashlib.sha256(uploaded).hexdigest(),
                 "bytes": len(uploaded),
-                "repaired": f"{file_id}.pdf" in repaired_keys,
+                "repaired": path.name in repaired_keys,
                 "uploaded_at": datetime.now(UTC).isoformat(timespec="seconds"),
             }))
-    # written only once every PDF of the regulation is up, so a crash re-does the whole regulation
+    # written only once every file of the regulation is up, so a crash re-does the whole regulation
     for file_id, entry in entries:
         path = mapping_file(jenis, file_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(yaml.safe_dump(entry, sort_keys=False, allow_unicode=True))
-    return [f"ok   {e[0]} -> {e[1]['archive_url']}" for e in entries]
+    return lines + [f"ok   {e[0]} -> {e[1]['archive_url']}" for e in entries], tag
+
+
+def region_of(path: str, jenis: str) -> str | None:
+    """The region of a regional regulation from its BPK path (/Details/1/perda-kab-kudus-no-5-tahun-2026)."""
+    if jenis not in bpk.REGIONAL:
+        return None
+    m = re.match(r"/Details/\d+/[a-z]+-((?:kab|kota|prov)-.+?)-no-", path)
+    if not m:
+        sys.exit(f"cannot tell the region of {path}")
+    return m[1]
+
+
+def walk(session, jenis: str, regions: dict[int, str], args) -> Iterator[tuple[str | None, Listing]]:
+    """(region, regulation) of one jenis: the --urls given, or BPK's listing (a regional type one region at a time)."""
+    if args.urls:
+        for u in args.urls.split(","):
+            if path := u.strip().removeprefix(BASE):
+                yield region_of(path, jenis), Listing(path, int(path.split("/")[2]))
+        return
+    scopes = list(regions.items()) if jenis in bpk.REGIONAL else [(None, None)]
+    for entity, region in scopes:
+        for listing in catalog(session, jenis, entity, region, args.rescan):
+            yield region, listing
 
 
 def every_jenis() -> list[str]:
@@ -278,6 +370,12 @@ def main() -> int:
                     help="stop starting new regulations after this long (0 = no limit)")
     ap.add_argument("--rescan", action="store_true",
                     help="walk the listing of BPK again from page 1, not just its front (finds late additions)")
+    ap.add_argument("--retry-skipped", action="store_true",
+                    help="look again at regulations tagged in data/listing (no-files, invalid-id, archive, ...)")
+    ap.add_argument("--urls", default="",
+                    help="comma-separated BPK detail paths (/Details/…): just these, not the listing (one jenis)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="download and classify the files, print what would be uploaded; upload and write nothing")
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between BPK requests")
     args = ap.parse_args()
 
@@ -295,27 +393,28 @@ def main() -> int:
             print(f"== {jenis}", flush=True)
             done = mapped(jenis)
             done_urls = set(done.values())
-            # a regional type is walked one region at a time (BPK's entitas filter)
-            scopes = list(regions.items()) if jenis in bpk.REGIONAL else [(None, None)]
-            for entity, region in scopes:
-                for listing in catalog(session, jenis, entity, region, args.rescan):
-                    if BASE + listing.path in done_urls:
-                        continue
-                    if args.budget_minutes and time.monotonic() >= deadline:
-                        left = True
-                        break
-                    try:
-                        lines = process(session, listing, jenis, region, only, done)
-                    except Challenged:
-                        raise
-                    except Exception as e:
-                        print(f"FAIL {listing.path}: {type(e).__name__}: {e}")
-                        continue
-                    print("\n".join(lines), flush=True)
-                    uploaded += sum(l.startswith("ok") for l in lines) > 0
-                    if args.limit and uploaded >= args.limit:
-                        break
-                if left or (args.limit and uploaded >= args.limit):
+            for region, listing in walk(session, jenis, regions, args):
+                if listing.tag and not args.retry_skipped:
+                    continue
+                if BASE + listing.path in done_urls and not listing.tag:
+                    continue
+                if args.budget_minutes and time.monotonic() >= deadline:
+                    left = True
+                    break
+                try:
+                    lines, tag = process(session, listing, jenis, region, only, done, args.dry_run)
+                except Challenged:
+                    raise
+                except Exception as e:
+                    print(f"FAIL {listing.path}: {type(e).__name__}: {e}")
+                    if not args.dry_run and (tag := permanent_tag(e)):
+                        listing.tag = tag
+                    continue
+                if not args.dry_run:
+                    listing.tag = tag
+                print("\n".join(lines), flush=True)
+                uploaded += sum(l.startswith("ok") for l in lines) > 0
+                if args.limit and uploaded >= args.limit:
                     break
             if left or (args.limit and uploaded >= args.limit):
                 break

@@ -34,10 +34,11 @@ def clean(fragment: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-@dataclass(frozen=True)
+@dataclass
 class Listing:
     path: str      # /Details/38578/uu-no-4-tahun-2009
     bpk_id: int
+    tag: str = ""  # why a run left it alone for good (no-files, invalid-id, archive, ...); see archive_bpk
 
 
 def parse_listing(text: str) -> list[Listing]:
