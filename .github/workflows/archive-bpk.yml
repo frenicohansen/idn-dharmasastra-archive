@@ -43,7 +43,7 @@ permissions:
   actions: write # to start the next run when this one ends with work left
 
 concurrency:
-  group: ${{ inputs.dry_run && 'archive-bpk-dry' || 'archive-bpk' }}   # a dry run writes nothing: it need not wait for the chain
+  group: ${{ (inputs.dry_run || inputs.urls != '') && 'archive-bpk-manual' || 'archive-bpk' }}   # a dry run or a few given urls need not wait for the chain
   cancel-in-progress: false
 
 jobs:
