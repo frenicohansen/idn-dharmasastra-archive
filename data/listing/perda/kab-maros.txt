@@ -36,7 +36,7 @@
 /Details/242669/perda-kab-maros-no-01-tahun-2022
 /Details/229627/perda-kab-maros-no-164-tahun-2021
 /Details/229625/perda-kab-maros-no-163-tahun-2021
-/Details/229653/perda-kab-maros-no-162-tahun-2021
+/Details/229653/perda-kab-maros-no-162-tahun-2021 no-files
 /Details/330841/perda-kab-maros-no-55-tahun-2021
 /Details/229630/perda-kab-maros-no-21-tahun-2021
 /Details/242385/perda-kab-maros-no-9-tahun-2021
@@ -44,7 +44,7 @@
 /Details/219741/perda-kab-maros-no-5-tahun-2021
 /Details/242647/perda-kab-maros-no-05-tahun-2021
 /Details/331548/perda-kab-maros-no-3-tahun-2021
-/Details/245825/perda-kab-maros-no-2-tahun-2021
+/Details/245825/perda-kab-maros-no-2-tahun-2021 no-files
 /Details/243294/perda-kab-maros-no-1-tahun-2021
 /Details/219739/perda-kab-maros-no-4-tahun-2021
 /Details/242455/perda-kab-maros-no-04-tahun-2021
@@ -88,7 +88,7 @@
 /Details/331503/perda-kab-maros-no-3-tahun-2017
 /Details/117865/perda-kab-maros-no-02-tahun-2017
 /Details/331499/perda-kab-maros-no-2-tahun-2017
-/Details/85115/perda-kab-maros-no-1-tahun-2017
+/Details/85115/perda-kab-maros-no-1-tahun-2017 no-files
 /Details/117864/perda-kab-maros-no-01-tahun-2017
 /Details/117767/perda-kab-maros-no-105-tahun-2016
 /Details/338604/perda-kab-maros-no-95-tahun-2016
@@ -400,5 +400,5 @@
 /Details/340005/perda-kab-maros-no-5-tahun-1976
 /Details/340004/perda-kab-maros-no-2-tahun-1974
 /Details/340002/perda-kab-maros-no-4-tahun-1972
-/Details/339999/perda-kab-maros-no-1-tahun-1970
+/Details/339999/perda-kab-maros-no-1-tahun-1970 no-files
 #complete

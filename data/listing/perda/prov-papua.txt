@@ -31,9 +31,9 @@
 /Details/243054/perda-prov-papua-no-10-tahun-2021
 /Details/243058/perda-prov-papua-no-9-tahun-2021
 /Details/243051/perda-prov-papua-no-7-tahun-2021
-/Details/190400/perda-prov-papua-no-1-tahun-2021
-/Details/190360/perda-prov-papua-no-4-tahun-2020
-/Details/190389/perda-prov-papua-no-3-tahun-2020
+/Details/190400/perda-prov-papua-no-1-tahun-2021 rejected
+/Details/190360/perda-prov-papua-no-4-tahun-2020 rejected
+/Details/190389/perda-prov-papua-no-3-tahun-2020 rejected
 /Details/190394/perda-prov-papua-no-1-tahun-2020
 /Details/279884/perda-prov-papua-no-3-tahun-2019
 /Details/125412/perda-prov-papua-no-1-tahun-2019

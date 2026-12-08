@@ -54,7 +54,7 @@
 /Details/26552/perda-prov-sulawesi-tengah-no-4-tahun-2016
 /Details/26530/perda-prov-sulawesi-tengah-no-3-tahun-2016
 /Details/26521/perda-prov-sulawesi-tengah-no-2-tahun-2016
-/Details/26499/perda-prov-sulawesi-tengah-no-1-tahun-2016
+/Details/26499/perda-prov-sulawesi-tengah-no-1-tahun-2016 no-files
 /Details/61835/perda-prov-sulawesi-tengah-no-8-tahun-2015
 /Details/62345/perda-prov-sulawesi-tengah-no-7-tahun-2015
 /Details/62343/perda-prov-sulawesi-tengah-no-6-tahun-2015
@@ -80,7 +80,7 @@
 /Details/61831/perda-prov-sulawesi-tengah-no-2-tahun-2014
 /Details/69657/perda-prov-sulawesi-tengah-no-5-tahun-2013
 /Details/69598/perda-prov-sulawesi-tengah-no-4-tahun-2013
-/Details/69597/perda-prov-sulawesi-tengah-no-3-tahun-2013
+/Details/69597/perda-prov-sulawesi-tengah-no-3-tahun-2013 no-files
 /Details/69596/perda-prov-sulawesi-tengah-no-2-tahun-2013
 /Details/69595/perda-prov-sulawesi-tengah-no-1-tahun-2013
 /Details/69900/perda-prov-sulawesi-tengah-no-11-tahun-2012

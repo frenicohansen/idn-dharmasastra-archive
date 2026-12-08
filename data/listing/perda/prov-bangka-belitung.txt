@@ -160,7 +160,7 @@
 /Details/23884/perda-prov-bangka-belitung-no-3-tahun-2007
 /Details/23880/perda-prov-bangka-belitung-no-2-tahun-2007
 /Details/23865/perda-prov-bangka-belitung-no-1-tahun-2007
-/Details/23935/perda-prov-bangka-belitung-no-11-a-tahun-2007
+/Details/23935/perda-prov-bangka-belitung-no-11-a-tahun-2007 invalid-id
 /Details/23856/perda-prov-bangka-belitung-no-11-tahun-2006
 /Details/23854/perda-prov-bangka-belitung-no-10-tahun-2006
 /Details/23846/perda-prov-bangka-belitung-no-9-tahun-2006

@@ -6,11 +6,11 @@
 /Details/356977/perda-kab-landak-no-4-tahun-2025-perubahan-anggaran-pendapatan-dan-belanja-daera
 /Details/357008/perda-kab-landak-no-3-tahun-2025-rencana-pembangunan-jangka-menengah-daerah-tahu
 /Details/357017/perda-kab-landak-no-5-tahun-2025-pembentukan-dan-susunan-perangkat-daerah
-/Details/357018/perda-kab-landak-no-6-tahun-2025-penyerahan-prasarana-sarana-dan-utilitas-umum-p
+/Details/357018/perda-kab-landak-no-6-tahun-2025-penyerahan-prasarana-sarana-dan-utilitas-umum-p invalid-id
 /Details/357030/perda-kab-landak-no-7-tahun-2025-anggaran-pendapatan-dan-belanja-daerah-tahun-an
 /Details/356985/perda-kab-landak-no-2-tahun-2025-perubahan-atas-peraturan-daerah-kabupaten-landa
 /Details/325731/perda-kab-landak-no-11-tahun-2024
-/Details/329378/perda-kab-landak-no-241-tahun-2024
+/Details/329378/perda-kab-landak-no-241-tahun-2024 invalid-id
 /Details/284315/perda-kab-landak-no-19-tahun-2023
 /Details/284311/perda-kab-landak-no-13-tahun-2023
 /Details/329442/perda-kab-landak-no-6-tahun-2023

@@ -125,10 +125,10 @@
 /Details/72380/perda-prov-sulawesi-barat-no-7-tahun-2009
 /Details/72361/perda-prov-sulawesi-barat-no-6-tahun-2009
 /Details/72346/perda-prov-sulawesi-barat-no-5-tahun-2009
-/Details/72306/perda-prov-sulawesi-barat-no-4-tahun-2009
-/Details/72298/perda-prov-sulawesi-barat-no-3-tahun-2009
+/Details/72306/perda-prov-sulawesi-barat-no-4-tahun-2009 archive
+/Details/72298/perda-prov-sulawesi-barat-no-3-tahun-2009 archive
 /Details/72291/perda-prov-sulawesi-barat-no-2-tahun-2009
-/Details/72271/perda-prov-sulawesi-barat-no-1-tahun-2009
+/Details/72271/perda-prov-sulawesi-barat-no-1-tahun-2009 archive
 /Details/72125/perda-prov-sulawesi-barat-no-9-tahun-2008
 /Details/72041/perda-prov-sulawesi-barat-no-2-tahun-2008
 /Details/72024/perda-prov-sulawesi-barat-no-1-tahun-2008

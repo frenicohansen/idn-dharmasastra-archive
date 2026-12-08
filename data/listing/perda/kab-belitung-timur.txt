@@ -17,16 +17,16 @@
 /Details/273813/perda-kab-belitung-timur-no-10-tahun-2023
 /Details/273812/perda-kab-belitung-timur-no-9-tahun-2023
 /Details/273810/perda-kab-belitung-timur-no-8-tahun-2023
-/Details/247721/perda-kab-belitung-timur-no-7-tahun-2023
-/Details/247720/perda-kab-belitung-timur-no-6-tahun-2023
-/Details/247719/perda-kab-belitung-timur-no-5-tahun-2023
-/Details/247716/perda-kab-belitung-timur-no-4-tahun-2023
-/Details/247715/perda-kab-belitung-timur-no-3-tahun-2023
-/Details/247714/perda-kab-belitung-timur-no-2-tahun-2023
-/Details/247711/perda-kab-belitung-timur-no-1-tahun-2023
+/Details/247721/perda-kab-belitung-timur-no-7-tahun-2023 no-files
+/Details/247720/perda-kab-belitung-timur-no-6-tahun-2023 no-files
+/Details/247719/perda-kab-belitung-timur-no-5-tahun-2023 no-files
+/Details/247716/perda-kab-belitung-timur-no-4-tahun-2023 no-files
+/Details/247715/perda-kab-belitung-timur-no-3-tahun-2023 no-files
+/Details/247714/perda-kab-belitung-timur-no-2-tahun-2023 no-files
+/Details/247711/perda-kab-belitung-timur-no-1-tahun-2023 no-files
 /Details/273965/perda-kab-belitung-timur-no-86-tahun-2022
-/Details/230981/perda-kab-belitung-timur-no-21-tahun-2022
-/Details/231001/perda-kab-belitung-timur-no-16-tahun-2022
+/Details/230981/perda-kab-belitung-timur-no-21-tahun-2022 no-files
+/Details/231001/perda-kab-belitung-timur-no-16-tahun-2022 no-files
 /Details/274018/perda-kab-belitung-timur-no-11-tahun-2022
 /Details/230986/perda-kab-belitung-timur-no-8-tahun-2022
 /Details/230984/perda-kab-belitung-timur-no-7-tahun-2022
@@ -60,7 +60,7 @@
 /Details/147991/perda-kab-belitung-timur-no-3-tahun-2020
 /Details/147989/perda-kab-belitung-timur-no-2-tahun-2020
 /Details/147987/perda-kab-belitung-timur-no-1-tahun-2020
-/Details/122435/perda-kab-belitung-timur-no-3-tahun-2019
+/Details/122435/perda-kab-belitung-timur-no-3-tahun-2019 no-files
 /Details/122434/perda-kab-belitung-timur-no-2-tahun-2019
 /Details/122431/perda-kab-belitung-timur-no-1-tahun-2019
 /Details/96052/perda-kab-belitung-timur-no-5-tahun-2018

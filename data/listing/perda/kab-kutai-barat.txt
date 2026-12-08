@@ -41,7 +41,7 @@
 /Details/149991/perda-kab-kutai-barat-no-9-tahun-2019
 /Details/149994/perda-kab-kutai-barat-no-8-tahun-2019
 /Details/185097/perda-kab-kutai-barat-no-7-tahun-2019
-/Details/185095/perda-kab-kutai-barat-no-6-tahun-2019
+/Details/185095/perda-kab-kutai-barat-no-6-tahun-2019 no-files
 /Details/185094/perda-kab-kutai-barat-no-5-tahun-2019
 /Details/185092/perda-kab-kutai-barat-no-4-tahun-2019
 /Details/127696/perda-kab-kutai-barat-no-3-tahun-2019
@@ -84,7 +84,7 @@
 /Details/84874/perda-kab-kutai-barat-no-27-tahun-2013
 /Details/84851/perda-kab-kutai-barat-no-26-tahun-2013
 /Details/84756/perda-kab-kutai-barat-no-25-tahun-2013
-/Details/84680/perda-kab-kutai-barat-no-24-tahun-2013
+/Details/84680/perda-kab-kutai-barat-no-24-tahun-2013 no-files
 /Details/84676/perda-kab-kutai-barat-no-23-tahun-2013
 /Details/84637/perda-kab-kutai-barat-no-22-tahun-2013
 /Details/84588/perda-kab-kutai-barat-no-21-tahun-2013

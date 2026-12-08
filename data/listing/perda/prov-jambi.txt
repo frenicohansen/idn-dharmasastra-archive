@@ -168,7 +168,7 @@
 /Details/32877/perda-prov-jambi-no-14-tahun-2008
 /Details/32853/perda-prov-jambi-no-13-tahun-2008
 /Details/32509/perda-prov-jambi-no-7-tahun-2008
-/Details/32900/perda-prov-jambi-no-8-tahun-2007
+/Details/32900/perda-prov-jambi-no-8-tahun-2007 no-files
 /Details/32921/perda-prov-jambi-no-7-tahun-2007
 /Details/23304/perda-prov-jambi-no-6-tahun-2007
 /Details/32933/perda-prov-jambi-no-4-tahun-2007
@@ -181,7 +181,7 @@
 /Details/43353/perda-prov-jambi-no-5-tahun-2006
 /Details/43295/perda-prov-jambi-no-4-tahun-2006
 /Details/43287/perda-prov-jambi-no-3-tahun-2006
-/Details/27157/perda-prov-jambi-no-2-tahun-2006
+/Details/27157/perda-prov-jambi-no-2-tahun-2006 no-files
 /Details/43285/perda-prov-jambi-no-1-tahun-2006
 /Details/36402/perda-prov-jambi-no-2-tahun-2005
 /Details/44002/perda-prov-jambi-no-11-tahun-2004
