@@ -3,7 +3,7 @@ name: Release mapping
 # Bundles data/mapping into a GitHub release (mapping.jsonl.gz, mapping-<jenis>.jsonl.gz,
 # SHA256SUMS) under a date tag. Consumers use
 # https://github.com/<owner>/<repo>/releases/latest/download/mapping.jsonl.gz
-# Run it when an archive-bpk chain has finished.
+# Run it when an archive-bpk chain has finished (it waits for the chain, see the concurrency group).
 on:
   workflow_dispatch:
 
