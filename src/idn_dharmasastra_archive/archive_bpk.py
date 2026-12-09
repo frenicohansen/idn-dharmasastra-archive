@@ -206,7 +206,7 @@ def unpack(content: bytes, fmt: str, dest: Path) -> list[tuple[str, Path]]:
 # --retry-skipped); anything else that goes wrong (network, rate limit, Cloudflare) is tried again
 def permanent_tag(e: Exception) -> str | None:
     msg = str(e)
-    if isinstance(e, ValueError) and msg.startswith("invalid id"):
+    if isinstance(e, ValueError) and msg.startswith(("invalid id", "invalid regulation id")):
         return "invalid-id"
     if "Uploaded content is unacceptable" in msg:
         return "rejected"
