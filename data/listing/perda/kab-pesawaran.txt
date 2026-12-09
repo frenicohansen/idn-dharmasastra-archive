@@ -101,8 +101,8 @@
 /Details/114378/perda-kab-pesawaran-no-3-tahun-2012
 /Details/114374/perda-kab-pesawaran-no-2-tahun-2012
 /Details/103277/perda-kab-pesawaran-no-01-tahun-2012
-/Details/114389/perda-kab-pesawaran-no-4-lampiran-iv-tahun-20
-/Details/114385/perda-kab-pesawaran-no-4-lampiran-iii-tahun-2
+/Details/114389/perda-kab-pesawaran-no-4-lampiran-iv-tahun-20 invalid-id
+/Details/114385/perda-kab-pesawaran-no-4-lampiran-iii-tahun-2 invalid-id
 /Details/114533/perda-kab-pesawaran-no-26-tahun-2011
 /Details/114532/perda-kab-pesawaran-no-25-tahun-2011
 /Details/114531/perda-kab-pesawaran-no-24-tahun-2011
