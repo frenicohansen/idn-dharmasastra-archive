@@ -58,3 +58,7 @@
 /Details/199407/perda-kab-manggarai-no-7-tahun-2006
 /Details/199415/perda-kab-manggarai-no-9-tahun-2005
 /Details/199353/perda-kab-manggarai-no-6-tahun-2005
+/Details/199341/perda-kab-manggarai-no-5-tahun-2005
+/Details/199305/perda-kab-manggarai-no-3-tahun-2005
+/Details/199265/perda-kab-manggarai-no-2-tahun-2005
+#complete
