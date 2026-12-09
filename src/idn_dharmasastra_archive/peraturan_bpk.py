@@ -168,7 +168,12 @@ def work_id(meta: dict, jenis: str, region: str | None = None) -> str:
         bentuk = f"{jenis}-{region}"
     else:
         bentuk = jenis
-    nomor = re.sub(r"\s+", "", meta.get("Nomor", "")).lower()
+    # BPK's Nomor is mostly "5" but also "Nomor 5", "6 Tahun 2020", "4.a": keep what is the number
+    nomor = meta.get("Nomor", "").lower()
+    nomor = re.sub(r"^nomor\s*", "", nomor)
+    nomor = re.sub(r"\s*tahun\s*\d{4}$", "", nomor)
+    nomor = re.sub(r"(?<=\d)\.(?=[a-z])", "", nomor)
+    nomor = re.sub(r"\s+", "", nomor)
     return validate_id(f"{bentuk}_{nomor}_{meta.get('Tahun', '')}")
 
 
