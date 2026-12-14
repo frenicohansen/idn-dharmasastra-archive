@@ -112,13 +112,13 @@ jobs:
           committed=no
           git add data/mapping
           if ! git diff --cached --quiet; then
-            git commit -qm "feat(mapping): add $JENIS archive.org copies of BPK PDFs (shard $SHARD/$SHARDS)"
+            git commit -qm "feat(mapping): add $JENIS archive.org copies of BPK PDFs"
             committed=yes
           fi
           # the pages of BPK's listing walked so far: the next run does not walk them again
           git add data/listing
           if ! git diff --cached --quiet; then
-            git commit -qm "chore(listing): update the $JENIS listing of BPK (shard $SHARD/$SHARDS)"
+            git commit -qm "chore(listing): update the $JENIS listing of BPK"
             committed=yes
           fi
           if [ "$committed" = yes ]; then
