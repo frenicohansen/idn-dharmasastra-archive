@@ -230,6 +230,13 @@ def permanent_tag(e: Exception) -> str | None:
 REJECTED_SYNTAX = "Syntax error detected in pdf data"
 SPAM_OR_RATE_ERRORS = ("Please reduce your request rate", "appears to be spam", "503", "429", "Slow Down")
 _last_ia_upload = 0.0
+# archive.org's spam guard ("appears to be spam") judges the whole account by how fast uploads
+# arrive, however many shards send them. One archiver went ~1 regulation a minute without trouble,
+# so all the shards together aim at one upload per UPLOAD_SECONDS; each shard waits that times the
+# shards. The gap doubles whenever the guard fires and shrinks back after uploads that pass.
+UPLOAD_SECONDS = 20.0
+_base_gap = 3.0
+_gap = 3.0
 
 
 def wait_for_capacity(item: str, max_wait: int = 1800) -> None:
@@ -276,7 +283,7 @@ def repair_pdf(pdf: Path) -> None:
 
 def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str, set[str]]:
     """Upload all PDFs of a regulation in one batch; returns (item, repaired_keys)."""
-    global _last_ia_upload
+    global _last_ia_upload, _gap
     item = item_for(jenis, year)
     metadata = {
         "title": f"Peraturan Indonesia: {TYPE_TITLE[jenis]} Tahun {year}",
@@ -291,8 +298,8 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
     repaired_keys: set[str] = set()
     for attempt in range(1, 6):
         elapsed = time.monotonic() - _last_ia_upload
-        if elapsed < 3.0:
-            time.sleep(3.0 - elapsed)
+        if elapsed < _gap:
+            time.sleep(_gap - elapsed)
         wait_for_capacity(item)
         try:
             responses = internetarchive.upload(
@@ -308,6 +315,7 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
                 secret_key=os.environ["IA_SECRET_KEY"],
             )
             _last_ia_upload = time.monotonic()
+            _gap = max(_base_gap, _gap * 0.9)
             if not all(r.status_code in (200, None) for r in responses):
                 raise RuntimeError(f"{item}: upload rejected ({[r.status_code for r in responses]})")
             return item, repaired_keys
@@ -327,8 +335,10 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
                 if any_repaired:
                     continue
             if any(err in msg for err in SPAM_OR_RATE_ERRORS) and attempt < 5:
-                wait_sec = 60 * attempt
-                print(f"  ⏳ Rate-limit/spam guard on {item}, waiting {wait_sec}s (attempt {attempt}/5)...", flush=True)
+                if "spam" in msg:
+                    _gap = min(_gap * 2, 900.0)
+                wait_sec = int(60 * attempt + random.uniform(0, 60))
+                print(f"  ⏳ Rate-limit/spam guard on {item}, waiting {wait_sec}s (attempt {attempt}/5), gap {_gap:.0f}s...", flush=True)
                 time.sleep(wait_sec)
                 continue
             raise
@@ -482,6 +492,8 @@ def main() -> int:
 
     session = Session(delay=args.delay, state=Path(os.environ.get("BPK_STATE_FILE", "bpk-state.json")))
     uploaded, left, blocked = 0, False, False
+    global _base_gap, _gap
+    _base_gap = _gap = max(3.0, UPLOAD_SECONDS * args.shard[1])
     deadline = time.monotonic() + args.budget_minutes * 60
     try:
         if args.jenis == "all" or args.jenis not in bpk.JENIS_ID:
