@@ -239,35 +239,6 @@ _base_gap = 3.0
 _gap = 3.0
 
 
-def wait_for_capacity(item: str, max_wait: int = 1800) -> None:
-    """Block while archive.org says this key or item has too many tasks queued.
-
-    Its S3 endpoint answers 503 "Please reduce your request rate" when the account's (or the item's)
-    task queue is over its ration; asking first (?check_limit=1) is free, and retrying blind just
-    burns time. Gives up quietly after max_wait: the upload then runs its own backoff.
-    """
-    url = (f"https://s3.us.archive.org/?check_limit=1&accesskey={os.environ['IA_ACCESS_KEY']}"
-           f"&bucket={item}")
-    deadline = time.monotonic() + max_wait
-    while True:
-        try:
-            with urllib.request.urlopen(url, timeout=30) as r:
-                info = json.load(r)
-        except Exception:
-            return   # cannot tell: just try the upload
-        if not info.get("over_limit"):
-            return
-        d = info.get("detail", {})
-        if time.monotonic() >= deadline:
-            return
-        wait = 30 + random.uniform(0, 30)
-        print(f"  ⏳ archive.org queue full for {item} ({d.get('limit_reason') or 'over limit'}: "
-              f"key {d.get('accesskey_tasks_queued')}/{d.get('accesskey_ration')}, "
-              f"item {d.get('bucket_tasks_queued')}/{d.get('bucket_ration')}); waiting {wait:.0f}s",
-              flush=True)
-        time.sleep(wait)
-
-
 def repair_pdf(pdf: Path) -> None:
     """Rebuild the PDF in place with Ghostscript: archive.org refuses some BPK files as broken."""
     if shutil.which("gs") is None:
@@ -300,7 +271,6 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
         elapsed = time.monotonic() - _last_ia_upload
         if elapsed < _gap:
             time.sleep(_gap - elapsed)
-        wait_for_capacity(item)
         try:
             responses = internetarchive.upload(
                 item,
