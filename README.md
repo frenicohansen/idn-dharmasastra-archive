@@ -52,6 +52,7 @@ Actions → *Archive BPK PDFs* → Run workflow.
 | Input | Meaning |
 |---|---|
 | `jenis` | `uu`, `perppu`, `pp`, `perpres`, the regional `perda`, `perbup`, `pergub`, `perwali`, `qanun`, `perdasus-papua`, `perda-istimewa`, any other type of BPK's *Jenis* page as lowercase words with dashes (`peraturan-menteri-keuangan`), or `all` (the regional ones come last) |
+| `shards` | archivers to run side by side (1–16, default 8) for a regional type or `all`; each owns the regions that hash to its number, so they never touch the same files. Each shard chains by itself |
 | `limit` | max regulations to upload (0 = all; runs chain by themselves) |
 | `rescan` | walk BPK's whole listing again (slow, ~3 s a page), to find regulations added in the middle of it; a normal run only reads the front and what is new. Chained runs do not repeat it |
 | `retry_skipped` | look again at regulations the listing tags as left alone, see below |

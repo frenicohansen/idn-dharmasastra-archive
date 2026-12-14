@@ -16,6 +16,9 @@ on:
       limit:
         description: "Max regulations to upload (0 = until all done; runs chain by themselves)"
         default: "0"
+      shards:
+        description: "Archivers to run side by side (1-16); each takes its own share of the regions, so they never touch the same regulation. Only used for a regional jenis or all"
+        default: "8"
       rescan:
         description: "Walk BPK's whole listing again, to find regulations added in the middle of it (slow; the chained runs do not repeat it)"
         type: boolean
@@ -24,8 +27,8 @@ on:
         description: "Look again at regulations the listing tags as left alone (no-files, invalid-id, archive, ...)"
         type: boolean
         default: false
-  # how a run starts the next one (the jenis, the limit and the runs in a row without progress
-  # travel in the payload, so none of it is an option of the form above)
+  # how a run starts the next one (the jenis, the limit, the shard and the runs in a row without
+  # progress travel in the payload, so none of it is an option of the form above)
   repository_dispatch:
     types: [archive-next]
 
@@ -33,14 +36,43 @@ permissions:
   contents: write
   actions: write # to start the next run when this one ends with work left
 
-concurrency:
-  group: archive-bpk
-  cancel-in-progress: false
-
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          JENIS: ${{ inputs.jenis || github.event.client_payload.jenis }}
+          SHARDS: ${{ inputs.shards || github.event.client_payload.shards || '1' }}
+          SHARD: ${{ github.event.client_payload.shard }}
+        run: |
+          case "$JENIS" in all|perda|perbup|pergub|perwali|qanun|perdasus-papua|perda-istimewa) ;; *) SHARDS=1 ;; esac
+          [ "$SHARDS" -ge 1 ] || SHARDS=1
+          [ "$SHARDS" -le 16 ] || SHARDS=16
+          if [ "$EVENT" = repository_dispatch ]; then   # a chain goes on with its own shard only
+            matrix="[$SHARD]"
+          else
+            matrix="[$(seq -s, 0 $((SHARDS - 1)))]"
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "shards=$SHARDS" >> "$GITHUB_OUTPUT"
+          echo "Shards of $SHARDS: $matrix" | tee -a "$GITHUB_STEP_SUMMARY"
+
   archive:
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    concurrency:
+      group: archive-bpk-${{ matrix.shard }}   # one chain per shard
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
@@ -58,14 +90,18 @@ jobs:
           PYTHONUNBUFFERED: "1"   # log lines at the time they happen, not in blocks
           JENIS: ${{ inputs.jenis || github.event.client_payload.jenis }}
           LIMIT: ${{ inputs.limit || github.event.client_payload.limit || '0' }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.plan.outputs.shards }}
           FLAGS: ${{ inputs.rescan && '--rescan' || '' }} ${{ inputs.retry_skipped && '--retry-skipped' || '' }}
         run: |
-          xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 $FLAGS | tee -a "$GITHUB_STEP_SUMMARY"
+          xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 --shard "$SHARD/$SHARDS" $FLAGS | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Commit mapping
         if: always()   # keep what was uploaded even when the run failed or timed out
         env:
           JENIS: ${{ inputs.jenis || github.event.client_payload.jenis }}
           LIMIT: ${{ inputs.limit || github.event.client_payload.limit || '0' }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.plan.outputs.shards }}
           STALLED: ${{ github.event.client_payload.stalled || '0' }}
           LEFT: ${{ steps.archive.outputs.left }}
           UPLOADED: ${{ steps.archive.outputs.uploaded }}
@@ -76,13 +112,13 @@ jobs:
           committed=no
           git add data/mapping
           if ! git diff --cached --quiet; then
-            git commit -qm "feat(mapping): add $JENIS archive.org copies of BPK PDFs"
+            git commit -qm "feat(mapping): add $JENIS archive.org copies of BPK PDFs (shard $SHARD/$SHARDS)"
             committed=yes
           fi
           # the pages of BPK's listing walked so far: the next run does not walk them again
           git add data/listing
           if ! git diff --cached --quiet; then
-            git commit -qm "chore(listing): update the $JENIS listing of BPK"
+            git commit -qm "chore(listing): update the $JENIS listing of BPK (shard $SHARD/$SHARDS)"
             committed=yes
           fi
           if [ "$committed" = yes ]; then
@@ -99,7 +135,8 @@ jobs:
             if [ "$stalled" -lt 5 ]; then
               echo "Work left: starting the next run (runs without progress in a row: $stalled)" | tee -a "$GITHUB_STEP_SUMMARY"
               gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=archive-next \
-                -f "client_payload[jenis]=$JENIS" -f "client_payload[limit]=$LIMIT" -f "client_payload[stalled]=$stalled"
+                -f "client_payload[jenis]=$JENIS" -f "client_payload[limit]=$LIMIT" \
+                -f "client_payload[shard]=$SHARD" -f "client_payload[shards]=$SHARDS" -f "client_payload[stalled]=$stalled"
             else
               echo "::error::5 runs in a row uploaded nothing (Cloudflare?); not starting another"
             fi
