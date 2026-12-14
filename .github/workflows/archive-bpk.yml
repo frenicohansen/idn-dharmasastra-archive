@@ -24,9 +24,10 @@ on:
         description: "Look again at regulations the listing tags as left alone (no-files, invalid-id, archive, ...)"
         type: boolean
         default: false
-      stalled:
-        description: "Set by the workflow itself: runs in a row that ended without uploading anything"
-        default: "0"
+  # how a run starts the next one (the jenis, the limit and the runs in a row without progress
+  # travel in the payload, so none of it is an option of the form above)
+  repository_dispatch:
+    types: [archive-next]
 
 permissions:
   contents: write
@@ -55,17 +56,17 @@ jobs:
           IA_SECRET_KEY: ${{ secrets.IA_SECRET_KEY }}
           BPK_STATE_FILE: ${{ runner.temp }}/bpk-state.json
           PYTHONUNBUFFERED: "1"   # log lines at the time they happen, not in blocks
-          JENIS: ${{ inputs.jenis }}
-          LIMIT: ${{ inputs.limit }}
+          JENIS: ${{ inputs.jenis || github.event.client_payload.jenis }}
+          LIMIT: ${{ inputs.limit || github.event.client_payload.limit || '0' }}
           FLAGS: ${{ inputs.rescan && '--rescan' || '' }} ${{ inputs.retry_skipped && '--retry-skipped' || '' }}
         run: |
           xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 $FLAGS | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Commit mapping
         if: always()   # keep what was uploaded even when the run failed or timed out
         env:
-          JENIS: ${{ inputs.jenis }}
-          LIMIT: ${{ inputs.limit }}
-          STALLED: ${{ inputs.stalled || '0' }}
+          JENIS: ${{ inputs.jenis || github.event.client_payload.jenis }}
+          LIMIT: ${{ inputs.limit || github.event.client_payload.limit || '0' }}
+          STALLED: ${{ github.event.client_payload.stalled || '0' }}
           LEFT: ${{ steps.archive.outputs.left }}
           UPLOADED: ${{ steps.archive.outputs.uploaded }}
           GH_TOKEN: ${{ github.token }}
@@ -97,7 +98,8 @@ jobs:
             [ "${UPLOADED:-0}" -gt 0 ] || stalled=$((STALLED + 1))
             if [ "$stalled" -lt 5 ]; then
               echo "Work left: starting the next run (runs without progress in a row: $stalled)" | tee -a "$GITHUB_STEP_SUMMARY"
-              gh workflow run archive-bpk.yml --ref "$GITHUB_REF_NAME" -f jenis="$JENIS" -f limit="$LIMIT" -f stalled="$stalled"
+              gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=archive-next \
+                -f "client_payload[jenis]=$JENIS" -f "client_payload[limit]=$LIMIT" -f "client_payload[stalled]=$stalled"
             else
               echo "::error::5 runs in a row uploaded nothing (Cloudflare?); not starting another"
             fi
