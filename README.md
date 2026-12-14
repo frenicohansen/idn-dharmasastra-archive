@@ -16,7 +16,7 @@ The workflow `.github/workflows/archive-bpk.yml` (manual run) does, for one type
 
 Regulations that already have a mapping are skipped, so runs resume. A run stops starting new
 regulations after 5 h 25 min (GitHub stops jobs at 6 h), commits, and starts the next run by
-itself while work is left. Runs started with `only` or by failing do not chain.
+itself while work is left. A run that fails does not chain.
 
 ## Ids and layout
 
@@ -55,11 +55,8 @@ Actions → *Archive BPK PDFs* → Run workflow.
 | `limit` | max regulations to upload (0 = all; runs chain by themselves) |
 | `rescan` | walk BPK's whole listing again (slow, ~3 s a page), to find regulations added in the middle of it; a normal run only reads the front and what is new. Chained runs do not repeat it |
 | `retry_skipped` | look again at regulations the listing tags as left alone, see below |
-| `urls` | just these BPK detail paths (comma-separated `/Details/…`, one `jenis`), not the listing |
-| `dry_run` | download and classify the files and print what would be uploaded; uploads and writes nothing |
-| `only` | just these ids, comma-separated (e.g. `uu_4_2009,uu_31_1999`); never chains |
 
-Try `only=uu_4_2009`, `limit=1` first, or a `dry_run` with `urls`.
+Try `limit=1` first.
 
 ### Tags in the listing
 
