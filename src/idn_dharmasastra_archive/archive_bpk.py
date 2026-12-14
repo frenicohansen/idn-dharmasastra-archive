@@ -25,10 +25,11 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 import urllib.request
 import zipfile
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import internetarchive
@@ -40,6 +41,7 @@ from .peraturan_bpk import Listing
 MAPPING = Path("data/mapping")
 LISTING = Path("data/listing")
 PAGE_SIZE = 10   # regulations on a page of BPK's listing
+RECHECK_DAYS = 3   # a finished listing is not looked at again for this long
 TYPE_TITLE = bpk.JENIS_TITLE
 
 
@@ -99,21 +101,29 @@ def catalog(session, jenis: str, entity: int | None = None, region: str | None =
     it ends.
 
     ``rescan`` walks the whole listing again from page 1 instead of trusting the saved file: it
-    finds regulations that BPK added in the middle of the list, and drops removed ones."""
+    finds regulations that BPK added in the middle of the list, and drops removed ones.
+
+    A listing that is complete and was checked for new regulations less than RECHECK_DAYS ago
+    (`#checked <date>` in the file) is not asked about again: a pass over ~550 regions would
+    otherwise spend a request on each of them to find nothing."""
     path = LISTING / f"{jenis}.txt" if not region else LISTING / jenis / f"{region}.txt"
     rows = [l.split(None, 1) for l in path.read_text().splitlines() if l.strip()] if path.exists() and not rescan else []
     complete = ["#complete"] in rows   # the walk reached the end once: only the front is read again
-    items = [Listing(r[0], int(r[0].split("/")[2]), r[1] if len(r) > 1 else "") for r in rows if r[0] != "#complete"]
+    checked = next((r[1] for r in rows if r[0] == "#checked" and len(r) > 1), "")
+    items = [Listing(r[0], int(r[0].split("/")[2]), r[1] if len(r) > 1 else "") for r in rows if not r[0].startswith("#")]
     known = {i.path for i in items}
+    today = date.today()
+    recent = complete and checked >= (today - timedelta(days=RECHECK_DAYS)).isoformat()
     try:
         saved, new = list(items), []
-        if saved:                               # new regulations come first: read until a page has none
+        if saved and not recent:                # new regulations come first: read until a page has none
             page = 1
             while fresh := [i for i in fetch_page(session, jenis, page, entity) if i.path not in known]:
                 new += fresh
                 known |= {i.path for i in fresh}
                 page += 1
             items = new + items
+            checked = today.isoformat()
             yield from new
         yield from saved
         page = first = max(1, len(items) // PAGE_SIZE)  # one page back: what is known is skipped
@@ -125,10 +135,13 @@ def catalog(session, jenis: str, entity: int | None = None, region: str | None =
             items += fresh
             yield from fresh
             page += 1
+        if not complete:
+            checked = today.isoformat()
         complete = True
     finally:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(f"{i.path} {i.tag}".rstrip() + "\n" for i in items) + ("#complete\n" if complete else ""))
+        path.write_text("".join(f"{i.path} {i.tag}".rstrip() + "\n" for i in items) + ("#complete\n" if complete else "")
+                        + (f"#checked {checked}\n" if checked else ""))
 
 
 ARCHIVES = {"zip", "rar", "7z"}   # not uploaded: their files are
@@ -392,8 +405,25 @@ def walk(session, jenis: str, regions: dict[int, str], args) -> Iterator[tuple[s
     """(region, regulation) of one jenis in BPK's listing (a regional type one region at a time)."""
     scopes = list(regions.items()) if jenis in bpk.REGIONAL else [(None, None)]
     for entity, region in scopes:
+        if region and not owns(args.shard, f"{jenis}/{region}"):
+            continue
         for listing in catalog(session, jenis, entity, region, args.rescan):
             yield region, listing
+
+
+def shard_spec(text: str) -> tuple[int, int]:
+    """'3/8' -> (3, 8): this archiver is shard 3 of 8."""
+    i, n = (int(x) for x in text.split("/"))
+    if not 0 <= i < n:
+        raise argparse.ArgumentTypeError(f"{text!r}: want i/n with 0 <= i < n")
+    return i, n
+
+
+def owns(shard: tuple[int, int], scope: str) -> bool:
+    """Whether this shard works on ``scope`` (a jenis, or '<jenis>/<region>'). A scope has one
+    listing file and its own mapping files, so no two shards touch the same file."""
+    i, n = shard
+    return n == 1 or zlib.crc32(scope.encode()) % n == i
 
 
 def every_jenis() -> list[str]:
@@ -412,6 +442,9 @@ def main() -> int:
                     help="walk the listing of BPK again from page 1, not just its front (finds late additions)")
     ap.add_argument("--retry-skipped", action="store_true",
                     help="look again at regulations tagged in data/listing (no-files, invalid-id, archive, ...)")
+    ap.add_argument("--shard", type=shard_spec, default=(0, 1),
+                    help="i/n: work only on the scopes (a jenis, or a region of a regional jenis) that hash to i of n; "
+                         "n archivers with i = 0 … n-1 never touch the same regulation")
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between BPK requests")
     args = ap.parse_args()
 
@@ -425,6 +458,8 @@ def main() -> int:
             sys.exit(f"unknown jenis {args.jenis!r}; try 'all' or e.g. peraturan-menteri-keuangan")
         regions = bpk.load_regions()
         for jenis in (every_jenis() if args.jenis == "all" else [args.jenis]):
+            if jenis not in bpk.REGIONAL and not owns(args.shard, jenis):
+                continue
             print(f"== {jenis}", flush=True)
             done = mapped(jenis)
             done_urls = set(done.values())
