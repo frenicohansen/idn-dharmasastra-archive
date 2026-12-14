@@ -290,8 +290,7 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
     raise RuntimeError(f"Failed uploading to {item} after 5 attempts")
 
 
-def process(session, listing, jenis: str, region: str | None, only: set[str], done: dict[str, str],
-            dry_run: bool = False) -> tuple[list[str], str]:
+def process(session, listing, jenis: str, region: str | None, done: dict[str, str]) -> tuple[list[str], str]:
     """Archive the files of one regulation; returns (log lines, tag).
 
     Every file goes to the item of its jenis and year under its real extension (<id>.pdf,
@@ -299,8 +298,7 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
     file takes the archive's place (<work>_<n>.<ext>); several are <work>_<n>_<k>.<ext> (n: the
     archive's place among BPK's files, k: counted in path order). The
     regulation gets the tag "archive" when an archive could not be extracted or held files that
-    are not PDF, Office or RTF. Other tags: no-metadata, no-files. A dry run downloads, extracts
-    and classifies the files, but uploads and writes nothing."""
+    are not PDF, Office or RTF. Other tags: no-metadata, no-files."""
     detail_url = BASE + listing.path
     # the listing path names the year (/Details/4947/pp-no-29-tahun-2009): no request for a dead item
     if (m := re.search(r"-tahun-(\d{4})$", listing.path)) and item_is_dark(item_for(jenis, m[1])):
@@ -309,8 +307,6 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
     if not d["meta"].get("Nomor"):
         return [f"skip {listing.path}: no metadata"], "no-metadata"
     work = bpk.work_id(d["meta"], jenis, region)
-    if only and work not in only:
-        return [], ""
     if not d["files"]:
         return [f"skip {work}: no files on BPK"], "no-files"
     if done.get(work, detail_url) != detail_url:   # two regulations, one id: never overwrite
@@ -361,12 +357,6 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
 
         if not downloaded:
             return lines, tag
-        item = item_for(jenis, year)
-        if dry_run:
-            lines += [f"would upload {p.name} -> {item} ({p.stat().st_size} bytes, BPK name {f['filename']}"
-                      + (f", inside it {rel}" if rel else "") + ")" for _, _, f, _, p, rel in downloaded]
-            return lines, tag
-
         item, repaired_keys = upload_batch(jenis, year, {p.name: p for *_, p, _ in downloaded})
         entries = []
         for file_id, fmt, f, bpk_sha, path, rel in downloaded:
@@ -398,23 +388,8 @@ def process(session, listing, jenis: str, region: str | None, only: set[str], do
     return lines + [f"ok   {e[0]} -> {e[1]['archive_url']}" for e in entries], tag
 
 
-def region_of(path: str, jenis: str) -> str | None:
-    """The region of a regional regulation from its BPK path (/Details/1/perda-kab-kudus-no-5-tahun-2026)."""
-    if jenis not in bpk.REGIONAL:
-        return None
-    m = re.match(r"/Details/\d+/[a-z]+-((?:kab|kota|prov)-.+?)-no-", path)
-    if not m:
-        sys.exit(f"cannot tell the region of {path}")
-    return m[1]
-
-
 def walk(session, jenis: str, regions: dict[int, str], args) -> Iterator[tuple[str | None, Listing]]:
-    """(region, regulation) of one jenis: the --urls given, or BPK's listing (a regional type one region at a time)."""
-    if args.urls:
-        for u in args.urls.split(","):
-            if path := u.strip().removeprefix(BASE):
-                yield region_of(path, jenis), Listing(path, int(path.split("/")[2]))
-        return
+    """(region, regulation) of one jenis in BPK's listing (a regional type one region at a time)."""
     scopes = list(regions.items()) if jenis in bpk.REGIONAL else [(None, None)]
     for entity, region in scopes:
         for listing in catalog(session, jenis, entity, region, args.rescan):
@@ -431,21 +406,15 @@ def main() -> int:
     ap.add_argument("jenis", help="uu, perppu, pp, perpres, the slug of a BPK type (e.g. "
                     "peraturan-menteri-keuangan), or 'all' for every type, central and ministry/agency ones first")
     ap.add_argument("--limit", type=int, default=0, help="stop after N regulations uploaded (0 = all)")
-    ap.add_argument("--only", default="", help="comma-separated ids (uu_4_2009,...): just these")
     ap.add_argument("--budget-minutes", type=float, default=0,
                     help="stop starting new regulations after this long (0 = no limit)")
     ap.add_argument("--rescan", action="store_true",
                     help="walk the listing of BPK again from page 1, not just its front (finds late additions)")
     ap.add_argument("--retry-skipped", action="store_true",
                     help="look again at regulations tagged in data/listing (no-files, invalid-id, archive, ...)")
-    ap.add_argument("--urls", default="",
-                    help="comma-separated BPK detail paths (/Details/…): just these, not the listing (one jenis)")
-    ap.add_argument("--dry-run", action="store_true",
-                    help="download and classify the files, print what would be uploaded; upload and write nothing")
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between BPK requests")
     args = ap.parse_args()
 
-    only = {i for i in args.only.split(",") if i}
     session = Session(delay=args.delay, state=Path(os.environ.get("BPK_STATE_FILE", "bpk-state.json")))
     uploaded, left, blocked = 0, False, False
     deadline = time.monotonic() + args.budget_minutes * 60
@@ -468,16 +437,15 @@ def main() -> int:
                     left = True
                     break
                 try:
-                    lines, tag = process(session, listing, jenis, region, only, done, args.dry_run)
+                    lines, tag = process(session, listing, jenis, region, done)
                 except Challenged:
                     raise
                 except Exception as e:
                     print(f"FAIL {listing.path}: {type(e).__name__}: {e}")
-                    if not args.dry_run and (tag := permanent_tag(e)):
+                    if tag := permanent_tag(e):
                         listing.tag = tag
                     continue
-                if not args.dry_run:
-                    listing.tag = tag
+                listing.tag = tag
                 print("\n".join(lines), flush=True)
                 uploaded += sum(l.startswith("ok") for l in lines) > 0
                 if args.limit and uploaded >= args.limit:
