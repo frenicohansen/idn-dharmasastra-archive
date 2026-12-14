@@ -307,7 +307,6 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
                 files={k: str(p) for k, p in files_map.items()},
                 metadata=metadata,
                 headers={"X-Accept-Reduced-Priority": "1"},
-                queue_derive=False,   # no OCR/derive task per file: those fill the task queue that triggers the 503s
                 retries=3,
                 retries_sleep=30,
                 checksum=True,
