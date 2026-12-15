@@ -928,7 +928,7 @@
 /Details/94704/perpres-no-75-tahun-2018
 /Details/94702/perpres-no-74-tahun-2018
 /Details/161453/perpres-no-73-tahun-2018
-/Details/94703/perpres-no-72-tahun-2018
+/Details/94703/perpres-no-72-tahun-2018 no-files
 /Details/92038/perpres-no-71-tahun-2018
 /Details/89961/perpres-no-70-tahun-2018
 /Details/89960/perpres-no-69-tahun-2018
@@ -1163,7 +1163,7 @@
 /Details/41004/perpres-no-100-tahun-2016
 /Details/41003/perpres-no-99-tahun-2016
 /Details/41002/perpres-no-98-tahun-2016
-/Details/41001/perpres-no-97-tahun-2016
+/Details/41001/perpres-no-97-tahun-2016 no-files
 /Details/41000/perpres-no-96-tahun-2016
 /Details/40999/perpres-no-95-tahun-2016
 /Details/40998/perpres-no-94-tahun-2016
@@ -1294,7 +1294,7 @@
 /Details/41897/perpres-no-140-tahun-2015
 /Details/41894/perpres-no-139-tahun-2015
 /Details/41892/perpres-no-138-tahun-2015
-/Details/41891/perpres-no-137-tahun-2015
+/Details/41891/perpres-no-137-tahun-2015 no-files
 /Details/41889/perpres-no-136-tahun-2015
 /Details/41888/perpres-no-135-tahun-2015
 /Details/41887/perpres-no-134-tahun-2015
@@ -1429,7 +1429,7 @@
 /Details/41724/perpres-no-5-tahun-2015
 /Details/41722/perpres-no-4-tahun-2015
 /Details/41720/perpres-no-3-tahun-2015
-/Details/41718/perpres-no-2-tahun-2015
+/Details/41718/perpres-no-2-tahun-2015 archive
 /Details/41716/perpres-no-1-tahun-2015
 /Details/41714/perpres-no-194-tahun-2014
 /Details/41713/perpres-no-193-tahun-2014
@@ -1582,7 +1582,7 @@
 /Details/41534/perpres-no-46-tahun-2014
 /Details/41533/perpres-no-45-tahun-2014
 /Details/41532/perpres-no-44-tahun-2014
-/Details/41531/perpres-no-43-tahun-2014
+/Details/41531/perpres-no-43-tahun-2014 archive
 /Details/41529/perpres-no-42-tahun-2014
 /Details/41528/perpres-no-41-tahun-2014
 /Details/41527/perpres-no-40-tahun-2014
@@ -1926,7 +1926,7 @@
 /Details/41159/perpres-no-35-tahun-2011
 /Details/41214/perpres-no-34-tahun-2011
 /Details/41158/perpres-no-33-tahun-2011
-/Details/41157/perpres-no-32-tahun-2011
+/Details/41157/perpres-no-32-tahun-2011 archive
 /Details/41213/perpres-no-31-tahun-2011
 /Details/41196/perpres-no-30-tahun-2011
 /Details/41200/perpres-no-29-tahun-2011
@@ -2016,7 +2016,7 @@
 /Details/41050/perpres-no-32-tahun-2010
 /Details/41049/perpres-no-31-tahun-2010
 /Details/41123/perpres-no-30-tahun-2010
-/Details/41048/perpres-no-29-tahun-2010
+/Details/41048/perpres-no-29-tahun-2010 archive
 /Details/41047/perpres-no-28-tahun-2010
 /Details/41046/perpres-no-27-tahun-2010
 /Details/41045/perpres-no-26-tahun-2010
@@ -2624,7 +2624,7 @@
 /Details/69412/perpres-no-10-tahun-1961
 /Details/69411/perpres-no-9-tahun-1961
 /Details/69410/perpres-no-8-tahun-1961
-/Details/42424/perpres-no-7-tahun-1961
+/Details/42424/perpres-no-7-tahun-1961 no-files
 /Details/69409/perpres-no-6-tahun-1961
 /Details/69391/perpres-no-5-tahun-1961
 /Details/69388/perpres-no-4-tahun-1961
@@ -2674,3 +2674,5 @@
 /Details/42376/perpres-no-3-tahun-1959
 /Details/42373/perpres-no-2-tahun-1959
 /Details/42375/perpres-no-1-tahun-1959
+#complete
+#checked 2026-12-14
