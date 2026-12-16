@@ -258,4 +258,65 @@
 /Details/166986/permenperin-no-20-tahun-2020
 /Details/166985/permenperin-no-19-tahun-2020
 /Details/166984/permenperin-no-18-tahun-2020
-#checked 2026-12-15
+/Details/166983/permenperin-no-17-tahun-2020
+/Details/166978/permenperin-no-16-tahun-2020
+/Details/166976/permenperin-no-15-tahun-2020
+/Details/166972/permenperin-no-14-tahun-2020
+/Details/166970/permenperin-no-13-tahun-2020
+/Details/166966/permenperin-no-12-tahun-2020
+/Details/166961/permenperin-no-11-tahun-2020
+/Details/166960/permenperin-no-10-tahun-2020
+/Details/166959/permenperin-no-9-tahun-2020
+/Details/166944/permenperin-no-8-tahun-2020
+/Details/166943/permenperin-no-7-tahun-2020
+/Details/166940/permenperin-no-6-tahun-2020
+/Details/166937/permenperin-no-5-tahun-2020
+/Details/166933/permenperin-no-3-tahun-2020
+/Details/166929/permenperin-no-2-tahun-2020
+/Details/166928/permenperin-no-1-tahun-2020
+/Details/166925/permenperin-no-51-tahun-2019
+/Details/307885/permenperin-no-41-tahun-2019
+/Details/166809/permenperin-no-32-tahun-2019
+/Details/167071/permenperin-no-14-tahun-2019
+/Details/166814/permenperin-no-1-tahun-2019
+/Details/359902/permenperin-no-2-tahun-2019-tata-cara-penyampaian-data-industri-data-kawasan-ind
+/Details/166934/permenperin-no-36-tahun-2018
+/Details/166920/permenperin-no-35-tahun-2018
+/Details/167075/permenperin-no-13-tahun-2018
+/Details/166945/permenperin-no-8-tahun-2018
+/Details/167006/permenperin-no-6-tahun-2018
+/Details/167070/permenperin-no-27m-indper72017-tahun-2017 invalid-id
+/Details/166975/permenperin-no-41m-indper122017-tahun-2017 invalid-id
+/Details/167282/permenperin-no-30m-indper72017-tahun-2017 invalid-id
+/Details/166941/permenperin-no-17m-indper52017-tahun-2017 invalid-id
+/Details/268784/permenperin-no-5m-indper22017-tahun-2017 invalid-id
+/Details/167051/permenperin-no-31m-indper82017-tahun-2017 invalid-id
+/Details/195939/permenperin-no-03m-indper12017-tahun-2017 invalid-id
+/Details/166926/permenperin-no-17m-indper32016-tahun-2016 invalid-id
+/Details/167082/permenperin-no-20m-indper32016-tahun-2016 invalid-id
+/Details/167005/permenperin-no-15m-indper32016-tahun-2016 invalid-id
+/Details/167085/permenperin-no-21m-indper22015-tahun-2015 invalid-id
+/Details/166924/permenperin-no-69m-indper82015-tahun-2015 invalid-id
+/Details/166921/permenperin-no-107m-indper112015-tahun-2015 invalid-id
+/Details/166788/permenperin-no-59m-indper72015-tahun-2015 invalid-id
+/Details/167001/permenperin-no-68m-indper82015-tahun-2015 invalid-id
+/Details/166898/permenperin-no-75m-indper92014-tahun-2014 invalid-id
+/Details/167088/permenperin-no-48m-indper62014-tahun-2014 invalid-id
+/Details/166942/permenperin-no-53m-indper62014-tahun-2014 invalid-id
+/Details/167002/permenperin-no-69m-indper92014-tahun-2014 invalid-id
+/Details/167081/permenperin-no-11m-indper32014-tahun-2014 invalid-id
+/Details/167090/permenperin-no-13m-indper22013-tahun-2013 invalid-id
+/Details/167055/permenperin-no-106m-indper102012-tahun-2012 invalid-id
+/Details/268783/permenperin-no-54m-indper32012-tahun-2012 invalid-id
+/Details/166789/permenperin-no-35m-ind-per32011-tahun-2011 invalid-id
+/Details/167063/permenperin-no-69m-indper72011-tahun-2011 invalid-id
+/Details/167284/permenperin-no-64m-indper72011-tahun-2011 invalid-id
+/Details/167092/permenperin-no-98m-indper122011-tahun-2011 invalid-id
+/Details/167049/permenperin-no-19m-indper22010-tahun-2010 invalid-id
+/Details/166922/permenperin-no-105m-indper102010-tahun-2010 invalid-id
+/Details/167093/permenperin-no-141m-indper102009-tahun-2009 invalid-id
+/Details/167095/permenperin-no-94m-indper112008-tahun-2008 invalid-id
+/Details/166793/permenperin-no-49m-indper72008-tahun-2008 invalid-id
+/Details/167285/permenperin-no-07m-indper52005-tahun-2005 invalid-id
+#complete
+#checked 2026-12-16
