@@ -58,3 +58,463 @@
 /Details/348732/peraturan-ojk-no-49-tahun-2024
 /Details/348715/peraturan-ojk-no-48-tahun-2024
 /Details/348713/peraturan-ojk-no-47-tahun-2024
+/Details/348711/peraturan-ojk-no-46-tahun-2024
+/Details/348731/peraturan-ojk-no-45-tahun-2024
+/Details/323284/peraturan-ojk-no-44-tahun-2024
+/Details/348710/peraturan-ojk-no-43-tahun-2024
+/Details/348685/peraturan-ojk-no-42-tahun-2024
+/Details/348690/peraturan-ojk-no-41-tahun-2024
+/Details/323280/peraturan-ojk-no-30-tahun-2024
+/Details/323277/peraturan-ojk-no-27-tahun-2024
+/Details/323229/peraturan-ojk-no-26-tahun-2024
+/Details/323253/peraturan-ojk-no-24-tahun-2024
+/Details/323226/peraturan-ojk-no-22-tahun-2024
+/Details/323224/peraturan-ojk-no-18-tahun-2024
+/Details/323219/peraturan-ojk-no-16-tahun-2024
+/Details/323213/peraturan-ojk-no-15-tahun-2024
+/Details/323210/peraturan-ojk-no-14-tahun-2024
+/Details/301750/peraturan-ojk-no-13-tahun-2024
+/Details/301737/peraturan-ojk-no-12-tahun-2024
+/Details/301733/peraturan-ojk-no-11-tahun-2024
+/Details/301725/peraturan-ojk-no-10-tahun-2024
+/Details/301713/peraturan-ojk-no-9-tahun-2024
+/Details/301700/peraturan-ojk-no-8-tahun-2024
+/Details/301695/peraturan-ojk-no-7-tahun-2024
+/Details/285395/peraturan-ojk-no-6-tahun-2024
+/Details/301682/peraturan-ojk-no-4-tahun-2024
+/Details/301678/peraturan-ojk-no-3-tahun-2024
+/Details/301674/peraturan-ojk-no-2-tahun-2024
+/Details/301670/peraturan-ojk-no-1-tahun-2024
+/Details/301687/peraturan-ojk-no-5-tahun-2024
+/Details/302705/peraturan-ojk-no-23-tahun-2023
+/Details/302699/peraturan-ojk-no-22-tahun-2023
+/Details/302684/peraturan-ojk-no-21-tahun-2023
+/Details/302681/peraturan-ojk-no-20-tahun-2023
+/Details/273012/peraturan-ojk-no-19-tahun-2023
+/Details/273010/peraturan-ojk-no-16-tahun-2023
+/Details/302720/peraturan-ojk-no-12-tahun-2023
+/Details/272035/peraturan-ojk-no-11-tahun-2023
+/Details/272029/peraturan-ojk-no-10-tahun-2023
+/Details/302713/peraturan-ojk-no-9-tahun-2023
+/Details/272022/peraturan-ojk-no-8-tahun-2023
+/Details/260839/peraturan-ojk-no-7-tahun-2023
+/Details/260824/peraturan-ojk-no-6-tahun-2023
+/Details/260749/peraturan-ojk-no-5-tahun-2023
+/Details/260736/peraturan-ojk-no-4-tahun-2023
+/Details/260721/peraturan-ojk-no-3-tahun-2023
+/Details/260698/peraturan-ojk-no-2-tahun-2023
+/Details/260692/peraturan-ojk-no-1-tahun-2023
+/Details/227380/peraturan-ojk-no-12pojk052022-tahun-2022 invalid-id
+/Details/227365/peraturan-ojk-no-9pojk052022-tahun-2022 invalid-id
+/Details/227325/peraturan-ojk-no-2pojk032022-tahun-2022 invalid-id
+/Details/227394/peraturan-ojk-no-15pojk042022-tahun-2022 invalid-id
+/Details/227376/peraturan-ojk-no-11pojk032022-tahun-2022 invalid-id
+/Details/227354/peraturan-ojk-no-5pojk032022-tahun-2022 invalid-id
+/Details/227363/peraturan-ojk-no-8pojk042022-tahun-2022 invalid-id
+/Details/227442/peraturan-ojk-no-16pojk032022-tahun-2022 invalid-id
+/Details/227350/peraturan-ojk-no-4pojk042022-tahun-2022 invalid-id
+/Details/227389/peraturan-ojk-no-14pojk042022-tahun-2022 invalid-id
+/Details/227355/peraturan-ojk-no-6pojk072022-tahun-2022 invalid-id
+/Details/227328/peraturan-ojk-no-3pojk032022-tahun-2022 invalid-id
+/Details/227359/peraturan-ojk-no-7pojk052022-tahun-2022 invalid-id
+/Details/227369/peraturan-ojk-no-10pojk052022-tahun-2022 invalid-id
+/Details/227385/peraturan-ojk-no-13pojk052022-tahun-2022 invalid-id
+/Details/227444/peraturan-ojk-no-17pojk042022-tahun-2022 invalid-id
+/Details/227321/peraturan-ojk-no-1pojk032022-tahun-2022 invalid-id
+/Details/227109/peraturan-ojk-no-1pojk042021-tahun-2021 invalid-id
+/Details/227115/peraturan-ojk-no-2pojk032021-tahun-2021 invalid-id
+/Details/227274/peraturan-ojk-no-21pojk042021-tahun-2021 invalid-id
+/Details/227277/peraturan-ojk-no-24pojk042021-tahun-2021 invalid-id
+/Details/227197/peraturan-ojk-no-10pojk052021-tahun-2021 invalid-id
+/Details/227188/peraturan-ojk-no-8pojk042021-tahun-2021 invalid-id
+/Details/227209/peraturan-ojk-no-12pojk032021-tahun-2021 invalid-id
+/Details/227271/peraturan-ojk-no-18pojk032021-tahun-2021 invalid-id
+/Details/227192/peraturan-ojk-no-9pojk052021-tahun-2021 invalid-id
+/Details/227269/peraturan-ojk-no-17pojk032021-tahun-2021 invalid-id
+/Details/227175/peraturan-ojk-no-6pojk042021-tahun-2021 invalid-id
+/Details/227221/peraturan-ojk-no-15pojk032021-tahun-2021 invalid-id
+/Details/227273/peraturan-ojk-no-20pojk042021-tahun-2021 invalid-id
+/Details/227170/peraturan-ojk-no-5pojk042021-tahun-2021 invalid-id
+/Details/227214/peraturan-ojk-no-14pojk032021-tahun-2021 invalid-id
+/Details/227272/peraturan-ojk-no-19pojk052021-tahun-2021 invalid-id
+/Details/227204/peraturan-ojk-no-11pojk022021-tahun-2021 invalid-id
+/Details/227275/peraturan-ojk-no-22pojk042021-tahun-2021 invalid-id
+/Details/227211/peraturan-ojk-no-13pojk032021-tahun-2021 invalid-id
+/Details/227125/peraturan-ojk-no-4pojk052021-tahun-2021 invalid-id
+/Details/227181/peraturan-ojk-no-7pojk042021-tahun-2021 invalid-id
+/Details/227227/peraturan-ojk-no-16pojk042021-tahun-2021 invalid-id
+/Details/227276/peraturan-ojk-no-23pojk042021-tahun-2021 invalid-id
+/Details/227118/peraturan-ojk-no-3pojk042021-tahun-2021 invalid-id
+/Details/172827/peraturan-ojk-no-4pojk042020-tahun-2020 invalid-id
+/Details/226583/peraturan-ojk-no-22pojk042020-tahun-2020 invalid-id
+/Details/143071/peraturan-ojk-no-37pojk042020-tahun-2020 invalid-id
+/Details/143036/peraturan-ojk-no-16pojk042020-tahun-2020 invalid-id
+/Details/173108/peraturan-ojk-no-48pojk032020-tahun-2020 invalid-id
+/Details/143074/peraturan-ojk-no-12pojk032020-tahun-2020 invalid-id
+/Details/226825/peraturan-ojk-no-38pojk052020-tahun-2020 invalid-id
+/Details/226728/peraturan-ojk-no-27pojk042020-tahun-2020 invalid-id
+/Details/226937/peraturan-ojk-no-49pojk042020-tahun-2020 invalid-id
+/Details/226595/peraturan-ojk-no-24pojk042020-tahun-2020 invalid-id
+/Details/226576/peraturan-ojk-no-21pojk042020-tahun-2020 invalid-id
+/Details/226762/peraturan-ojk-no-31pojk072020-tahun-2020 invalid-id
+/Details/226928/peraturan-ojk-no-44pojk052020-tahun-2020 invalid-id
+/Details/227074/peraturan-ojk-no-58pojk052020-tahun-2020 invalid-id
+/Details/227064/peraturan-ojk-no-54pojk042020-tahun-2020 invalid-id
+/Details/226747/peraturan-ojk-no-29pojk052020-tahun-2020 invalid-id
+/Details/143082/peraturan-ojk-no-17pojk042020-tahun-2020 invalid-id
+/Details/143056/peraturan-ojk-no-34pojk032020-tahun-2020 invalid-id
+/Details/227060/peraturan-ojk-no-52pojk042020-tahun-2020 invalid-id
+/Details/141510/peraturan-ojk-no-14pojk052020-tahun-2020 invalid-id
+/Details/226530/peraturan-ojk-no-1pojk042020-tahun-2020 invalid-id
+/Details/226858/peraturan-ojk-no-41pojk042020-tahun-2020 invalid-id
+/Details/226939/peraturan-ojk-no-50pojk042020-tahun-2020 invalid-id
+/Details/135560/peraturan-ojk-no-11pojk032020-tahun-2020 invalid-id
+/Details/226750/peraturan-ojk-no-30pojk052020-tahun-2020 invalid-id
+/Details/226926/peraturan-ojk-no-43pojk042020-tahun-2020 invalid-id
+/Details/226843/peraturan-ojk-no-39pojk052020-tahun-2020 invalid-id
+/Details/226573/peraturan-ojk-no-20pojk042020-tahun-2020 invalid-id
+/Details/227108/peraturan-ojk-no-64pojk032020-tahun-2020 invalid-id
+/Details/226534/peraturan-ojk-no-8pojk042020-tahun-2020 invalid-id
+/Details/226808/peraturan-ojk-no-33pojk042020-tahun-2020 invalid-id
+/Details/227067/peraturan-ojk-no-55pojk042020-tahun-2020 invalid-id
+/Details/226922/peraturan-ojk-no-35pojk042020-tahun-2020 invalid-id
+/Details/172965/peraturan-ojk-no-6pojk042020-tahun-2020 invalid-id
+/Details/226865/peraturan-ojk-no-42pojk042020-tahun-2020 invalid-id
+/Details/227079/peraturan-ojk-no-59pojk032020-tahun-2020 invalid-id
+/Details/227097/peraturan-ojk-no-62pojk032020-tahun-2020 invalid-id
+/Details/227082/peraturan-ojk-no-60pojk052020-tahun-2020 invalid-id
+/Details/226714/peraturan-ojk-no-26pojk042020-tahun-2020 invalid-id
+/Details/227070/peraturan-ojk-no-56pojk042020-tahun-2020 invalid-id
+/Details/226551/peraturan-ojk-no-19pojk042020-tahun-2020 invalid-id
+/Details/143069/peraturan-ojk-no-40pojk052020-tahun-2020 invalid-id
+/Details/143037/peraturan-ojk-no-18pojk032020-tahun-2020 invalid-id
+/Details/172808/peraturan-ojk-no-3pojk042020-tahun-2020 invalid-id
+/Details/172806/peraturan-ojk-no-2pojk042020-tahun-2020 invalid-id
+/Details/143035/peraturan-ojk-no-15pojk042020-tahun-2020 invalid-id
+/Details/226935/peraturan-ojk-no-47pojk052020-tahun-2020 invalid-id
+/Details/172963/peraturan-ojk-no-5pojk042020-tahun-2020 invalid-id
+/Details/226589/peraturan-ojk-no-23pojk042020-tahun-2020 invalid-id
+/Details/226537/peraturan-ojk-no-9pojk042020-tahun-2020 invalid-id
+/Details/226786/peraturan-ojk-no-32pojk042020-tahun-2020 invalid-id
+/Details/227055/peraturan-ojk-no-51pojk042020-tahun-2020 invalid-id
+/Details/226738/peraturan-ojk-no-28pojk052020-tahun-2020 invalid-id
+/Details/226532/peraturan-ojk-no-7pojk042020-tahun-2020 invalid-id
+/Details/226543/peraturan-ojk-no-10pojk042020-tahun-2020 invalid-id
+/Details/227071/peraturan-ojk-no-57pojk042020-tahun-2020 invalid-id
+/Details/226929/peraturan-ojk-no-45pojk032020-tahun-2020 invalid-id
+/Details/226931/peraturan-ojk-no-46pojk052020-tahun-2020 invalid-id
+/Details/226526/peraturan-ojk-no-13pojk032020-tahun-2020 invalid-id
+/Details/143052/peraturan-ojk-no-36pojk022020-tahun-2020 invalid-id
+/Details/227105/peraturan-ojk-no-63pojk032020-tahun-2020 invalid-id
+/Details/227092/peraturan-ojk-no-61pojk072020-tahun-2020 invalid-id
+/Details/226711/peraturan-ojk-no-25pojk042020-tahun-2020 invalid-id
+/Details/327229/peraturan-ojk-no-43-tahun-2019
+/Details/128512/peraturan-ojk-no-30pojk042019-tahun-2019 invalid-id
+/Details/128525/peraturan-ojk-no-24-pojk052019-tahun-2019 invalid-id
+/Details/128522/peraturan-ojk-no-25pojk032019-tahun-2019 invalid-id
+/Details/128556/peraturan-ojk-no-2-pojk042019-tahun-2019 invalid-id
+/Details/128521/peraturan-ojk-no-26pojk012019-tahun-2019 invalid-id
+/Details/128505/peraturan-ojk-no-32-pojk032019-tahun-2019 invalid-id
+/Details/128516/peraturan-ojk-no-28pojk032019-tahun-2019 invalid-id
+/Details/128435/peraturan-ojk-no-42-pojk032019-tahun-2019 invalid-id
+/Details/128526/peraturan-ojk-no-23-pojk012019-tahun-2019 invalid-id
+/Details/128532/peraturan-ojk-no-19-pojk052019-tahun-2019 invalid-id
+/Details/128464/peraturan-ojk-no-35pojk032019-tahun-2019 invalid-id
+/Details/128542/peraturan-ojk-no-14-pojk042019-tahun-2019 invalid-id
+/Details/128440/peraturan-ojk-no-41pojk032019-tahun-2019 invalid-id
+/Details/128546/peraturan-ojk-no-9pojk042019-tahun-2019 invalid-id
+/Details/128477/peraturan-ojk-no-34-pojk042019-tahun-2019 invalid-id
+/Details/128548/peraturan-ojk-no-6-pojk042019-tahun-2019 invalid-id
+/Details/128538/peraturan-ojk-no-15pojk052019-tahun-2019 invalid-id
+/Details/128530/peraturan-ojk-no-20-pojk032019-tahun-2019 invalid-id
+/Details/128544/peraturan-ojk-no-11-pojk032019-tahun-2019 invalid-id
+/Details/128448/peraturan-ojk-no-40pojk032019-tahun-2019 invalid-id
+/Details/128539/peraturan-ojk-no-16pojk052019-tahun-2019 invalid-id
+/Details/128518/peraturan-ojk-no-27pojk042019-tahun-2019 invalid-id
+/Details/128551/peraturan-ojk-no-4-pojk042019-tahun-2019 invalid-id
+/Details/128541/peraturan-ojk-no-13pojk032019-tahun-2019 invalid-id
+/Details/128463/peraturan-ojk-no-36pojk032019-tahun-2019 invalid-id
+/Details/128508/peraturan-ojk-no-31pojk032019-tahun-2019 invalid-id
+/Details/128543/peraturan-ojk-no-12-pojk032019-tahun-2019 invalid-id
+/Details/128454/peraturan-ojk-no-38pojk032019-tahun-2019 invalid-id
+/Details/128451/peraturan-ojk-no-39pojk032019-tahun-2019 invalid-id
+/Details/128545/peraturan-ojk-no-10pojk052019-tahun-2019 invalid-id
+/Details/128529/peraturan-ojk-no-21pojk032019-tahun-2019 invalid-id
+/Details/128547/peraturan-ojk-no-8pojk042019-tahun-2019 invalid-id
+/Details/128549/peraturan-ojk-no-7-pojk042019-tahun-2019 invalid-id
+/Details/128554/peraturan-ojk-no-1pojk032019-tahun-2019 invalid-id
+/Details/128527/peraturan-ojk-no-22pojk042019-tahun-2019 invalid-id
+/Details/128536/peraturan-ojk-no-18pojk042019-tahun-2019 invalid-id
+/Details/128552/peraturan-ojk-no-5-pojk042019-tahun-2019 invalid-id
+/Details/128550/peraturan-ojk-no-3-pojk042019-tahun-2019 invalid-id
+/Details/128500/peraturan-ojk-no-33pojk042019-tahun-2019 invalid-id
+/Details/128445/peraturan-ojk-no-37pojk032019-tahun-2019 invalid-id
+/Details/128515/peraturan-ojk-no-29pojk032019-tahun-2019 invalid-id
+/Details/128535/peraturan-ojk-no-17pojk042019-tahun-2019 invalid-id
+/Details/128588/peraturan-ojk-no-4-pojk052018-tahun-2018 invalid-id
+/Details/128645/peraturan-ojk-no-25-pojk042018-tahun-2018 invalid-id
+/Details/128633/peraturan-ojk-no-20-pojk042018-tahun-2018 invalid-id
+/Details/128687/peraturan-ojk-no-26-pojk022018-tahun-2018 invalid-id
+/Details/128620/peraturan-ojk-no-14-pojk032018-tahun-2018 invalid-id
+/Details/128631/peraturan-ojk-no-19-pojk032018-tahun-2018 invalid-id
+/Details/128607/peraturan-ojk-no-11-pojk042018-tahun-2018 invalid-id
+/Details/128594/peraturan-ojk-no-6-pojk032018-tahun-2018 invalid-id
+/Details/128618/peraturan-ojk-no-13-pojk022018-tahun-2018 invalid-id
+/Details/128622/peraturan-ojk-no-15-pojk032018-tahun-2018 invalid-id
+/Details/128689/peraturan-ojk-no-27-pojk052018-tahun-2018 invalid-id
+/Details/128597/peraturan-ojk-no-7-pojk042018-tahun-2018 invalid-id
+/Details/128591/peraturan-ojk-no-5-pojk052018-tahun-2018 invalid-id
+/Details/128641/peraturan-ojk-no-24-pojk032018-tahun-2018 invalid-id
+/Details/128691/peraturan-ojk-no-28-pojk052018-tahun-2018 invalid-id
+/Details/128696/peraturan-ojk-no-31-pojk042018-tahun-2018 invalid-id
+/Details/128616/peraturan-ojk-no-8-pojk052018-tahun-2018 invalid-id
+/Details/128628/peraturan-ojk-no-17-pojk032018-tahun-2018 invalid-id
+/Details/128629/peraturan-ojk-no-18-pojk072018-tahun-2018 invalid-id
+/Details/128601/peraturan-ojk-no-9-pojk042018-tahun-2018 invalid-id
+/Details/128586/peraturan-ojk-no-3-pojk042018-tahun-2018 invalid-id
+/Details/128604/peraturan-ojk-no-10-pojk042018-tahun-2018 invalid-id
+/Details/128635/peraturan-ojk-no-21-pojk042018-tahun-2018 invalid-id
+/Details/128693/peraturan-ojk-no-29-pojk052018-tahun-2018 invalid-id
+/Details/128612/peraturan-ojk-no-12-pojk032018-tahun-2018 invalid-id
+/Details/128637/peraturan-ojk-no-22-pojk022018-tahun-2018 invalid-id
+/Details/128699/peraturan-ojk-no-32-pojk032018-tahun-2018 invalid-id
+/Details/128626/peraturan-ojk-no-16-pojk032018-tahun-2018 invalid-id
+/Details/128694/peraturan-ojk-no-30-pojk052018-tahun-2018 invalid-id
+/Details/128639/peraturan-ojk-no-23-pojk032018-tahun-2018 invalid-id
+/Details/128584/peraturan-ojk-no-2-pojk032018-tahun-2018 invalid-id
+/Details/129558/peraturan-ojk-no-78pojk042017-tahun-2017 invalid-id
+/Details/129716/peraturan-ojk-no-7pojk042017-tahun-2017 invalid-id
+/Details/129738/peraturan-ojk-no-10pojk042017-tahun-2017 invalid-id
+/Details/129555/peraturan-ojk-no-77pojk042017-tahun-2017 invalid-id
+/Details/129718/peraturan-ojk-no-18pojk032017-tahun-2017 invalid-id
+/Details/129717/peraturan-ojk-no-19pojk032017-tahun-2017 invalid-id
+/Details/129728/peraturan-ojk-no-8pojk042017-tahun-2017 invalid-id
+/Details/129636/peraturan-ojk-no-58pojk042017-tahun-2017 invalid-id
+/Details/129729/peraturan-ojk-no-11pojk042017-tahun-2017 invalid-id
+/Details/129709/peraturan-ojk-no-24pojk042017-tahun-2017 invalid-id
+/Details/129657/peraturan-ojk-no-46pojk032017-tahun-2017 invalid-id
+/Details/129650/peraturan-ojk-no-52pojk042017-tahun-2017 invalid-id
+/Details/129568/peraturan-ojk-no-73pojk042017-tahun-2017 invalid-id
+/Details/129727/peraturan-ojk-no-9pojk042017-tahun-2017 invalid-id
+/Details/129571/peraturan-ojk-no-69pojk042017-tahun-2017 invalid-id
+/Details/129702/peraturan-ojk-no-28pojk042017-tahun-2017 invalid-id
+/Details/129704/peraturan-ojk-no-27pojk042017-tahun-2017 invalid-id
+/Details/129564/peraturan-ojk-no-76pojk042017-tahun-2017 invalid-id
+/Details/129693/peraturan-ojk-no-30pojk042017-tahun-2017 invalid-id
+/Details/129662/peraturan-ojk-no-44pojk032017-tahun-2017 invalid-id
+/Details/129581/peraturan-ojk-no-60-pojk042017-tahun-2017 invalid-id
+/Details/129588/peraturan-ojk-no-63-pojk042017-tahun-2017 invalid-id
+/Details/129666/peraturan-ojk-no-41pojk032017-tahun-2017 invalid-id
+/Details/129569/peraturan-ojk-no-70pojk042017-tahun-2017 invalid-id
+/Details/129696/peraturan-ojk-no-32pojk042017-tahun-2017 invalid-id
+/Details/129589/peraturan-ojk-no-64pojk042017-tahun-2017 invalid-id
+/Details/129582/peraturan-ojk-no-61-pojk042017-tahun-2017 invalid-id
+/Details/129642/peraturan-ojk-no-57pojk042017-tahun-2017 invalid-id
+/Details/129649/peraturan-ojk-no-53pojk042017-tahun-2017 invalid-id
+/Details/129644/peraturan-ojk-no-56pojk052017-tahun-2017 invalid-id
+/Details/129712/peraturan-ojk-no-22pojk042017-tahun-2017 invalid-id
+/Details/129705/peraturan-ojk-no-26pojk042017-tahun-2017 invalid-id
+/Details/129690/peraturan-ojk-no-38pojk032017-tahun-2017 invalid-id
+/Details/129695/peraturan-ojk-no-31pojk042017-tahun-2017 invalid-id
+/Details/129575/peraturan-ojk-no-67-pojk042017-tahun-2017 invalid-id
+/Details/129710/peraturan-ojk-no-23pojk042017-tahun-2017 invalid-id
+/Details/129655/peraturan-ojk-no-48pojk032017-tahun-2017 invalid-id
+/Details/129665/peraturan-ojk-no-40pojk032017-tahun-2017 invalid-id
+/Details/129726/peraturan-ojk-no-13pojk032017-tahun-2017 invalid-id
+/Details/129586/peraturan-ojk-no-62pojk042017-tahun-2017 invalid-id
+/Details/129663/peraturan-ojk-no-43pojk032017-tahun-2017 invalid-id
+/Details/129723/peraturan-ojk-no-14pojk032017-tahun-2017 invalid-id
+/Details/129724/peraturan-ojk-no-16pojk032017-tahun-2017 invalid-id
+/Details/129725/peraturan-ojk-no-15pojk032017-tahun-2017 invalid-id
+/Details/129648/peraturan-ojk-no-54pojk042017-tahun-2017 invalid-id
+/Details/129651/peraturan-ojk-no-51pojk032017-tahun-2017 invalid-id
+/Details/129590/peraturan-ojk-no-59pojk032017-tahun-2017 invalid-id
+/Details/129567/peraturan-ojk-no-72pojk042017-tahun-2017 invalid-id
+/Details/129654/peraturan-ojk-no-49pojk032017-tahun-2017 invalid-id
+/Details/129721/peraturan-ojk-no-17pojk052017-tahun-2017 invalid-id
+/Details/129559/peraturan-ojk-no-79pojk042017-tahun-2017 invalid-id
+/Details/129714/peraturan-ojk-no-20pojk042017-tahun-2017 invalid-id
+/Details/129687/peraturan-ojk-no-35pojk042017-tahun-2017 invalid-id
+/Details/129697/peraturan-ojk-no-33pojk042017-tahun-2017 invalid-id
+/Details/129736/peraturan-ojk-no-5pojk052017-tahun-2017 invalid-id
+/Details/129573/peraturan-ojk-no-68pojk042017-tahun-2017 invalid-id
+/Details/129578/peraturan-ojk-no-66pojk042017-tahun-2017 invalid-id
+/Details/129732/peraturan-ojk-no-3pojk052017-tahun-2017 invalid-id
+/Details/129686/peraturan-ojk-no-34pojk042017-tahun-2017 invalid-id
+/Details/129713/peraturan-ojk-no-21pojk042017-tahun-2017 invalid-id
+/Details/129706/peraturan-ojk-no-25pojk042017-tahun-2017 invalid-id
+/Details/129646/peraturan-ojk-no-55-pojk052017-tahun-2017 invalid-id
+/Details/129734/peraturan-ojk-no-6pojk042017-tahun-2017 invalid-id
+/Details/129653/peraturan-ojk-no-50pojk032017-tahun-2017 invalid-id
+/Details/129562/peraturan-ojk-no-75pojk042017-tahun-2017 invalid-id
+/Details/129566/peraturan-ojk-no-71pojk042017-tahun-2017 invalid-id
+/Details/129656/peraturan-ojk-no-47pojk032017-tahun-2017 invalid-id
+/Details/129664/peraturan-ojk-no-42pojk032017-tahun-2017 invalid-id
+/Details/129701/peraturan-ojk-no-29pojk042017-tahun-2017 invalid-id
+/Details/129579/peraturan-ojk-no-65pojk042017-tahun-2017 invalid-id
+/Details/129733/peraturan-ojk-no-4pojk042017-tahun-2017 invalid-id
+/Details/129731/peraturan-ojk-no-2pojk052017-tahun-2017 invalid-id
+/Details/129730/peraturan-ojk-no-1pojk052017-tahun-2017 invalid-id
+/Details/129688/peraturan-ojk-no-39pojk032017-tahun-2017 invalid-id
+/Details/342963/peraturan-ojk-no-42-pojk032017-tahun-2017 invalid-id
+/Details/129691/peraturan-ojk-no-37pojk032017-tahun-2017 invalid-id
+/Details/129561/peraturan-ojk-no-74pojk042017-tahun-2017 invalid-id
+/Details/129660/peraturan-ojk-no-45pojk032017-tahun-2017 invalid-id
+/Details/128343/peraturan-ojk-no-1-pojk052016-tahun-2016 invalid-id
+/Details/128380/peraturan-ojk-no-24pojk042016-tahun-2016 invalid-id
+/Details/128371/peraturan-ojk-no-41pojk042016-tahun-2016 invalid-id
+/Details/128416/peraturan-ojk-no-69pojk052016-tahun-2016 invalid-id
+/Details/128358/peraturan-ojk-no-14pojk052016-tahun-2016 invalid-id
+/Details/129780/peraturan-ojk-no-52pojk042016-tahun-2016 invalid-id
+/Details/128373/peraturan-ojk-no-51pojk042016-tahun-2016 invalid-id
+/Details/128362/peraturan-ojk-no-54-pojk042016-tahun-2016 invalid-id
+/Details/128369/peraturan-ojk-no-53pojk042016-tahun-2016 invalid-id
+/Details/128344/peraturan-ojk-no-2pojk032016-tahun-2016 invalid-id
+/Details/128346/peraturan-ojk-no-60-pojk042016-tahun-2016 invalid-id
+/Details/129781/peraturan-ojk-no-75-pojk032016-tahun-2016 invalid-id
+/Details/128387/peraturan-ojk-no-49pojk042016-tahun-2016 invalid-id
+/Details/129783/peraturan-ojk-no-7pojk032016-tahun-2016 invalid-id
+/Details/129810/peraturan-ojk-no-9pojk032016-tahun-2016 invalid-id
+/Details/128340/peraturan-ojk-no-39pojk042016-tahun-2016 invalid-id
+/Details/128412/peraturan-ojk-no-21pojk042016-tahun-2016 invalid-id
+/Details/129760/peraturan-ojk-no-63pojk052016-tahun-2016 invalid-id
+/Details/128349/peraturan-ojk-no-38pojk032016-tahun-2016 invalid-id
+/Details/128391/peraturan-ojk-no-77pojk012016-tahun-2016 invalid-id
+/Details/128401/peraturan-ojk-no-66pojk032016-tahun-2016 invalid-id
+/Details/129765/peraturan-ojk-no-37pojk032016-tahun-2016 invalid-id
+/Details/128410/peraturan-ojk-no-65pojk032016-tahun-2016 invalid-id
+/Details/128426/peraturan-ojk-no-20pojk042016-tahun-2016 invalid-id
+/Details/128364/peraturan-ojk-no-42pojk042016-tahun-2016 invalid-id
+/Details/128403/peraturan-ojk-no-76pojk072016-tahun-2016 invalid-id
+/Details/129759/peraturan-ojk-no-22pojk042016-tahun-2016 invalid-id
+/Details/129768/peraturan-ojk-no-11pojk032016-tahun-2016 invalid-id
+/Details/128365/peraturan-ojk-no-43pojk042016-tahun-2016 invalid-id
+/Details/128414/peraturan-ojk-no-50-pojk042016-tahun-2016 invalid-id
+/Details/129764/peraturan-ojk-no-32pojk032016-tahun-2016 invalid-id
+/Details/128370/peraturan-ojk-no-45pojk042016-tahun-2016 invalid-id
+/Details/128355/peraturan-ojk-no-35pojk052016-tahun-2016 invalid-id
+/Details/128743/peraturan-ojk-no-68-pojk032016-tahun-2016 invalid-id
+/Details/172807/peraturan-ojk-no-23pojk042016-tahun-2016 invalid-id
+/Details/128407/peraturan-ojk-no-18pojk032016-tahun-2016 invalid-id
+/Details/129776/peraturan-ojk-no-55pojk032016-tahun-2016 invalid-id
+/Details/129816/peraturan-ojk-no-5-pojk032016-tahun-2016 invalid-id
+/Details/129769/peraturan-ojk-no-48pojk042016-tahun-2016 invalid-id
+/Details/129778/peraturan-ojk-no-12pojk032016-tahun-2016 invalid-id
+/Details/129807/peraturan-ojk-no-10pojk032016-tahun-2016 invalid-id
+/Details/128418/peraturan-ojk-no-70-pojk052016-tahun-2016 invalid-id
+/Details/129763/peraturan-ojk-no-27pojk032016-tahun-2016 invalid-id
+/Details/128421/peraturan-ojk-no-67pojk052016-tahun-2016 invalid-id
+/Details/129782/peraturan-ojk-no-13pojk052016-tahun-2016 invalid-id
+/Details/128375/peraturan-ojk-no-34pojk032016-tahun-2016 invalid-id
+/Details/129761/peraturan-ojk-no-36pojk052016-tahun-2016 invalid-id
+/Details/129813/peraturan-ojk-no-6pojk032016-tahun-2016 invalid-id
+/Details/129554/peraturan-ojk-no-19pojk042016-tahun-2016 invalid-id
+/Details/128356/peraturan-ojk-no-62pojk032016-tahun-2016 invalid-id
+/Details/128338/peraturan-ojk-no-40pojk042016-tahun-2016 invalid-id
+/Details/128379/peraturan-ojk-no-58pojk042016-tahun-2016 invalid-id
+/Details/128367/peraturan-ojk-no-44pojk042016-tahun-2016 invalid-id
+/Details/128393/peraturan-ojk-no-56pojk032016-tahun-2016 invalid-id
+/Details/129814/peraturan-ojk-no-8pojk032016-tahun-2016 invalid-id
+/Details/128360/peraturan-ojk-no-16pojk052016-tahun-2016 invalid-id
+/Details/129805/peraturan-ojk-no-59-pojk042016-tahun-2016 invalid-id
+/Details/128408/peraturan-ojk-no-25pojk032016-tahun-2016 invalid-id
+/Details/129771/peraturan-ojk-no-28pojk042016-tahun-2016 invalid-id
+/Details/129779/peraturan-ojk-no-31pojk052016-tahun-2016 invalid-id
+/Details/129811/peraturan-ojk-no-3pojk032016-tahun-2016 invalid-id
+/Details/128351/peraturan-ojk-no-4pojk032016-tahun-2016 invalid-id
+/Details/128411/peraturan-ojk-no-74pojk042016-tahun-2016 invalid-id
+/Details/129774/peraturan-ojk-no-73pojk052016-tahun-2016 invalid-id
+/Details/129767/peraturan-ojk-no-47pojk042016-tahun-2016 invalid-id
+/Details/128397/peraturan-ojk-no-72pojk052016-tahun-2016 invalid-id
+/Details/128395/peraturan-ojk-no-71pojk052016-tahun-2016 invalid-id
+/Details/143523/peraturan-ojk-no-27pojk032015-tahun-2015 invalid-id
+/Details/128762/peraturan-ojk-no-54-pojk042015-tahun-2015 invalid-id
+/Details/128771/peraturan-ojk-no-44-pojk032015-tahun-2015 invalid-id
+/Details/128863/peraturan-ojk-no-8pojk042015-tahun-2015 invalid-id
+/Details/128775/peraturan-ojk-no-45-pojk032015-tahun-2015 invalid-id
+/Details/128767/peraturan-ojk-no-49-pojk042015-tahun-2015 invalid-id
+/Details/128773/peraturan-ojk-no-46-pojk032015-tahun-2015 invalid-id
+/Details/128811/peraturan-ojk-no-35pojk052015-tahun-2015 invalid-id
+/Details/128807/peraturan-ojk-no-37pojk052015-tahun-2015 invalid-id
+/Details/128765/peraturan-ojk-no-50-pojk042015-tahun-2015 invalid-id
+/Details/128776/peraturan-ojk-no-43-pojk042015-tahun-2015 invalid-id
+/Details/128833/peraturan-ojk-no-32-pojk042015-tahun-2015 invalid-id
+/Details/128746/peraturan-ojk-no-62-pojk052015-tahun-2015 invalid-id
+/Details/128768/peraturan-ojk-no-48-pojk042015-tahun-2015 invalid-id
+/Details/128763/peraturan-ojk-no-53-pojk042015-tahun-2015 invalid-id
+/Details/128817/peraturan-ojk-no-34pojk052015-tahun-2015 invalid-id
+/Details/128777/peraturan-ojk-no-41pojk052015-tahun-2015 invalid-id
+/Details/128835/peraturan-ojk-no-31-pojk042015-tahun-2015 invalid-id
+/Details/128778/peraturan-ojk-no-40pojk052015-tahun-2015 invalid-id
+/Details/128844/peraturan-ojk-no-13pojk032015-tahun-2015 invalid-id
+/Details/128878/peraturan-ojk-no-1pojk052015-tahun-2015 invalid-id
+/Details/128860/peraturan-ojk-no-9pojk042015-tahun-2015 invalid-id
+/Details/128853/peraturan-ojk-no-12pojk032015-tahun-2015 invalid-id
+/Details/128754/peraturan-ojk-no-60-pojk042015-tahun-2015 invalid-id
+/Details/128872/peraturan-ojk-no-3pojk052015-tahun-2015 invalid-id
+/Details/128830/peraturan-ojk-no-30pojk042015-tahun-2015 invalid-id
+/Details/128769/peraturan-ojk-no-47-pojk042015-tahun-2015 invalid-id
+/Details/128820/peraturan-ojk-no-42-pojk032015-tahun-2015 invalid-id
+/Details/128760/peraturan-ojk-no-56-pojk042015-tahun-2015 invalid-id
+/Details/128797/peraturan-ojk-no-38-pojk052015-tahun-2015 invalid-id
+/Details/128752/peraturan-ojk-no-61-pojk052015-tahun-2015 invalid-id
+/Details/128838/peraturan-ojk-no-23-pojk052015-tahun-2015 invalid-id
+/Details/128876/peraturan-ojk-no-4pojk032015-tahun-2015 invalid-id
+/Details/128764/peraturan-ojk-no-52-pojk042015-tahun-2015 invalid-id
+/Details/128827/peraturan-ojk-no-33pojk042015-tahun-2015 invalid-id
+/Details/128857/peraturan-ojk-no-10pojk032015-tahun-2015 invalid-id
+/Details/128761/peraturan-ojk-no-55-pojk042015-tahun-2015 invalid-id
+/Details/128874/peraturan-ojk-no-5pojk032015-tahun-2015 invalid-id
+/Details/128805/peraturan-ojk-no-39pojk052015-tahun-2015 invalid-id
+/Details/128841/peraturan-ojk-no-20pojk042015-tahun-2015 invalid-id
+/Details/128873/peraturan-ojk-no-6pojk032015-tahun-2015 invalid-id
+/Details/128757/peraturan-ojk-no-58-pojk042015-tahun-2015 invalid-id
+/Details/128856/peraturan-ojk-no-11pojk032015-tahun-2015 invalid-id
+/Details/128756/peraturan-ojk-no-59-pojk042015-tahun-2015 invalid-id
+/Details/128759/peraturan-ojk-no-57-pojk042015-tahun-2015 invalid-id
+/Details/128879/peraturan-ojk-no-2pojk052015-tahun-2015 invalid-id
+/Details/128809/peraturan-ojk-no-36-pojk052015-tahun-2015 invalid-id
+/Details/128847/peraturan-ojk-no-21pojk042015-tahun-2015 invalid-id
+/Details/128865/peraturan-ojk-no-7pojk042015-tahun-2015 invalid-id
+/Details/129941/peraturan-ojk-no-7pojk052014-tahun-2014 invalid-id
+/Details/129871/peraturan-ojk-no-18pojk032014-tahun-2014 invalid-id
+/Details/129841/peraturan-ojk-no-34pojk042014-tahun-2014 invalid-id
+/Details/129831/peraturan-ojk-no-36pojk042014-tahun-2014 invalid-id
+/Details/129950/peraturan-ojk-no-1pojk072014-tahun-2014 invalid-id
+/Details/129938/peraturan-ojk-no-10pojk052014-tahun-2014 invalid-id
+/Details/129870/peraturan-ojk-no-19pojk032014-tahun-2014 invalid-id
+/Details/129868/peraturan-ojk-no-21pojk032014-tahun-2014 invalid-id
+/Details/129869/peraturan-ojk-no-20pojk032014-tahun-2014 invalid-id
+/Details/129827/peraturan-ojk-no-39pojk042014-tahun-2014 invalid-id
+/Details/129942/peraturan-ojk-no-6pojk052014-tahun-2014 invalid-id
+/Details/129867/peraturan-ojk-no-22pojk042014-tahun-2014 invalid-id
+/Details/129860/peraturan-ojk-no-26pojk042014-tahun-2014 invalid-id
+/Details/129936/peraturan-ojk-no-12pojk052014-tahun-2014 invalid-id
+/Details/129857/peraturan-ojk-no-29pojk052014-tahun-2014 invalid-id
+/Details/129849/peraturan-ojk-no-30pojk052014-tahun-2014 invalid-id
+/Details/129852/peraturan-ojk-no-31pojk052014-tahun-2014 invalid-id
+/Details/135559/peraturan-ojk-no-16pojk032014-tahun-2014 invalid-id
+/Details/129939/peraturan-ojk-no-9pojk052014-tahun-2014 invalid-id
+/Details/129948/peraturan-ojk-no-2pojk052014-tahun-2014 invalid-id
+/Details/129847/peraturan-ojk-no-32pojk042014-tahun-2014 invalid-id
+/Details/129838/peraturan-ojk-no-35pojk042014-tahun-2014 invalid-id
+/Details/129933/peraturan-ojk-no-14pojk052014-tahun-2014 invalid-id
+/Details/129937/peraturan-ojk-no-11pojk052014-tahun-2014 invalid-id
+/Details/129865/peraturan-ojk-no-25pojk042014-tahun-2014 invalid-id
+/Details/129866/peraturan-ojk-no-23pojk042014-tahun-2014 invalid-id
+/Details/129946/peraturan-ojk-no-5pojk052014-tahun-2014 invalid-id
+/Details/129829/peraturan-ojk-no-37pojk042014-tahun-2014 invalid-id
+/Details/129842/peraturan-ojk-no-33pojk042014-tahun-2014 invalid-id
+/Details/129934/peraturan-ojk-no-13pojk052014-tahun-2014 invalid-id
+/Details/129940/peraturan-ojk-no-8pojk032014-tahun-2014 invalid-id
+/Details/129858/peraturan-ojk-no-27pojk042014-tahun-2014 invalid-id
+/Details/129828/peraturan-ojk-no-38pojk042014-tahun-2014 invalid-id
+/Details/129931/peraturan-ojk-no-15pojk042014-tahun-2014 invalid-id
+/Details/129949/peraturan-ojk-no-4pojk042014-tahun-2014 invalid-id
+/Details/128329/peraturan-ojk-no-3pojk052013-tahun-2013 invalid-id
+/Details/128328/peraturan-ojk-no-2pojk042013-tahun-2013 invalid-id
+/Details/128331/peraturan-ojk-no-4pojk052013-tahun-2013 invalid-id
+/Details/128335/peraturan-ojk-no-5pojk052013-tahun-2013 invalid-id
+/Details/128325/peraturan-ojk-no-1pojk072013-tahun-2013 invalid-id
+#complete
+#checked 2026-12-16
