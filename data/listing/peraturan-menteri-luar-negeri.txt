@@ -158,4 +158,9 @@
 /Details/139926/permenlu-no-2-tahun-2012
 /Details/139586/permenlu-no-1-tahun-2012
 /Details/277455/permenlu-no-9-tahun-2011
+/Details/139589/permenlu-no-7-tahun-2011
+/Details/139341/permenlu-no-6-tahun-2011
+/Details/163033/permenlu-no-5-tahun-2011
+/Details/331861/permenlu-no-07akpx200601-tahun-2006 invalid-id
+#complete
 #checked 2026-12-15
