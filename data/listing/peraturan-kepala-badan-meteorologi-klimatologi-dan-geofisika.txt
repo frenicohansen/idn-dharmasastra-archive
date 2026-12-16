@@ -38,3 +38,108 @@
 /Details/254530/perka-bmkg-no-3-tahun-2021
 /Details/254526/perka-bmkg-no-2-tahun-2021
 /Details/254522/perka-bmkg-no-1-tahun-2021
+/Details/300259/perka-bmkg-no-4-tahun-2020
+/Details/300247/perka-bmkg-no-3-tahun-2020
+/Details/300238/perka-bmkg-no-2-tahun-2020
+/Details/300102/perka-bmkg-no-1-tahun-2020
+/Details/189599/perka-bmkg-no-10-tahun-2019
+/Details/189598/perka-bmkg-no-8-tahun-2019
+/Details/254560/perka-bmkg-no-1-tahun-2019
+/Details/188743/perka-bmkg-no-17-tahun-2017
+/Details/188742/perka-bmkg-no-16-tahun-2017
+/Details/188741/perka-bmkg-no-15-tahun-2017
+/Details/188740/perka-bmkg-no-14-tahun-2017
+/Details/188739/perka-bmkg-no-13-tahun-2017
+/Details/188738/perka-bmkg-no-12-tahun-2017
+/Details/188737/perka-bmkg-no-11-tahun-2017 no-files
+/Details/188736/perka-bmkg-no-10-tahun-2017
+/Details/188735/perka-bmkg-no-9-tahun-2017
+/Details/188734/perka-bmkg-no-8-tahun-2017
+/Details/188733/perka-bmkg-no-7-tahun-2017
+/Details/188732/perka-bmkg-no-6-tahun-2017
+/Details/188731/perka-bmkg-no-5-tahun-2017
+/Details/188730/perka-bmkg-no-4-tahun-2017
+/Details/188729/perka-bmkg-no-3-tahun-2017
+/Details/188728/perka-bmkg-no-2-tahun-2017
+/Details/188727/perka-bmkg-no-1-tahun-2017
+/Details/315913/perka-bmkg-no-13-tahun-2016
+/Details/315912/perka-bmkg-no-12-tahun-2016
+/Details/315910/perka-bmkg-no-11-tahun-2016
+/Details/315885/perka-bmkg-no-10-tahun-2016
+/Details/315867/perka-bmkg-no-9-tahun-2016
+/Details/315857/perka-bmkg-no-8-tahun-2016
+/Details/315842/perka-bmkg-no-7-tahun-2016
+/Details/315838/perka-bmkg-no-6-tahun-2016
+/Details/315664/perka-bmkg-no-5-tahun-2016
+/Details/315659/perka-bmkg-no-4-tahun-2016
+/Details/315643/perka-bmkg-no-3-tahun-2016
+/Details/315640/perka-bmkg-no-2-tahun-2016
+/Details/315621/perka-bmkg-no-1-tahun-2016
+/Details/315641/perka-bmkg-no-23-tahun-2015
+/Details/315993/perka-bmkg-no-20-tahun-2015
+/Details/315992/perka-bmkg-no-19-tahun-2015
+/Details/315991/perka-bmkg-no-18-tahun-2015
+/Details/315990/perka-bmkg-no-17-tahun-2015
+/Details/315989/perka-bmkg-no-16-tahun-2015
+/Details/315987/perka-bmkg-no-15-tahun-2015
+/Details/315984/perka-bmkg-no-14-tahun-2015
+/Details/315980/perka-bmkg-no-13-tahun-2015
+/Details/315979/perka-bmkg-no-12-tahun-2015
+/Details/315844/perka-bmkg-no-11-tahun-2015
+/Details/315976/perka-bmkg-no-10-tahun-2015
+/Details/315862/perka-bmkg-no-9-tahun-2015
+/Details/315959/perka-bmkg-no-8-tahun-2015
+/Details/315958/perka-bmkg-no-7-tahun-2015
+/Details/315957/perka-bmkg-no-6-tahun-2015
+/Details/315939/perka-bmkg-no-5-tahun-2015
+/Details/315935/perka-bmkg-no-4-tahun-2015
+/Details/315932/perka-bmkg-no-3-tahun-2015
+/Details/315928/perka-bmkg-no-2-tahun-2015
+/Details/315924/perka-bmkg-no-1-tahun-2015
+/Details/315877/perka-bmkg-no-15-tahun-2014
+/Details/191773/perka-bmkg-no-11-tahun-2013
+/Details/191772/perka-bmkg-no-10-tahun-2013
+/Details/191771/perka-bmkg-no-9-tahun-2013
+/Details/191770/perka-bmkg-no-8-tahun-2013
+/Details/191769/perka-bmkg-no-7-tahun-2013
+/Details/191768/perka-bmkg-no-6-tahun-2013
+/Details/191767/perka-bmkg-no-5-tahun-2013
+/Details/191766/perka-bmkg-no-4-tahun-2013
+/Details/191765/perka-bmkg-no-3-tahun-2013
+/Details/191764/perka-bmkg-no-2-tahun-2013
+/Details/191763/perka-bmkg-no-1-tahun-2013
+/Details/191706/perka-bmkg-no-kep1-tahun-2012 invalid-id
+/Details/191714/perka-bmkg-no-kep5-tahun-2012 invalid-id
+/Details/191739/perka-bmkg-no-kep11-tahun-2012 invalid-id
+/Details/191719/perka-bmkg-no-kep6-tahun-2012 invalid-id
+/Details/191707/perka-bmkg-no-kep2-tahun-2012 invalid-id
+/Details/191712/perka-bmkg-no-kep4-tahun-2012 invalid-id
+/Details/191709/perka-bmkg-no-kep3-tahun-2012 invalid-id
+/Details/191723/perka-bmkg-no-kep9-tahun-2012 invalid-id
+/Details/191741/perka-bmkg-no-kep13-tahun-2012 invalid-id
+/Details/191738/perka-bmkg-no-kep10-tahun-2012 invalid-id
+/Details/191721/perka-bmkg-no-kep8-tahun-2012 invalid-id
+/Details/191740/perka-bmkg-no-kep12-tahun-2012 invalid-id
+/Details/191720/perka-bmkg-no-kep7-tahun-2012 invalid-id
+/Details/191531/perka-bmkg-no-kep2-tahun-2011 invalid-id
+/Details/191547/perka-bmkg-no-kep6-tahun-2011 invalid-id
+/Details/191541/perka-bmkg-no-kep5-tahun-2011 invalid-id
+/Details/191535/perka-bmkg-no-kep3-tahun-2011 invalid-id
+/Details/191530/perka-bmkg-no-kep1-tahun-2011 invalid-id
+/Details/191539/perka-bmkg-no-kep4-tahun-2011 invalid-id
+/Details/191440/perka-bmkg-no-kep14-tahun-2010 invalid-id
+/Details/191411/perka-bmkg-no-kep6-tahun-2010 invalid-id
+/Details/191437/perka-bmkg-no-kep13-tahun-2010 invalid-id
+/Details/191442/perka-bmkg-no-kep15-tahun-2010 invalid-id
+/Details/191414/perka-bmkg-no-kep7-tahun-2010 invalid-id
+/Details/191403/perka-bmkg-no-kep4-tahun-2010 invalid-id
+/Details/191433/perka-bmkg-no-kep10-tahun-2010 invalid-id
+/Details/191416/perka-bmkg-no-kep2-tahun-2010 invalid-id
+/Details/191435/perka-bmkg-no-kep12-tahun-2010 invalid-id
+/Details/191407/perka-bmkg-no-kep5-tahun-2010 invalid-id
+/Details/191418/perka-bmkg-no-kep9-tahun-2010 invalid-id
+/Details/191399/perka-bmkg-no-kep3-tahun-2010 invalid-id
+/Details/191438/perka-bmkg-no-kep11-tahun-2010 invalid-id
+/Details/192429/perka-bmkg-no-kep04-tahun-2009 invalid-id
+#complete
+#checked 2026-12-16
