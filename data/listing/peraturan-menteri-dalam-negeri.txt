@@ -778,4 +778,31 @@
 /Details/126467/permendagri-no-25-tahun-2006
 /Details/195494/permendagri-no-24-tahun-2006
 /Details/126458/permendagri-no-23-tahun-2006
-#checked 2026-12-15
+/Details/126455/permendagri-no-13-tahun-2006
+/Details/126453/permendagri-no-9-tahun-2006
+/Details/126448/permendagri-no-3-tahun-2006
+/Details/126449/permendagri-no-7-tahun-2006-standarisasi-sarana-dan-prasarana-kerja-pemreintahan
+/Details/126497/permendagri-no-41-tahun-2005
+/Details/126498/permendagri-no-40-tahun-2005
+/Details/126496/permendagri-no-37-tahun-2005
+/Details/126495/permendagri-no-33-tahun-2005
+/Details/126494/permendagri-no-32-tahun-2005
+/Details/126490/permendagri-no-24-tahun-2005
+/Details/126488/permendagri-no-21-tahun-2005
+/Details/126479/permendagri-no-20-tahun-2005
+/Details/126477/permendagri-no-17-tahun-2005
+/Details/126474/permendagri-no-16-tahun-2005
+/Details/126472/permendagri-no-12-tahun-2005
+/Details/126554/permendagri-no-36-tahun-2002
+/Details/126549/permendagri-no-28-tahun-2002
+/Details/126546/permendagri-no-12-tahun-2002
+/Details/126544/permendagri-no-10-tahun-2002
+/Details/126567/permendagri-no-58-tahun-1999
+/Details/126562/permendagri-no-15-tahun-1999
+/Details/126566/permendagri-no-3-tahun-1999
+/Details/126570/permendagri-no-6-tahun-1998
+/Details/126569/permendagri-no-3-tahun-1998
+/Details/126575/permendagri-no-5-tahun-1997
+/Details/126581/permendagri-no-4-tahun-1979
+#complete
+#checked 2026-12-16
