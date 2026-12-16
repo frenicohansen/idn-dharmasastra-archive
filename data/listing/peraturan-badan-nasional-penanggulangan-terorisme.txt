@@ -28,4 +28,6 @@
 /Details/254578/peraturan-bnpt-no-4-tahun-2017
 /Details/254575/peraturan-bnpt-no-3-tahun-2017
 /Details/254573/peraturan-bnpt-no-2-tahun-2017
+/Details/254531/peraturan-bnpt-no-1-tahun-2017
+#complete
 #checked 2026-12-16
