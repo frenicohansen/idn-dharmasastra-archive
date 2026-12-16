@@ -108,4 +108,19 @@
 /Details/171161/permenpar-no-16-tahun-2016
 /Details/171160/permenpar-no-15-tahun-2016
 /Details/171159/permenpar-no-14-tahun-2016
+/Details/170963/permenpar-no-13-tahun-2016
+/Details/170958/permenpar-no-12-tahun-2016
+/Details/170957/permenpar-no-11-tahun-2016
+/Details/169974/permenpar-no-10-tahun-2016
+/Details/169973/permenpar-no-9-tahun-2016
+/Details/169972/permenpar-no-8-tahun-2016
+/Details/169971/permenpar-no-7-tahun-2016
+/Details/169970/permenpar-no-6-tahun-2016
+/Details/169969/permenpar-no-5-tahun-2016
+/Details/169968/permenpar-no-4-tahun-2016
+/Details/169967/permenpar-no-3-tahun-2016
+/Details/169966/permenpar-no-2-tahun-2016
+/Details/169965/permenpar-no-1-tahun-2016
+/Details/284488/permenpar-no-14-tahun-2015
+#complete
 #checked 2026-12-16
