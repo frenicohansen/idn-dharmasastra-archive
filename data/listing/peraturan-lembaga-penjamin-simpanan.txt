@@ -28,3 +28,28 @@
 /Details/132448/peraturan-lps-no-1-tahun-2019
 /Details/132466/peraturan-lps-no-2-tahun-2018
 /Details/132465/peraturan-lps-no-1-tahun-2018
+/Details/132470/peraturan-lps-no-3-tahun-2017
+/Details/132469/peraturan-lps-no-2-tahun-2017
+/Details/132468/peraturan-lps-no-1-tahun-2017
+/Details/132471/peraturan-lps-no-1-tahun-2016
+/Details/132473/peraturan-lps-no-1-tahun-2015
+/Details/132475/peraturan-lps-no-2-tahun-2014
+/Details/132474/peraturan-lps-no-1-tahun-2014
+/Details/132476/peraturan-lps-no-1-tahun-2012
+/Details/132480/peraturan-lps-no-3-tahun-2011
+/Details/132478/peraturan-lps-no-2-tahun-2011
+/Details/132477/peraturan-lps-no-1-tahun-2011
+/Details/143115/peraturan-lps-no-2plps2010-tahun-2010 invalid-id
+/Details/216052/peraturan-lps-no-1plps2010-tahun-2010 invalid-id
+/Details/216037/peraturan-lps-no-1plps2008-tahun-2008 invalid-id
+/Details/216046/peraturan-lps-no-2plps2008-tahun-2008 invalid-id
+/Details/216000/peraturan-lps-no-3plps2008-tahun-2008 invalid-id
+/Details/216012/peraturan-lps-no-2plps2007-tahun-2007 invalid-id
+/Details/216040/peraturan-lps-no-1plps2007-tahun-2007 invalid-id
+/Details/216035/peraturan-lps-no-3plps2006-tahun-2006 invalid-id
+/Details/216009/peraturan-lps-no-4plps2006-tahun-2006 invalid-id
+/Details/215999/peraturan-lps-no-5plps2006-tahun-2006 invalid-id
+/Details/216033/peraturan-lps-no-2plps2006-tahun-2006 invalid-id
+/Details/216029/peraturan-lps-no-1plps2006-tahun-2006 invalid-id
+#complete
+#checked 2026-12-17
