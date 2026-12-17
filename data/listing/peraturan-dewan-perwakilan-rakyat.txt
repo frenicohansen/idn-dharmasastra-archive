@@ -18,3 +18,10 @@
 /Details/255997/peraturan-dpr-no-1-tahun-2013
 /Details/255996/peraturan-dpr-no-3-tahun-2012
 /Details/255995/peraturan-dpr-no-2-tahun-2012
+/Details/255994/peraturan-dpr-no-1-tahun-2012
+/Details/255993/peraturan-dpr-no-2-tahun-2011
+/Details/255992/peraturan-dpr-no-1-tahun-2011
+/Details/255991/peraturan-dpr-no-2-tahun-2010
+/Details/255990/peraturan-dpr-no-1-tahun-2010
+#complete
+#checked 2026-12-17
