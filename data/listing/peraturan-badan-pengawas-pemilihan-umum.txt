@@ -218,4 +218,6 @@
 /Details/175941/peraturan-bawaslu-no-4-tahun-2010
 /Details/175938/peraturan-bawaslu-no-3-tahun-2010
 /Details/175937/peraturan-bawaslu-no-2-tahun-2010
-#checked 2026-12-16
+/Details/175936/peraturan-bawaslu-no-1-tahun-2010
+#complete
+#checked 2026-12-17
