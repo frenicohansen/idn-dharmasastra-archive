@@ -38,3 +38,26 @@
 /Details/219646/perka-bnpb-no-16-tahun-2012
 /Details/219643/perka-bnpb-no-14-tahun-2012
 /Details/219662/perka-bnpb-no-21-tahun-2011
+/Details/219658/perka-bnpb-no-20-tahun-2011
+/Details/219655/perka-bnpb-no-19-tahun-2011
+/Details/219653/perka-bnpb-no-17-tahun-2011
+/Details/219375/perka-bnpb-no-15-tahun-2011
+/Details/219374/perka-bnpb-no-14-tahun-2011
+/Details/219371/perka-bnpb-no-11-tahun-2011
+/Details/217030/perka-bnpb-no-10-tahun-2011
+/Details/218980/perka-bnpb-no-5-tahun-2011
+/Details/218346/perka-bnpb-no-2-tahun-2011
+/Details/218343/perka-bnpb-no-1-tahun-2011
+/Details/217037/perka-bnpb-no-6a-tahun-2011
+/Details/217283/perka-bnpb-no-24-tahun-2010
+/Details/217282/perka-bnpb-no-23-tahun-2010
+/Details/217279/perka-bnpb-no-19-tahun-2010
+/Details/217033/perka-bnpb-no-18-tahun-2010
+/Details/217445/perka-bnpb-no-15-tahun-2010
+/Details/217446/perka-bnpb-no-13-tahun-2010
+/Details/217221/perka-bnpb-no-12-tahun-2010
+/Details/217220/perka-bnpb-no-4-tahun-2010
+/Details/240368/perka-bnpb-no-6-tahun-2008
+/Details/217447/perka-bnpb-no-3-tahun-2008
+#complete
+#checked 2026-12-17

@@ -1,0 +1,10 @@
+/Details/233403/se-menkes-no-hk0202i11612022 invalid-id
+/Details/173580/se-menkes-no-hk0201menkes8472021 invalid-id
+/Details/233400/se-menkes-no-ir0104i43452016 invalid-id
+/Details/310627/se-menkes-no-hkmenkes31i2014-pelaksanaan-standar-tarif-pelayanan-kesehatan-pada invalid-id
+/Details/310628/se-menkes-no-hkmenkes32i2014-pelaksanaan-pelayanan-kesehatan-bagi-peserta-bpjs-k invalid-id
+/Details/310632/se-menkes-no-hk0303menkes2742014-izin-praktik-dan-pelaksanaan-praktik-kedokteran invalid-id
+/Details/310635/se-menkes-no-nomor-hk0303menkes6312014-peningkatan-kewaspadaan-terhadap-penyakit invalid-id
+/Details/310630/se-menkes-no-hkmenkes624xii2013-asosiasi-fasilitas-kesehatan invalid-id
+#complete
+#checked 2026-12-17
