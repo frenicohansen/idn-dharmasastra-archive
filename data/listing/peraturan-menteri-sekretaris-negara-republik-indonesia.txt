@@ -38,3 +38,11 @@
 /Details/185579/permensesneg-no-8-tahun-2016
 /Details/238853/permensesneg-no-7-tahun-2016
 /Details/238850/permensesneg-no-6-tahun-2016
+/Details/238843/permensesneg-no-5-tahun-2016
+/Details/238841/permensesneg-no-2-tahun-2016
+/Details/238838/permensesneg-no-1-tahun-2016
+/Details/185571/permensesneg-no-19-tahun-2015
+/Details/185587/permensesneg-no-7-tahun-2014
+/Details/242791/permensesneg-no-3-tahun-2010
+#complete
+#checked 2026-12-17
