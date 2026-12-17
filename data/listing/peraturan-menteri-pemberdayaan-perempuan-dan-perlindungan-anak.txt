@@ -118,4 +118,5 @@
 /Details/242285/permen-pppa-no-2-tahun-2015
 /Details/168766/permen-pppa-no-16-tahun-2012
 /Details/168764/permen-pppa-no-4-tahun-2010
+#complete
 #checked 2026-12-17
