@@ -78,4 +78,6 @@
 /Details/254674/permen-ppnkepala-bappenas-no-4-tahun-2019
 /Details/254671/permen-ppnkepala-bappenas-no-3-tahun-2019
 /Details/254666/permen-ppnkepala-bappenas-no-2-tahun-2019
+/Details/254663/permen-ppnkepala-bappenas-no-1-tahun-2019
+#complete
 #checked 2026-12-17
