@@ -58,3 +58,12 @@
 /Details/262221/peraturan-mk-no-3-tahun-2013
 /Details/262219/peraturan-mk-no-2-tahun-2013
 /Details/262218/peraturan-mk-no-1-tahun-2013
+/Details/262169/peraturan-mk-no-4-tahun-2012
+/Details/262168/peraturan-mk-no-3-tahun-2012
+/Details/262165/peraturan-mk-no-2-tahun-2012
+/Details/262164/peraturan-mk-no-1-tahun-2012
+/Details/275375/peraturan-mk-no-01pmk2003-tahun-2003 invalid-id
+/Details/275378/peraturan-mk-no-02pmk2003-tahun-2003 invalid-id
+/Details/275380/peraturan-mk-no-03pmk2003-tahun-2003 invalid-id
+#complete
+#checked 2026-12-17
