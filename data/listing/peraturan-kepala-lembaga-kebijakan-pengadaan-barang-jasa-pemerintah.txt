@@ -78,3 +78,37 @@
 /Details/158785/perka-lkpp-no-18-tahun-2012
 /Details/157529/perka-lkpp-no-17-tahun-2012
 /Details/157471/perka-lkpp-no-16-tahun-2012
+/Details/158784/perka-lkpp-no-15-tahun-2012
+/Details/158783/perka-lkpp-no-14-tahun-2012
+/Details/134405/perka-lkpp-no-13-tahun-2012
+/Details/158782/perka-lkpp-no-12-tahun-2012
+/Details/158781/perka-lkpp-no-10-tahun-2012
+/Details/157474/perka-lkpp-no-9-tahun-2012
+/Details/158780/perka-lkpp-no-8-tahun-2012
+/Details/134398/perka-lkpp-no-7-tahun-2012
+/Details/158779/perka-lkpp-no-6-tahun-2012
+/Details/134395/perka-lkpp-no-5-tahun-2012
+/Details/158778/perka-lkpp-no-4-tahun-2012
+/Details/158777/perka-lkpp-no-3-tahun-2012
+/Details/134393/perka-lkpp-no-1-tahun-2012
+/Details/158836/perka-lkpp-no-13-tahun-2011
+/Details/158835/perka-lkpp-no-12-tahun-2011
+/Details/158834/perka-lkpp-no-11-tahun-2011
+/Details/158833/perka-lkpp-no-10-tahun-2011
+/Details/158832/perka-lkpp-no-9-tahun-2011
+/Details/158831/perka-lkpp-no-8-tahun-2011
+/Details/158830/perka-lkpp-no-7-tahun-2011
+/Details/158829/perka-lkpp-no-6-tahun-2011
+/Details/158827/perka-lkpp-no-5-tahun-2011
+/Details/158826/perka-lkpp-no-4-tahun-2011
+/Details/157490/perka-lkpp-no-3-tahun-2011
+/Details/158825/perka-lkpp-no-2-tahun-2011
+/Details/158824/perka-lkpp-no-1-tahun-2011
+/Details/158841/perka-lkpp-no-8-tahun-2010
+/Details/158840/perka-lkpp-no-7-tahun-2010
+/Details/158839/perka-lkpp-no-5-tahun-2010
+/Details/158838/perka-lkpp-no-3-tahun-2010
+/Details/158837/perka-lkpp-no-2-tahun-2010
+/Details/158842/perka-lkpp-no-per001keplkpp052008-tahun-2008 invalid-id
+#complete
+#checked 2026-12-17
