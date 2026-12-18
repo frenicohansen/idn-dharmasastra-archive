@@ -298,4 +298,49 @@
 /Details/130542/permensos-no-183-tahun-2011
 /Details/130550/permensos-no-182-tahun-2011
 /Details/130552/permensos-no-176-tahun-2011
-#checked 2026-12-17
+/Details/130554/permensos-no-171-tahun-2011
+/Details/130558/permensos-no-148-tahun-2011
+/Details/130561/permensos-no-128-tahun-2011
+/Details/130567/permensos-no-119-tahun-2011
+/Details/130569/permensos-no-106-tahun-2011
+/Details/130519/permensos-no-91-tahun-2011
+/Details/130521/permensos-no-64-tahun-2011
+/Details/134663/permensos-no-60-tahun-2011
+/Details/130530/permensos-no-41-tahun-2011
+/Details/130531/permensos-no-30-tahun-2011
+/Details/130572/permensos-no-8huk2011-tahun-2011 invalid-id
+/Details/130559/permensos-no-13huk2011-tahun-2011 invalid-id
+/Details/130563/permensos-no-12huk2011-tahun-2011 invalid-id
+/Details/130527/permensos-no-56huk2011-tahun-2011 invalid-id
+/Details/130254/permensos-no-86huk2010-tahun-2010 invalid-id
+/Details/130263/permensos-no-77huk2010-tahun-2010 invalid-id
+/Details/130256/permensos-no-83huk2010-tahun-2010 invalid-id
+/Details/130280/permensos-no-57huk2010-tahun-2010 invalid-id
+/Details/130255/permensos-no-84huk2010-tahun-2010 invalid-id
+/Details/130261/permensos-no-79huk2010-tahun-2010 invalid-id
+/Details/130596/permensos-no-16huk2009-tahun-2009 invalid-id
+/Details/130595/permensos-no-15huk2009-tahun-2009 invalid-id
+/Details/130579/permensos-no-107huk2009-tahun-2009 invalid-id
+/Details/130597/permensos-no-56huk2009-tahun-2009 invalid-id
+/Details/130594/permensos-no-111huk2009-tahun-2009 invalid-id
+/Details/130600/permensos-no-84huk2009-tahun-2009 invalid-id
+/Details/130592/permensos-no-108huk2009-tahun-2009 invalid-id
+/Details/130593/permensos-no-110huk2009-tahun-2009 invalid-id
+/Details/130598/permensos-no-61huk2009-tahun-2009 invalid-id
+/Details/130583/permensos-no-12huk2009-tahun-2009 invalid-id
+/Details/130403/permensos-no-59huk2008-tahun-2008 invalid-id
+/Details/130405/permensos-no-139huk2008-tahun-2008 invalid-id
+/Details/130404/permensos-no-141huk2008-tahun-2008 invalid-id
+/Details/130406/permensos-no-129huk2008-tahun-2008 invalid-id
+/Details/130603/permensos-no-36huk2007-tahun-2007 invalid-id
+/Details/130602/permensos-no-24huk2007-tahun-2007 invalid-id
+/Details/130601/permensos-no-3huk2007-tahun-2007 invalid-id
+/Details/130604/permensos-no-51huk2007-tahun-2007 invalid-id
+/Details/130605/permensos-no-58huk2007-tahun-2007 invalid-id
+/Details/130410/permensos-no-29huk2006-tahun-2006 invalid-id
+/Details/130409/permensos-no-75huk2006-tahun-2006 invalid-id
+/Details/130408/permensos-no-76huk2006-tahun-2006 invalid-id
+/Details/130407/permensos-no-82huk2006-tahun-2006 invalid-id
+/Details/130411/permensos-no-14ahuk2006-tahun-2006 invalid-id
+#complete
+#checked 2026-12-18

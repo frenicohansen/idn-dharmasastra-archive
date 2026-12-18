@@ -1929,4 +1929,4 @@
 /Details/25029/uu-no-1-tahun-1946
 /Details/25025/uu-no-1-tahun-1945
 #complete
-#checked 2026-12-14
+#checked 2026-12-18

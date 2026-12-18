@@ -29,4 +29,4 @@
 /Details/181696/peraturan-komnas-ham-no-1komnas-hamix2010-tah invalid-id
 /Details/181695/peraturan-komnas-ham-no-2komnas-hamx2010-tahu invalid-id
 #complete
-#checked 2026-12-14
+#checked 2026-12-18
