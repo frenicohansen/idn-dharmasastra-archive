@@ -218,4 +218,247 @@
 /Details/155302/permenkominfo-no-17-tahun-2013
 /Details/155301/permenkominfo-no-16-tahun-2013
 /Details/155300/permenkominfo-no-15-tahun-2013
-#checked 2026-12-17
+/Details/155299/permenkominfo-no-14-tahun-2013
+/Details/155298/permenkominfo-no-13-tahun-2013
+/Details/155296/permenkominfo-no-12-tahun-2013
+/Details/155295/permenkominfo-no-11-tahun-2013
+/Details/155294/permenkominfo-no-10-tahun-2013
+/Details/161670/permenkominfo-no-9-tahun-2013
+/Details/155289/permenkominfo-no-8-tahun-2013
+/Details/155287/permenkominfo-no-7-tahun-2013
+/Details/155283/permenkominfo-no-6-tahun-2013
+/Details/155281/permenkominfo-no-5-tahun-2013
+/Details/155279/permenkominfo-no-4-tahun-2013
+/Details/155278/permenkominfo-no-3-tahun-2013
+/Details/155276/permenkominfo-no-2-tahun-2013
+/Details/155273/permenkominfo-no-1-tahun-2013
+/Details/155427/permenkominfo-no-45-tahun-2012
+/Details/161645/permenkominfo-no-44-tahun-2012
+/Details/161643/permenkominfo-no-43-tahun-2012
+/Details/161641/permenkominfo-no-42-tahun-2012
+/Details/161640/permenkominfo-no-41-tahun-2012
+/Details/161638/permenkominfo-no-40-tahun-2012
+/Details/161637/permenkominfo-no-39-tahun-2012
+/Details/161636/permenkominfo-no-38-tahun-2012
+/Details/161635/permenkominfo-no-37-tahun-2012
+/Details/161634/permenkominfo-no-36-tahun-2012
+/Details/161633/permenkominfo-no-35-tahun-2012
+/Details/161632/permenkominfo-no-34-tahun-2012
+/Details/161629/permenkominfo-no-33-tahun-2012
+/Details/161628/permenkominfo-no-32-tahun-2012
+/Details/161626/permenkominfo-no-31-tahun-2012
+/Details/161625/permenkominfo-no-30-tahun-2012
+/Details/161623/permenkominfo-no-29-tahun-2012
+/Details/156872/permenkominfo-no-28-tahun-2012
+/Details/156871/permenkominfo-no-27-tahun-2012
+/Details/156870/permenkominfo-no-26-tahun-2012
+/Details/156869/permenkominfo-no-25-tahun-2012
+/Details/156867/permenkominfo-no-24-tahun-2012
+/Details/156866/permenkominfo-no-23-tahun-2012
+/Details/156865/permenkominfo-no-22-tahun-2012
+/Details/156864/permenkominfo-no-21-tahun-2012
+/Details/156863/permenkominfo-no-20-tahun-2012
+/Details/161621/permenkominfo-no-19-tahun-2012
+/Details/156858/permenkominfo-no-18-tahun-2012
+/Details/156857/permenkominfo-no-17-tahun-2012
+/Details/156856/permenkominfo-no-16-tahun-2012
+/Details/156854/permenkominfo-no-14-tahun-2012
+/Details/156853/permenkominfo-no-13-tahun-2012
+/Details/156852/permenkominfo-no-12-tahun-2012
+/Details/155573/permenkominfo-no-2-tahun-2012
+/Details/155576/permenkominfo-no-5permkominfo22012-tahun-2012 invalid-id
+/Details/155581/permenkominfo-no-8permkominfo32012-tahun-2012 invalid-id
+/Details/155586/permenkominfo-no-10permkominfo32012-tahun-201 invalid-id
+/Details/155580/permenkominfo-no-7permkominfo32012-tahun-2012 invalid-id
+/Details/155583/permenkominfo-no-9permkominfo32012-tahun-2012 invalid-id
+/Details/155579/permenkominfo-no-6permkominfo22012-tahun-2012 invalid-id
+/Details/156855/permenkominfo-no-15permkominfo52012-tahun-201 invalid-id
+/Details/155575/permenkominfo-no-4permkominfo12012-tahun-2012 invalid-id
+/Details/155588/permenkominfo-no-11permkominfo42012-tahun-201 invalid-id
+/Details/155572/permenkominfo-no-1permkominfo12012-tahun-2012 invalid-id
+/Details/161440/permenkominfo-no-4permkominfo32011-tahun-2011 invalid-id
+/Details/157627/permenkominfo-no-18permkominfo92011-tahun-201 invalid-id
+/Details/157636/permenkominfo-no-26permkominfo122011-tahun-20 invalid-id
+/Details/161451/permenkominfo-no-25permkominfo122011-tahun-20 invalid-id
+/Details/157634/permenkominfo-no-23permkominfo112011-tahun-20 invalid-id
+/Details/161449/permenkominfo-no-17permkominfo72011-tahun-201 invalid-id
+/Details/161447/permenkominfo-no-11permkominfo32011-tahun-201 invalid-id
+/Details/157635/permenkominfo-no-24permkominfo122011-tahun-20 invalid-id
+/Details/157637/permenkominfo-no-27permkominfo122011-tahun-20 invalid-id
+/Details/161445/permenkominfo-no-9permkominfo32011-tahun-2011 invalid-id
+/Details/157626/permenkominfo-no-16permkominfo62011-tahun-201 invalid-id
+/Details/157631/permenkominfo-no-22permkominfo112011-tahun-20 invalid-id
+/Details/157629/permenkominfo-no-21permkominfo102011-tahun-20 invalid-id
+/Details/161450/permenkominfo-no-20permkominfo102011-tahun-20 invalid-id
+/Details/161444/permenkominfo-no-8permkominfo32011-tahun-2011 invalid-id
+/Details/161439/permenkominfo-no-3permkominfo32011-tahun-2011 invalid-id
+/Details/161441/permenkominfo-no-5permkominfo32011-tahun-2011 invalid-id
+/Details/161448/permenkominfo-no-12permkominfo32011-tahun-201 invalid-id
+/Details/157625/permenkominfo-no-15permkominfo62011-tahun-201 invalid-id
+/Details/157623/permenkominfo-no-2permkominfo32011-tahun-2011 invalid-id
+/Details/157622/permenkominfo-no-1permkominfo22011-tahun-2011 invalid-id
+/Details/161446/permenkominfo-no-10permkominfo32011-tahun-201 invalid-id
+/Details/157628/permenkominfo-no-19permkominfo92011-tahun-201 invalid-id
+/Details/157624/permenkominfo-no-14permkominfo42011-tahun-201 invalid-id
+/Details/161442/permenkominfo-no-6permkominfo32011-tahun-2011 invalid-id
+/Details/161443/permenkominfo-no-7permkominfo32011-tahun-2011 invalid-id
+/Details/158414/permenkominfo-no-26permkominfo122010-tahun-20 invalid-id
+/Details/158417/permenkominfo-no-29permkominfo122010-tahun-20 invalid-id
+/Details/158406/permenkominfo-no-19permkominfo122010-tahun-20 invalid-id
+/Details/158411/permenkominfo-no-23permkominfo122010-tahun-20 invalid-id
+/Details/158235/permenkominfo-no-14permkominfo092010-tahun-20 invalid-id
+/Details/158236/permenkominfo-no-15permkominfo102010-tahun-20 invalid-id
+/Details/158231/permenkominfo-no-9permkominfo62010-tahun-2010 invalid-id
+/Details/158229/permenkominfo-no-7permkominfo62010-tahun-2010 invalid-id
+/Details/158234/permenkominfo-no-12permkominfo72010-tahun-201 invalid-id
+/Details/158416/permenkominfo-no-28permkominfo122010-tahun-20 invalid-id
+/Details/158230/permenkominfo-no-8permkominfo62010-tahun-2010 invalid-id
+/Details/158237/permenkominfo-no-16permkominfo102010-tahun-20 invalid-id
+/Details/158401/permenkominfo-no-17permkominfo102010-tahun-20 invalid-id
+/Details/158228/permenkominfo-no-6permkominfo52010-tahun-2010 invalid-id
+/Details/158232/permenkominfo-no-10permkominfo72010-tahun-201 invalid-id
+/Details/158412/permenkominfo-no-24permkominfo122010-tahun-20 invalid-id
+/Details/158052/permenkominfo-no-4permkominfo32010-tahun-2010 invalid-id
+/Details/158050/permenkominfo-no-2permkominfo12010-tahun-2010 invalid-id
+/Details/158404/permenkominfo-no-18permkominfo112010-tahun-20 invalid-id
+/Details/158051/permenkominfo-no-3permkominfo22010-tahun-2010 invalid-id
+/Details/158413/permenkominfo-no-25permkominfo122010-tahun-20 invalid-id
+/Details/158233/permenkominfo-no-11permkominfo72010-tahun-201 invalid-id
+/Details/158053/permenkominfo-no-5permkominfo32010-tahun-2010 invalid-id
+/Details/158415/permenkominfo-no-27permkominfo122010-tahun-20 invalid-id
+/Details/158049/permenkominfo-no-1permkominfo12010-tahun-2010 invalid-id
+/Details/158409/permenkominfo-no-21permkominfo122010-tahun-20 invalid-id
+/Details/158410/permenkominfo-no-22permkominfo122010-tahun-20 invalid-id
+/Details/159029/permenkominfo-no-39permkominfo102009-tahun-20 invalid-id
+/Details/159031/permenkominfo-no-40permkominfo102009-tahun-20 invalid-id
+/Details/158700/permenkominfo-no-16permkominfo22009-tahun-200 invalid-id
+/Details/159035/permenkominfo-no-41permkominfo102009-tahun-20 invalid-id
+/Details/159038/permenkominfo-no-42permkominfo102009-tahun-20 invalid-id
+/Details/158709/permenkominfo-no-21permkominfo42009-tahun-200 invalid-id
+/Details/158684/permenkominfo-no-12permkominfo22009-tahun-200 invalid-id
+/Details/158716/permenkominfo-no-26permkominfo62009-tahun-200 invalid-id
+/Details/158669/permenkominfo-no-2permkominfo12009-tahun-2009 invalid-id
+/Details/158714/permenkominfo-no-25permkominfo62009-tahun-200 invalid-id
+/Details/158705/permenkominfo-no-18permkominfo32009-tahun-200 invalid-id
+/Details/158723/permenkominfo-no-31permkominfo82009-tahun-200 invalid-id
+/Details/158671/permenkominfo-no-3permkominfo12009-tahun-2009 invalid-id
+/Details/158708/permenkominfo-no-20permkominfo42009-tahun-200 invalid-id
+/Details/159026/permenkominfo-no-36permkominfo82009-tahun-200 invalid-id
+/Details/158676/permenkominfo-no-8permkominfo12009-tahun-2009 invalid-id
+/Details/159014/permenkominfo-no-32permkominfo82009-tahun-200 invalid-id
+/Details/158687/permenkominfo-no-13permkominfo22009-tahun-200 invalid-id
+/Details/158712/permenkominfo-no-24permkominfo52009-tahun-200 invalid-id
+/Details/158680/permenkominfo-no-11permkominfo22009-tahun-200 invalid-id
+/Details/158710/permenkominfo-no-22permkominfo42009-tahun-200 invalid-id
+/Details/158703/permenkominfo-no-17permkominfo32009-tahun-200 invalid-id
+/Details/158694/permenkominfo-no-15permkominfo22009-tahun-200 invalid-id
+/Details/158679/permenkominfo-no-9permkominfo12009-tahun-2009 invalid-id
+/Details/160488/permenkominfo-no-48permkominfo112009-tahun-20 invalid-id
+/Details/158718/permenkominfo-no-27permkominfo62009-tahun-200 invalid-id
+/Details/158720/permenkominfo-no-28permkominfo72009-tahun-200 invalid-id
+/Details/159041/permenkominfo-no-43permkominfo102009-tahun-20 invalid-id
+/Details/158688/permenkominfo-no-14permkominfo22009-tahun-200 invalid-id
+/Details/158722/permenkominfo-no-29permkominfo72009-tahun-200 invalid-id
+/Details/159017/permenkominfo-no-33permkominfo82009-tahun-200 invalid-id
+/Details/159023/permenkominfo-no-35permkominfo82009-tahun-200 invalid-id
+/Details/158711/permenkominfo-no-23permkominfo42009-tahun-200 invalid-id
+/Details/158668/permenkominfo-no-1permkominfo12009-tahun-2009 invalid-id
+/Details/158673/permenkominfo-no-7permkominfo12009-tahun-2009 invalid-id
+/Details/159712/permenkominfo-no-18permkominfo52008-tahun-200 invalid-id
+/Details/159797/permenkominfo-no-34pmkominfo102008-tahun-2008 invalid-id
+/Details/159683/permenkominfo-no-7pmkominfo42008-tahun-2008 invalid-id
+/Details/159677/permenkominfo-no-5permkominfo32008-tahun-2008 invalid-id
+/Details/159815/permenkominfo-no-39pmkominfo122008-tahun-2008 invalid-id
+/Details/159740/permenkominfo-no-26permkominfo72008-tahun-200 invalid-id
+/Details/159664/permenkominfo-no-11permkominfo42008-tahun-200 invalid-id
+/Details/159809/permenkominfo-no-38permkominfo122008-tahun-20 invalid-id
+/Details/159752/permenkominfo-no-26bpermkominfo72008-tahun-20 invalid-id
+/Details/159792/permenkominfo-no-33permkominfo102008-tahun-20 invalid-id
+/Details/159744/permenkominfo-no-26a-tahun-2008
+/Details/159768/permenkominfo-no-28permkominfo92008-tahun-200 invalid-id
+/Details/159707/permenkominfo-no-14permkominfo42008-tahun-200 invalid-id
+/Details/159785/permenkominfo-no-31permkominfo92008-tahun-200 invalid-id
+/Details/159723/permenkominfo-no-22permkominfo62008-tahun-200 invalid-id
+/Details/159759/permenkominfo-no-27permkominfo82008-tahun-200 invalid-id
+/Details/159699/permenkominfo-no-12permkominfo42008-tahun-200 invalid-id
+/Details/159673/permenkominfo-no-3permkominfo32008-tahun-2008 invalid-id
+/Details/159704/permenkominfo-no-13permkominfo42008-tahun-200 invalid-id
+/Details/162657/permenkominfo-no-1pmkominfo32008-tahun-2008 invalid-id
+/Details/159679/permenkominfo-no-6pmkominfo42008-tahun-2008 invalid-id
+/Details/159694/permenkominfo-no-10permkominfo42008-tahun-200 invalid-id
+/Details/159756/permenkominfo-no-26cpermkominfo72008-tahun-20 invalid-id
+/Details/159803/permenkominfo-no-36permkominfo102008-tahun-20 invalid-id
+/Details/159732/permenkominfo-no-23permkominfo62008-tahun-200 invalid-id
+/Details/159716/permenkominfo-no-20permkominfo52008-tahun-200 invalid-id
+/Details/159777/permenkominfo-no-30permkominfo92008-tahun-200 invalid-id
+/Details/159800/permenkominfo-no-35pmkominfo102008-tahun-2008 invalid-id
+/Details/159668/permenkominfo-no-2permkominfo32008-tahun-2008 invalid-id
+/Details/159691/permenkominfo-no-9permkominfo42008-tahun-2008 invalid-id
+/Details/159773/permenkominfo-no-29permkominfo92008-tahun-200 invalid-id
+/Details/159755/permenkominfo-no-26apermkominfo72008-tahun-20 invalid-id
+/Details/159930/permenkominfo-no-26permkominfo52007-tahun-200 invalid-id
+/Details/159901/permenkominfo-no-3permkominfo12007-tahun-2007 invalid-id
+/Details/159902/permenkominfo-no-5permkominfo22007-tahun-2007 invalid-id
+/Details/159944/permenkominfo-no-44permkominfo122007-tahun-20 invalid-id
+/Details/159935/permenkominfo-no-32permkominfo122007-tahun-20 invalid-id
+/Details/159929/permenkominfo-no-25permkominfo52007-tahun-200 invalid-id
+/Details/159903/permenkominfo-no-7pmkominfo32007-tahun-2007 invalid-id
+/Details/159922/permenkominfo-no-19permkominfo42007-tahun-200 invalid-id
+/Details/159937/permenkominfo-no-38permkominfo92007-tahun-200 invalid-id
+/Details/159941/permenkominfo-no-43pmkominfo122007-tahun-2007 invalid-id
+/Details/159917/permenkominfo-no-15pmkominfo42007-tahun-2007 invalid-id
+/Details/159939/permenkominfo-no-41permenkominfo112007-tahun invalid-id
+/Details/159911/permenkominfo-no-11permkominfo42007-tahun-200 invalid-id
+/Details/159928/permenkominfo-no-22pmkominfo32007-tahun-2007 invalid-id
+/Details/159923/permenkominfo-no-20permkominfo42007-tahun-200 invalid-id
+/Details/159904/permenkominfo-no-8pmkominfo32007-tahun-2007 invalid-id
+/Details/159905/permenkominfo-no-10permkominfo32007-tahun-200 invalid-id
+/Details/159933/permenkominfo-no-29pmkominfo62007-tahun-2007 invalid-id
+/Details/159921/permenkominfo-no-18permkominfo42007-tahun-200 invalid-id
+/Details/159931/permenkominfo-no-27pmkominfo62007-tahun-2007 invalid-id
+/Details/159914/permenkominfo-no-14pmkominfo42007-tahun-2007 invalid-id
+/Details/159926/permenkominfo-no-21permkominfo42007-tahun-200 invalid-id
+/Details/159920/permenkominfo-no-17permkominfo42007-tahun-200 invalid-id
+/Details/160510/permenkominfo-no-27permkominfo92006-tahun-200 invalid-id
+/Details/160971/permenkominfo-no-17pmkominfo62006-tahun-2006 invalid-id
+/Details/160974/permenkominfo-no-43permkominfo122006-tahun-20 invalid-id
+/Details/160508/permenkominfo-no-26perkominfo92006-tahun-2006 invalid-id
+/Details/160523/permenkominfo-no-41pmkominfo122006-tahun-2006 invalid-id
+/Details/160507/permenkominfo-no-12permkominfo22006-tahun-200 invalid-id
+/Details/160529/permenkominfo-no-42permkominfo122006-tahun-20 invalid-id
+/Details/160506/permenkominfo-no-11permkominfo22006-tahun-200 invalid-id
+/Details/160514/permenkominfo-no-35permkominfo112006-tahun-20 invalid-id
+/Details/160955/permenkominfo-no-1permkominfo12006-tahun-2006 invalid-id
+/Details/160972/permenkominfo-no-20pmkominfo82006-tahun-2006 invalid-id
+/Details/160512/permenkominfo-no-28permkominfo92006-tahun-200 invalid-id
+/Details/160516/permenkominfo-no-37pmkominfo122006-tahun-2006 invalid-id
+/Details/160956/permenkominfo-no-2pmkominfo12006-tahun-2006 invalid-id
+/Details/160501/permenkominfo-no-5permkominfoi2006-tahun-2006 invalid-id
+/Details/160519/permenkominfo-no-40pmkominfo122006-tahun-2006 invalid-id
+/Details/160970/permenkominfo-no-7permkominfo22006-tahun-2006 invalid-id
+/Details/160504/permenkominfo-no-9permkominfo22006-tahun-2006 invalid-id
+/Details/160500/permenkominfo-no-4permkominfo12006-tahun-2006 invalid-id
+/Details/160502/permenkominfo-no-8permkominfo22006-tahun-2006 invalid-id
+/Details/160692/permenkominfo-no-12pmkominfo72005-tahun-2005 invalid-id
+/Details/160718/permenkominfo-no-27pmkominfo122005-tahun-2005 invalid-id
+/Details/160714/permenkominfo-no-22permkominfo102005-tahun-20 invalid-id
+/Details/162656/permenkominfo-no-26pmkominfo122005-tahun-2005 invalid-id
+/Details/160673/permenkominfo-no-3pmkominfo52005-tahun-2005 invalid-id
+/Details/160707/permenkominfo-no-18permkominfo92005-tahun-200 invalid-id
+/Details/160706/permenkominfo-no-17permkominfo92005-tahun-200 invalid-id
+/Details/160690/permenkominfo-no-11pmkominfo72005-tahun-2005 invalid-id
+/Details/160677/permenkominfo-no-5pmkominfo52005-tahun-2005 invalid-id
+/Details/160703/permenkominfo-no-16permkominfo92005-tahun-200 invalid-id
+/Details/160711/permenkominfo-no-20permkominfo102005-tahun-20 invalid-id
+/Details/160715/permenkominfo-no-23mkominfo102005-tahun-2005 invalid-id
+/Details/160698/permenkominfo-no-13pmkominfo82005-tahun-2005 invalid-id
+/Details/160712/permenkominfo-no-21permkominfo102005-tahun-20 invalid-id
+/Details/160675/permenkominfo-no-4pmkominfo52005-tahun-2005 invalid-id
+/Details/160716/permenkominfo-no-24mkominfo102005-tahun-2005 invalid-id
+/Details/160701/permenkominfo-no-15permkominfo92005-tahun-200 invalid-id
+/Details/160685/permenkominfo-no-6pmkominfo52005-tahun-2005 invalid-id
+/Details/160687/permenkominfo-no-7pmkominfo52005-tahun-2005 invalid-id
+/Details/160709/permenkominfo-no-19perkominfo102005-tahun-200 invalid-id
+/Details/160717/permenkominfo-no-25pmkominfo112005-tahun-2005 invalid-id
+#complete
+#checked 2026-12-18

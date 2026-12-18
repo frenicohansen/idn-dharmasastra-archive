@@ -2675,4 +2675,4 @@
 /Details/42373/perpres-no-2-tahun-1959
 /Details/42375/perpres-no-1-tahun-1959
 #complete
-#checked 2026-12-14
+#checked 2026-12-18
