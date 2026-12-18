@@ -58,3 +58,18 @@
 /Details/189602/peraturan-bmkg-no-13-tahun-2019
 /Details/189601/peraturan-bmkg-no-12-tahun-2019
 /Details/189600/peraturan-bmkg-no-11-tahun-2019
+/Details/189594/peraturan-bmkg-no-9-tahun-2019
+/Details/189597/peraturan-bmkg-no-7-tahun-2019
+/Details/189596/peraturan-bmkg-no-6-tahun-2019
+/Details/189595/peraturan-bmkg-no-5-tahun-2019
+/Details/189593/peraturan-bmkg-no-4-tahun-2019
+/Details/189592/peraturan-bmkg-no-3-tahun-2019
+/Details/189591/peraturan-bmkg-no-2-tahun-2019
+/Details/189590/peraturan-bmkg-no-1-tahun-2019
+/Details/188748/peraturan-bmkg-no-5-tahun-2018
+/Details/188747/peraturan-bmkg-no-4-tahun-2018
+/Details/188746/peraturan-bmkg-no-3-tahun-2018
+/Details/188745/peraturan-bmkg-no-2-tahun-2018
+/Details/188744/peraturan-bmkg-no-1-tahun-2018
+#complete
+#checked 2026-12-18
