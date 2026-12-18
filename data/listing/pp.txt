@@ -4978,4 +4978,23 @@
 /Details/62794/pp-no-7-tahun-1947
 /Details/62792/pp-no-6-tahun-1947
 /Details/62791/pp-no-5-tahun-1947
+/Details/62790/pp-no-4-tahun-1947
+/Details/62789/pp-no-3-tahun-1947
+/Details/62788/pp-no-2-tahun-1947
+/Details/62775/pp-no-1-tahun-1947
+/Details/62774/pp-no-11-tahun-1946
+/Details/62770/pp-no-10-tahun-1946
+/Details/62773/pp-no-9-tahun-1946
+/Details/62761/pp-no-8-tahun-1946
+/Details/62760/pp-no-7-tahun-1946
+/Details/62757/pp-no-6-tahun-1946
+/Details/62755/pp-no-5-tahun-1946
+/Details/62772/pp-no-4-tahun-1946
+/Details/62750/pp-no-3-tahun-1946
+/Details/62749/pp-no-2-tahun-1946
+/Details/62771/pp-no-1-tahun-1946
+/Details/77870/pp-no-3-tahun-1945
+/Details/77867/pp-no-2-tahun-1945
+/Details/77857/pp-no-1-tahun-1945
+#complete
 #checked 2026-12-18
