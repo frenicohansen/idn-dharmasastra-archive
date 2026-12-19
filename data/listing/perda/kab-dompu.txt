@@ -58,3 +58,6 @@
 /Details/70996/perda-kab-dompu-no-4-tahun-2015
 /Details/70995/perda-kab-dompu-no-3-tahun-2015
 /Details/70994/perda-kab-dompu-no-2-tahun-2015
+/Details/70840/perda-kab-dompu-no-1-tahun-2015
+#complete
+#checked 2026-12-19
