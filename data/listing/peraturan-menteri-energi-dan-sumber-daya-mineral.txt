@@ -548,4 +548,21 @@
 /Details/143813/permen-esdm-no-48-tahun-2006
 /Details/142611/permen-esdm-no-37-tahun-2006
 /Details/143855/permen-esdm-no-30-tahun-2006
+/Details/143853/permen-esdm-no-29-tahun-2006
+/Details/142226/permen-esdm-no-27-tahun-2006
+/Details/142508/permen-esdm-no-26-tahun-2006
+/Details/143298/permen-esdm-no-11-tahun-2006
+/Details/142550/permen-esdm-no-46-tahun-2005
+/Details/142504/permen-esdm-no-44-tahun-2005
+/Details/142365/permen-esdm-no-38-tahun-2005
+/Details/142474/permen-esdm-no-35-tahun-2005
+/Details/142364/permen-esdm-no-34-tahun-2005
+/Details/142562/permen-esdm-no-31-tahun-2005
+/Details/143305/permen-esdm-no-30-tahun-2005
+/Details/142932/permen-esdm-no-27-tahun-2005
+/Details/143301/permen-esdm-no-10-tahun-2005
+/Details/142503/permen-esdm-no-8-tahun-2005
+/Details/142953/permen-esdm-no-7-tahun-2005
+/Details/143176/permen-esdm-no-3-tahun-2005
+#complete
 #checked 2026-12-19
