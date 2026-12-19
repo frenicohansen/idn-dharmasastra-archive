@@ -52,4 +52,4 @@
 /Details/6/peraturan-bpk-no-2-tahun-2007-kode-etik-badan-pemeriksa-keuangan-republik-indone
 /Details/7/peraturan-bpk-no-3-tahun-2007-tata-cara-penyelesaian-ganti-kerugian-negara-terha
 #complete
-#checked 2026-12-15
+#checked 2026-12-19

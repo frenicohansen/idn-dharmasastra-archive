@@ -38,4 +38,8 @@
 /Details/275050/peraturan-bpip-no-2-tahun-2019
 /Details/281702/peraturan-bpip-no-1-tahun-2019
 /Details/275036/peraturan-bpip-no-5-tahun-2018
-#checked 2026-12-18
+/Details/275042/peraturan-bpip-no-3-tahun-2018
+/Details/275046/peraturan-bpip-no-2-tahun-2018
+/Details/275048/peraturan-bpip-no-1-tahun-2018
+#complete
+#checked 2026-12-19
