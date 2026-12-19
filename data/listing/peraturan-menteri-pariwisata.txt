@@ -8,3 +8,8 @@
 /Details/331639/permenpar-no-6-tahun-2025
 /Details/328555/permenpar-no-5-tahun-2025
 /Details/323119/permenpar-no-4-tahun-2025
+/Details/323107/permenpar-no-3-tahun-2025
+/Details/329094/permenpar-no-2-tahun-2025
+/Details/311926/permenpar-no-1-tahun-2025
+#complete
+#checked 2026-12-19
