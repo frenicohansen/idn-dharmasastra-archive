@@ -118,4 +118,6 @@
 /Details/79158/perda-kab-sintang-no-34-tahun-2006
 /Details/79157/perda-kab-sintang-no-13-tahun-2006
 /Details/79156/perda-kab-sintang-no-10-tahun-2006
+/Details/79159/perda-kab-sintang-no-4-tahun-2005-perubahan-anggaran-pendapatan-dan-belanja-daer
+#complete
 #checked 2026-12-19
