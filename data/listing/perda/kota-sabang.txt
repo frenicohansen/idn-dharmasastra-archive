@@ -30,3 +30,4 @@
 /Details/93474/perda-kota-sabang-no-11-tahun-2010
 /Details/93466/perda-kota-sabang-no-8-tahun-2010
 #complete
+#checked 2026-12-19

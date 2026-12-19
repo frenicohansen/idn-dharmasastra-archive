@@ -59,3 +59,4 @@
 /Details/13023/perda-kab-lahat-no-4-tahun-2011
 /Details/13026/perda-kab-lahat-no-3-tahun-2011
 #complete
+#checked 2026-12-19

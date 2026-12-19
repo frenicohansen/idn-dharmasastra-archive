@@ -178,3 +178,4 @@
 /Details/338523/perda-kab-bone-no-6-tahun-2000
 /Details/338521/perda-kab-bone-no-1-tahun-1990
 #complete
+#checked 2026-12-19

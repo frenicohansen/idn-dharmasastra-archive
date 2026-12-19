@@ -32,3 +32,4 @@
 /Details/53832/perda-kota-manado-no-2-tahun-2011
 /Details/53813/perda-kota-manado-no-1-tahun-2011
 #complete
+#checked 2026-12-19

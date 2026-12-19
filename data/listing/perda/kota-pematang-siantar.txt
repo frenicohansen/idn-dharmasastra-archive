@@ -56,3 +56,4 @@
 /Details/63828/perda-kota-pematang-siantar-no-2-tahun-2011
 /Details/63814/perda-kota-pematang-siantar-no-1-tahun-2011
 #complete
+#checked 2026-12-19

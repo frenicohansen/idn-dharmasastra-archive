@@ -203,3 +203,4 @@
 /Details/24656/perda-kab-tapin-no-2-tahun-2008
 /Details/24655/perda-kab-tapin-no-1-tahun-2008
 #complete
+#checked 2026-12-19

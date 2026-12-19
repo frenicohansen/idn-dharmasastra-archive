@@ -1,3 +1,4 @@
+/Details/361256/perda-kab-ciamis-no-1-tahun-2026-perubahan-atas-peraturan-daerah-nomor-11-tahun
 /Details/348075/perda-kab-ciamis-no-15-tahun-2025
 /Details/348055/perda-kab-ciamis-no-14-tahun-2025
 /Details/348040/perda-kab-ciamis-no-13-tahun-2025
@@ -370,3 +371,4 @@
 /Details/299758/perda-kab-ciamis-no-2-tahun-2000
 /Details/299753/perda-kab-ciamis-no-1-tahun-2000
 #complete
+#checked 2026-12-19

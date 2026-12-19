@@ -275,3 +275,4 @@
 /Details/23704/perda-kab-bangka-no-3-tahun-2001
 /Details/23702/perda-kab-bangka-no-2-tahun-2001
 #complete
+#checked 2026-12-19

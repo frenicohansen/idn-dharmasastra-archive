@@ -180,3 +180,4 @@
 /Details/37776/perda-prov-sumatera-selatan-no-3-tahun-2008
 /Details/37774/perda-prov-sumatera-selatan-no-2-tahun-2008
 #complete
+#checked 2026-12-19

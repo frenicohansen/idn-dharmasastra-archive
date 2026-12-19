@@ -94,3 +94,4 @@
 /Details/19265/perda-kota-tangerang-no-02-tahun-2011
 /Details/19287/perda-kota-tangerang-no-1-tahun-2011
 #complete
+#checked 2026-12-19

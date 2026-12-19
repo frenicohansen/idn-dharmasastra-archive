@@ -36,3 +36,4 @@
 /Details/68902/perda-kota-tanjung-balai-no-3-tahun-2007
 /Details/68897/perda-kota-tanjung-balai-no-2-tahun-2007
 #complete
+#checked 2026-12-19

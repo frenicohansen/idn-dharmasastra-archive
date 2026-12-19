@@ -27,3 +27,4 @@
 /Details/63152/perda-kab-banggai-laut-no-2-tahun-2015
 /Details/63148/perda-kab-banggai-laut-no-1-tahun-2015
 #complete
+#checked 2026-12-19

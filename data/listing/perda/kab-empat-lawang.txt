@@ -42,3 +42,4 @@
 /Details/33894/perda-kab-empat-lawang-no-2-tahun-2010
 /Details/33825/perda-kab-empat-lawang-no-17-tahun-2009
 #complete
+#checked 2026-12-19

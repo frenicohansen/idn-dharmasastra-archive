@@ -30,3 +30,4 @@
 /Details/75073/perda-kab-padang-lawas-utara-no-9-tahun-2010
 /Details/75072/perda-kab-padang-lawas-utara-no-8-tahun-2010
 #complete
+#checked 2026-12-19

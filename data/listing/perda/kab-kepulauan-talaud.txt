@@ -25,3 +25,4 @@
 /Details/55392/perda-kab-kepulauan-talaud-no-1-tahun-2010
 /Details/62274/perda-kab-kepulauan-talaud-no-8-tahun-2009
 #complete
+#checked 2026-12-19

@@ -172,3 +172,4 @@
 /Details/14475/perda-kota-palembang-no-17-tahun-2002
 /Details/14479/perda-kota-palembang-no-16-tahun-2002
 #complete
+#checked 2026-12-19

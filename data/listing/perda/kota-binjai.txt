@@ -83,3 +83,4 @@
 /Details/68393/perda-kota-binjai-no-2-tahun-2008
 /Details/68390/perda-kota-binjai-no-1-tahun-2008
 #complete
+#checked 2026-12-19

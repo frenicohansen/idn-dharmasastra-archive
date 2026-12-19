@@ -70,3 +70,4 @@
 /Details/19722/perda-kota-cilegon-no-1-tahun-2009
 /Details/19715/perda-kota-cilegon-no-17-tahun-2008
 #complete
+#checked 2026-12-19

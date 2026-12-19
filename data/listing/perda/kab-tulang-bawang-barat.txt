@@ -138,3 +138,4 @@
 /Details/114773/perda-kab-tulang-bawang-barat-no-2-tahun-2011
 /Details/114690/perda-kab-tulang-bawang-barat-no-1-tahun-2011
 #complete
+#checked 2026-12-19

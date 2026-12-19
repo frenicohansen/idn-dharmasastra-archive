@@ -50,3 +50,4 @@
 /Details/53788/perda-prov-sulawesi-utara-no-2-tahun-2012
 /Details/50589/perda-prov-sulawesi-utara-no-1-tahun-2012
 #complete
+#checked 2026-12-19

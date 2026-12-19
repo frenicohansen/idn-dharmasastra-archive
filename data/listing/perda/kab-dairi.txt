@@ -53,3 +53,4 @@
 /Details/68487/perda-kab-dairi-no-2-tahun-2008
 /Details/68485/perda-kab-dairi-no-1-tahun-2008
 #complete
+#checked 2026-12-19

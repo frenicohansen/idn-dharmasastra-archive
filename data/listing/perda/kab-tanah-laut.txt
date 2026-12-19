@@ -155,3 +155,4 @@
 /Details/44865/perda-kab-tanah-laut-no-2-tahun-2010
 /Details/25104/perda-kab-tanah-laut-no-1-tahun-2010
 #complete
+#checked 2026-12-19

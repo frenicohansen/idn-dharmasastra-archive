@@ -95,3 +95,4 @@
 /Details/76746/perda-kab-pringsewu-no-01-tahun-2015
 /Details/76659/perda-kab-pringsewu-no-09-tahun-2014
 #complete
+#checked 2026-12-19

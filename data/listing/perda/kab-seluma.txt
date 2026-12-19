@@ -1,3 +1,4 @@
+/Details/359524/perda-kab-seluma-no-2-tahun-2026-penyelenggaraan-penanaman-modal
 /Details/344230/perda-kab-seluma-no-4-tahun-2025
 /Details/344228/perda-kab-seluma-no-3-tahun-2025
 /Details/315295/perda-kab-seluma-no-1-tahun-2024
@@ -84,3 +85,4 @@
 /Details/58902/perda-kab-seluma-no-7-tahun-2005
 /Details/58890/perda-kab-seluma-no-2-tahun-2005
 #complete
+#checked 2026-12-19

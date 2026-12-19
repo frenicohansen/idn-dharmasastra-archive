@@ -81,3 +81,4 @@
 /Details/21401/perda-kab-lamongan-no-2-tahun-2014
 /Details/21399/perda-kab-lamongan-no-1-tahun-2014
 #complete
+#checked 2026-12-19

@@ -2,3 +2,4 @@
 /Details/353964/perda-kab-aceh-utara-no-32-tahun-2024
 /Details/164096/perda-kab-aceh-utara-no-26-tahun-2020
 #complete
+#checked 2026-12-19

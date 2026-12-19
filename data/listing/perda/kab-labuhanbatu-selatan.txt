@@ -52,3 +52,4 @@
 /Details/34186/perda-kab-labuhan-batu-selatan-no-5-tahun-2011
 /Details/34180/perda-kab-labuhan-batu-selatan-no-2-tahun-2011
 #complete
+#checked 2026-12-19

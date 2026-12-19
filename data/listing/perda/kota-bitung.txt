@@ -63,3 +63,4 @@
 /Details/50098/perda-kota-bitung-no-2-tahun-2013
 /Details/50097/perda-kota-bitung-no-1-tahun-2013
 #complete
+#checked 2026-12-19
