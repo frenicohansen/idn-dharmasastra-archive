@@ -638,4 +638,136 @@
 /Details/132885/permen-pan-rb-no-55-tahun-2011
 /Details/149628/permen-pan-rb-no-54-tahun-2011
 /Details/149626/permen-pan-rb-no-53-tahun-2011
+/Details/257088/permen-panrb-no-49-tahun-2011
+/Details/132884/permen-pan-rb-no-44-tahun-2011
+/Details/132883/permen-pan-rb-no-42-tahun-2011
+/Details/143780/permen-pan-rb-no-39-tahun-2011
+/Details/132881/permen-pan-rb-no-38-tahun-2011
+/Details/132880/permen-pan-rb-no-35-tahun-2011
+/Details/132878/permen-pan-rb-no-34-tahun-2011
+/Details/132876/permen-pan-rb-no-33-tahun-2011
+/Details/132875/permen-pan-rb-no-32-tahun-2011
+/Details/132873/permen-pan-rb-no-31-tahun-2011
+/Details/132871/permen-pan-rb-no-30-tahun-2011
+/Details/132870/permen-pan-rb-no-29-tahun-2011
+/Details/132869/permen-pan-rb-no-28-tahun-2011
+/Details/132868/permen-pan-rb-no-27-tahun-2011
+/Details/132867/permen-pan-rb-no-26-tahun-2011
+/Details/132866/permen-pan-rb-no-19-tahun-2011
+/Details/132865/permen-pan-rb-no-17-tahun-2011
+/Details/132864/permen-pan-rb-no-16-tahun-2011
+/Details/132863/permen-pan-rb-no-15-tahun-2011
+/Details/132862/permen-pan-rb-no-14-tahun-2011
+/Details/132861/permen-pan-rb-no-13-tahun-2011
+/Details/132860/permen-pan-rb-no-12-tahun-2011
+/Details/132859/permen-pan-rb-no-11-tahun-2011
+/Details/132858/permen-pan-rb-no-10-tahun-2011
+/Details/132857/permen-pan-rb-no-9-tahun-2011
+/Details/132856/permen-pan-rb-no-8-tahun-2011
+/Details/132855/permen-pan-rb-no-7-tahun-2011
+/Details/132854/permen-pan-rb-no-6-tahun-2011
+/Details/132853/permen-pan-rb-no-5-tahun-2011
+/Details/132852/permen-pan-rb-no-4-tahun-2011
+/Details/132851/permen-pan-rb-no-3-tahun-2011
+/Details/132850/permen-pan-rb-no-2-tahun-2011
+/Details/132849/permen-pan-rb-no-1-tahun-2011
+/Details/132890/permen-pan-rb-no-64-tahun-2011
+/Details/132909/permen-pan-rb-no-29-tahun-2010
+/Details/132908/permen-pan-rb-no-22-tahun-2010
+/Details/149622/permen-pan-rb-no-21-tahun-2010
+/Details/132907/permen-pan-rb-no-20-tahun-2010
+/Details/132906/permen-pan-rb-no-19-tahun-2010
+/Details/132905/permen-pan-rb-no-18-tahun-2010
+/Details/132904/permen-pan-rb-no-17-tahun-2010
+/Details/132903/permen-pan-rb-no-16-tahun-2010
+/Details/132899/permen-pan-rb-no-15-tahun-2010
+/Details/132898/permen-pan-rb-no-14-tahun-2010
+/Details/132897/permen-pan-rb-no-13-tahun-2010
+/Details/132896/permen-pan-rb-no-12-tahun-2010
+/Details/132895/permen-pan-rb-no-9-tahun-2010
+/Details/149602/permen-pan-rb-no-7-tahun-2010
+/Details/132893/permen-pan-rb-no-03-tahun-2010
+/Details/132931/permen-pan-rb-no-20-tahun-2009
+/Details/132930/permen-pan-rb-no-19-tahun-2009
+/Details/132929/permen-pan-rb-no-16-tahun-2009
+/Details/132927/permen-pan-rb-no-14-tahun-2009
+/Details/132926/permen-pan-rb-no-13-tahun-2009
+/Details/132925/permen-pan-rb-no-12-tahun-2009
+/Details/132923/permen-pan-rb-no-11-tahun-2009
+/Details/132922/permen-pan-rb-no-10-tahun-2009
+/Details/132921/permen-pan-rb-no-9-tahun-2009
+/Details/132919/permen-pan-rb-no-08-tahun-2009
+/Details/132918/permen-pan-rb-no-07-tahun-2009
+/Details/132912/permen-pan-rb-no-3-tahun-2009
+/Details/132910/permen-pan-rb-no-per01mpan012009-tahun-2009 invalid-id
+/Details/132914/permen-pan-rb-no-per04mpan42009-tahun-2009 invalid-id
+/Details/132911/permen-pan-rb-no-per2mpan32009-tahun-2009 invalid-id
+/Details/132917/permen-pan-rb-no-per06mpan42009-tahun-2009 invalid-id
+/Details/132928/permen-pan-rb-no-per15mpan92009-tahun-2009 invalid-id
+/Details/132915/permen-pan-rb-no-per05mpan42009-tahun-2009 invalid-id
+/Details/133013/permen-pan-rb-no-22-tahun-2008
+/Details/132934/permen-pan-rb-no-per220mpan72008-tahun-2008 invalid-id
+/Details/133003/permen-pan-rb-no-per12mpan52008-tahun-2008 invalid-id
+/Details/133009/permen-pan-rb-no-per19mpan102008-tahun-2008 invalid-id
+/Details/133008/permen-pan-rb-no-per18mpan112008-tahun-2008 invalid-id
+/Details/133005/permen-pan-rb-no-per14mpan62008-tahun-2008 invalid-id
+/Details/133000/permen-pan-rb-no-per09mpan52008-tahun-2008 invalid-id
+/Details/132992/permen-pan-rb-no-per02mpan22008-tahun-2008 invalid-id
+/Details/133001/permen-pan-rb-no-per11mpan52008-tahun-2008 invalid-id
+/Details/133006/permen-pan-rb-no-per15mpan72008-tahun-2008 invalid-id
+/Details/132995/permen-pan-rb-no-per05mpan32008-tahun-2008 invalid-id
+/Details/132998/permen-pan-rb-no-per07mpan42008-tahun-2008 invalid-id
+/Details/132993/permen-pan-rb-no-per03mpan22008-tahun-2008 invalid-id
+/Details/132996/permen-pan-rb-no-per06mpan42008-tahun-2008 invalid-id
+/Details/132933/permen-pan-rb-no-per219mpan72008-tahun-2008 invalid-id
+/Details/133004/permen-pan-rb-no-per13mpan52008-tahun-2008 invalid-id
+/Details/143795/permen-pan-rb-no-01permpan12008-tahun-2008 invalid-id
+/Details/133010/permen-pan-rb-no-per20mpan112008-tahun-2008 invalid-id
+/Details/132999/permen-pan-rb-no-per08mpan42008-tahun-2008 invalid-id
+/Details/133012/permen-pan-rb-no-per21mpan112008-tahun-2008 invalid-id
+/Details/132994/permen-pan-rb-no-per04mpan32008-tahun-2008 invalid-id
+/Details/133014/permen-pan-rb-no-per01mpan12007-tahun-2007 invalid-id
+/Details/133025/permen-pan-rb-no-per10mpan62007-tahun-2007 invalid-id
+/Details/133026/permen-pan-rb-no-per11mpan82007-tahun-2007 invalid-id
+/Details/133016/permen-pan-rb-no-per02mpan12007-tahun-2007 invalid-id
+/Details/133023/permen-pan-rb-no-per08mpan52007-tahun-2007 invalid-id
+/Details/133021/permen-pan-rb-no-per06mpan42007-tahun-2007 invalid-id
+/Details/133024/permen-pan-rb-no-per09mpan52007-tahun-2007 invalid-id
+/Details/133019/permen-pan-rb-no-per04mpan42007-tahun-2007 invalid-id
+/Details/133018/permen-pan-rb-no-per031mpan32007-tahun-2007 invalid-id
+/Details/133020/permen-pan-rb-no-per05mpan42007-tahun-2007 invalid-id
+/Details/133017/permen-pan-rb-no-per03mpan32007-tahun-2007 invalid-id
+/Details/133022/permen-pan-rb-no-per07mpan52007-tahun-2007 invalid-id
+/Details/133043/permen-pan-rb-no-per25mpan52006-tahun-2006 invalid-id
+/Details/133052/permen-pan-rb-no-per33mpan102006-tahun-2006 invalid-id
+/Details/133030/permen-pan-rb-no-per09mpan32006-tahun-2006 invalid-id
+/Details/133039/permen-pan-rb-no-per20mpan42006-tahun-2006 invalid-id
+/Details/133050/permen-pan-rb-no-per32mpan92006-tahun-2006 invalid-id
+/Details/133040/permen-pan-rb-no-per22mpan42006-tahun-2006 invalid-id
+/Details/133046/permen-pan-rb-no-per26mpan52006-tahun-2006 invalid-id
+/Details/133053/permen-pan-rb-no-per35mpan102006-tahun-2006 invalid-id
+/Details/133029/permen-pan-rb-no-per08mpan32006-tahun-2006 invalid-id
+/Details/133054/permen-pan-rb-no-per36mpan112006-tahun-2006 invalid-id
+/Details/133049/permen-pan-rb-no-per31mpan82006-tahun-2006 invalid-id
+/Details/133047/permen-pan-rb-no-per27mpan52006-tahun-2006 invalid-id
+/Details/133027/permen-pan-rb-no-per03mpan22006-tahun-2006 invalid-id
+/Details/133037/permen-pan-rb-no-per15mpan32006-tahun-2006 invalid-id
+/Details/133031/permen-pan-rb-no-per10mpan32006-tahun-2006 invalid-id
+/Details/133041/permen-pan-rb-no-per24mpan52006-tahun-2006 invalid-id
+/Details/133035/permen-pan-rb-no-per12mpan32006-tahun-2006 invalid-id
+/Details/143749/permen-pan-rb-no-per04mpan22006-tahun-2006 invalid-id
+/Details/133038/permen-pan-rb-no-per16mpan32006-tahun-2006 invalid-id
+/Details/133028/permen-pan-rb-no-per06mpan32006-tahun-2006 invalid-id
+/Details/133036/permen-pan-rb-no-per13mpan32006-tahun-2006 invalid-id
+/Details/133032/permen-pan-rb-no-per11mpan32006-tahun-2006 invalid-id
+/Details/133066/permen-pan-rb-no-per48mpan42005-tahun-2005 invalid-id
+/Details/133072/permen-pan-rb-no-per122mpan122005-tahun-2005 invalid-id
+/Details/133068/permen-pan-rb-no-per60mpan62005-tahun-2005 invalid-id
+/Details/133064/permen-pan-rb-no-per47mpan42005-tahun-2005 invalid-id
+/Details/133069/permen-pan-rb-no-per62mpan62005-tahun-2005 invalid-id
+/Details/133071/permen-pan-rb-no-per871mpan82005-tahun-2005 invalid-id
+/Details/133067/permen-pan-rb-no-per52mpan42005-tahun-2005 invalid-id
+/Details/133070/permen-pan-rb-no-per87mpan82005-tahun-2005 invalid-id
+/Details/133073/permen-pan-rb-no-per123mpan122005-tahun-2005 invalid-id
+#complete
 #checked 2026-12-18
