@@ -173,4 +173,4 @@
 /Details/51634/uudrt-no-2-tahun-1950-penerbitan-lembaran-negara-republik-indonesia-serikat-dan
 /Details/51886/uudrt-no-37-tahun-1950-perubahan-pajak-peralihan-1944-ordonansi-pajak-dan-upah-d
 #complete
-#checked 2026-12-15
+#checked 2026-12-19
