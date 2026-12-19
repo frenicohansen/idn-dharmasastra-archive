@@ -48,3 +48,26 @@
 /Details/72813/perda-kab-lampung-utara-no-5-tahun-2012
 /Details/72761/perda-kab-lampung-utara-no-04-tahun-2012
 /Details/72552/perda-kab-lampung-utara-no-03-tahun-2012
+/Details/72806/perda-kab-lampung-utara-no-02-tahun-2012
+/Details/72792/perda-kab-lampung-utara-no-01-tahun-2012
+/Details/115309/perda-kab-lampung-utara-no-20-tahun-2011
+/Details/115305/perda-kab-lampung-utara-no-19-tahun-2011
+/Details/115302/perda-kab-lampung-utara-no-18-tahun-2011
+/Details/115301/perda-kab-lampung-utara-no-17-tahun-2011
+/Details/115297/perda-kab-lampung-utara-no-14-tahun-2011
+/Details/115295/perda-kab-lampung-utara-no-13-tahun-2011
+/Details/115279/perda-kab-lampung-utara-no-12-tahun-2011
+/Details/115275/perda-kab-lampung-utara-no-11-tahun-2011
+/Details/115273/perda-kab-lampung-utara-no-9-tahun-2011
+/Details/115270/perda-kab-lampung-utara-no-8-tahun-2011
+/Details/115266/perda-kab-lampung-utara-no-7-tahun-2011
+/Details/115264/perda-kab-lampung-utara-no-6-tahun-2011
+/Details/115262/perda-kab-lampung-utara-no-5-tahun-2011
+/Details/115260/perda-kab-lampung-utara-no-4-tahun-2011
+/Details/115257/perda-kab-lampung-utara-no-3-tahun-2011
+/Details/115255/perda-kab-lampung-utara-no-2-tahun-2011
+/Details/74082/perda-kab-lampung-utara-no-14-tahun-2009
+/Details/74086/perda-kab-lampung-utara-no-05-tahun-2009
+/Details/74164/perda-kab-lampung-utara-no-03-tahun-2009
+#complete
+#checked 2026-12-19
