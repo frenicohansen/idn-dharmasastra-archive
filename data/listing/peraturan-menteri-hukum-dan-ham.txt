@@ -478,4 +478,4 @@
 /Details/134450/permenkumham-no-mhh01ah0212-tahun-2010 invalid-id
 /Details/135820/permenkumham-no-mhh--06gr0101-tahun-2009 invalid-id
 #complete
-#checked 2026-12-16
+#checked 2026-12-20

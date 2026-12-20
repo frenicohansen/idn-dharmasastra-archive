@@ -388,4 +388,46 @@
 /Details/285590/permen-pupr-no-16-tahun-2008
 /Details/285567/permen-pupr-no-11-tahun-2008
 /Details/285555/permen-pupr-no-8-tahun-2008
-#checked 2026-12-19
+/Details/285549/permen-pupr-no-6-tahun-2008
+/Details/285541/permen-pupr-no-5-tahun-2008
+/Details/285529/permen-pupr-no-4-tahun-2008
+/Details/104476/permen-pupr-no-24prtm2008-tahun-2008 invalid-id
+/Details/144758/permen-pupr-no-09prtm2008-tahun-2008 invalid-id
+/Details/104475/permen-pupr-no-26prtm2008-tahun-2008 invalid-id
+/Details/144759/permen-pupr-no-12prtm2008-tahun-2008 invalid-id
+/Details/286051/permen-pupr-no-45-tahun-2007
+/Details/286041/permen-pupr-no-41-tahun-2007
+/Details/286038/permen-pupr-no-40-tahun-2007
+/Details/286033/permen-pupr-no-38-tahun-2007
+/Details/286030/permen-pupr-no-36-tahun-2007
+/Details/286007/permen-pupr-no-35-tahun-2007
+/Details/285889/permen-pupr-no-34-tahun-2007
+/Details/285886/permen-pupr-no-29-tahun-2007
+/Details/285884/permen-pupr-no-22-tahun-2007
+/Details/285846/permen-pupr-no-20-tahun-2007
+/Details/285851/permen-pupr-no-18-tahun-2007
+/Details/285841/permen-pupr-no-13-tahun-2007
+/Details/285839/permen-pupr-no-12-tahun-2007
+/Details/285836/permen-pupr-no-11-tahun-2007
+/Details/285832/permen-pupr-no-10-tahun-2007
+/Details/285718/permen-pupr-no-7-tahun-2007
+/Details/285722/permen-pupr-no-6-tahun-2007
+/Details/285712/permen-pupr-no-5-tahun-2007
+/Details/285704/permen-pupr-no-2-tahun-2007
+/Details/285699/permen-pupr-no-1-tahun-2007
+/Details/217040/permen-pupr-no-39prtm2007-tahun-2007 invalid-id
+/Details/104491/permen-pupr-no-26prtm2007-tahun-2007 invalid-id
+/Details/104490/permen-pupr-no-25prtm2007-tahun-2007 invalid-id
+/Details/104624/permen-pupr-no-14prtm2007-tahun-2007 invalid-id
+/Details/144737/permen-pupr-no-04prtm2007-tahun-2007 invalid-id
+/Details/104489/permen-pupr-no-24prtm2007-tahun-2007 invalid-id
+/Details/286606/permen-pupr-no-12-tahun-2006
+/Details/286425/permen-pupr-no-11-tahun-2006
+/Details/286421/permen-pupr-no-10-tahun-2006
+/Details/286056/permen-pupr-no-4-tahun-2006
+/Details/286164/permen-pupr-no-1-tahun-2006
+/Details/104488/permen-pupr-no-30prtm2006-tahun-2006 invalid-id
+/Details/104487/permen-pupr-no-29prtm2006-tahun-2006 invalid-id
+/Details/144834/permen-pupr-no-295prtm2005-tahun-2005 invalid-id
+#complete
+#checked 2026-12-20
