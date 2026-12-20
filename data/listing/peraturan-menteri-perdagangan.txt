@@ -1017,4 +1017,4 @@
 /Details/160270/permendag-no-10m-dagper32006-tahun-2006 invalid-id
 /Details/160277/permendag-no-10m-dagper62005-tahun-2005 invalid-id
 #complete
-#checked 2026-12-16
+#checked 2026-12-20
