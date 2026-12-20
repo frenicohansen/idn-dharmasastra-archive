@@ -26,3 +26,5 @@
 /Details/126565/keputusan-mendagri-no-62-tahun-1999
 /Details/126564/keputusan-mendagri-no-50-tahun-1999
 /Details/126563/keputusan-mendagri-no-47-tahun-1999
+#complete
+#checked 2026-12-20
