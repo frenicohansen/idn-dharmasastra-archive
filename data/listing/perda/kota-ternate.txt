@@ -172,4 +172,5 @@
 /Details/35453/perda-kota-ternate-no-03-tahun-2008
 /Details/35450/perda-kota-ternate-no-02-tahun-2008
 /Details/35438/perda-kota-ternate-no-01-tahun-2008
+#complete
 #checked 2026-12-20
