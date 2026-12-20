@@ -58,3 +58,334 @@
 /Details/216937/permen-pupr-no-16-tahun-2021
 /Details/216928/permen-pupr-no-15-tahun-2021
 /Details/216921/permen-pupr-no-14-tahun-2021
+/Details/216919/permen-pupr-no-13-tahun-2021
+/Details/216914/permen-pupr-no-12-tahun-2021
+/Details/216879/permen-pupr-no-11-tahun-2021
+/Details/216875/permen-pupr-no-10-tahun-2021
+/Details/216870/permen-pupr-no-9-tahun-2021
+/Details/216866/permen-pupr-no-8-tahun-2021
+/Details/216865/permen-pupr-no-7-tahun-2021
+/Details/216841/permen-pupr-no-5-tahun-2021
+/Details/216853/permen-pupr-no-4-tahun-2021
+/Details/216852/permen-pupr-no-3-tahun-2021
+/Details/216851/permen-pupr-no-2-tahun-2021
+/Details/178079/permen-pupr-no-1-tahun-2021
+/Details/216854/permen-pupr-no-6-tahun-2021
+/Details/159660/permen-pupr-no-30-tahun-2020
+/Details/159658/permen-pupr-no-29-tahun-2020
+/Details/159637/permen-pupr-no-28-tahun-2020
+/Details/159636/permen-pupr-no-27-tahun-2020
+/Details/159634/permen-pupr-no-26-tahun-2020
+/Details/159657/permen-pupr-no-25-tahun-2020
+/Details/159654/permen-pupr-no-24-tahun-2020
+/Details/159653/permen-pupr-no-23-tahun-2020
+/Details/159633/permen-pupr-no-22-tahun-2020
+/Details/159631/permen-pupr-no-21-tahun-2020
+/Details/159630/permen-pupr-no-20-tahun-2020
+/Details/159629/permen-pupr-no-19-tahun-2020
+/Details/144648/permen-pupr-no-18-tahun-2020
+/Details/159627/permen-pupr-no-16-tahun-2020
+/Details/159652/permen-pupr-no-15-tahun-2020
+/Details/159651/permen-pupr-no-14-tahun-2020
+/Details/159626/permen-pupr-no-13-tahun-2020
+/Details/144647/permen-pupr-no-12-tahun-2020
+/Details/144646/permen-pupr-no-11-tahun-2020
+/Details/159650/permen-pupr-no-10-tahun-2020
+/Details/159649/permen-pupr-no-9-tahun-2020
+/Details/159639/permen-pupr-no-8-tahun-2020
+/Details/159635/permen-pupr-no-7-tahun-2020
+/Details/144523/permen-pupr-no-6-tahun-2020
+/Details/144522/permen-pupr-no-5-tahun-2020
+/Details/144519/permen-pupr-no-4-tahun-2020
+/Details/144517/permen-pupr-no-3-tahun-2020
+/Details/144514/permen-pupr-no-2-tahun-2020
+/Details/159638/permen-pupr-no-1-tahun-2020
+/Details/128174/permen-pupr-no-18prtm2019-tahun-2019 invalid-id
+/Details/104704/permen-pupr-no-6prtm2019-tahun-2019 invalid-id
+/Details/128159/permen-pupr-no-14-prtm2019-tahun-2019 invalid-id
+/Details/128170/permen-pupr-no-17prtm2019-tahun-2019 invalid-id
+/Details/104509/permen-pupr-no-02prtm2019-tahun-2019 invalid-id
+/Details/159697/permen-pupr-no-21prtm2019-tahun-2019 invalid-id
+/Details/159689/permen-pupr-no-20prtm2019-tahun-2019 invalid-id
+/Details/128177/permen-pupr-no-19prtm2019-tahun-2019 invalid-id
+/Details/128146/permen-pupr-no-09prtm2019-tahun-2019 invalid-id
+/Details/104627/permen-pupr-no-01prtm2019-tahun-2019 invalid-id
+/Details/128162/permen-pupr-no-15prtm2019-tahun-2019 invalid-id
+/Details/128143/permen-pupr-no-08prtm2019-tahun-2019 invalid-id
+/Details/128169/permen-pupr-no-16prtm2019-tahun-2019 invalid-id
+/Details/128148/permen-pupr-no-10prtm2019-tahun-2019 invalid-id
+/Details/285446/permen-pupr-no-12-tahun-2019
+/Details/104618/permen-pupr-no-7prtm2019-tahun-2019 invalid-id
+/Details/128154/permen-pupr-no-13prtm2019-tahun-2019 invalid-id
+/Details/104712/permen-pupr-no-3prtm2019-tahun-2019 invalid-id
+/Details/128152/permen-pupr-no-11prtm2019-tahun-2019 invalid-id
+/Details/104715/permen-pupr-no-5prtm2019-tahun-2019 invalid-id
+/Details/128120/permen-pupr-no-04prtm2019-tahun-2019 invalid-id
+/Details/285452/permen-pupr-no-4-tahun-2018
+/Details/104449/permen-pupr-no-15prtm2018-tahun-2018 invalid-id
+/Details/104472/permen-pupr-no-27prtm2018-tahun-2018 invalid-id
+/Details/104648/permen-pupr-no-13prtm2018-tahun-2018 invalid-id
+/Details/128179/permen-pupr-no-09prtm2018-tahun-2018 invalid-id
+/Details/128180/permen-pupr-no-20prtm2018-tahun-2018 invalid-id
+/Details/104505/permen-pupr-no-6prtm2018-tahun-2018 invalid-id
+/Details/104645/permen-pupr-no-3prtm2018-tahun-2018 invalid-id
+/Details/159736/permen-pupr-no-24prtm2018-tahun-2018 invalid-id
+/Details/104518/permen-pupr-no-7prtm2018-tahun-2018 invalid-id
+/Details/104507/permen-pupr-no-18prtm2018-tahun-2018 invalid-id
+/Details/128183/permen-pupr-no-28-prtm2018-tahun-2018 invalid-id
+/Details/104703/permen-pupr-no-12prtm2018-tahun-2018 invalid-id
+/Details/104734/permen-pupr-no-8prtm2018-tahun-2018 invalid-id
+/Details/159727/permen-pupr-no-23prtm2018-tahun-2018 invalid-id
+/Details/104508/permen-pupr-no-10prtm2018-tahun-2018 invalid-id
+/Details/104506/permen-pupr-no-5prtm2018-tahun-2018 invalid-id
+/Details/159739/permen-pupr-no-25prtm2018-tahun-2018 invalid-id
+/Details/104474/permen-pupr-no-11prtm2018-tahun-2018 invalid-id
+/Details/128173/permen-pupr-no-21prtm2018-tahun-2018 invalid-id
+/Details/159710/permen-pupr-no-16prtm2018-tahun-2018 invalid-id
+/Details/104625/permen-pupr-no-01prtm2018-tahun-2018 invalid-id
+/Details/104649/permen-pupr-no-14prtm2018-tahun-2018 invalid-id
+/Details/104473/permen-pupr-no-19prtm2018-tahun-2018 invalid-id
+/Details/159730/permen-pupr-no-22prtm2018-tahun-2018 invalid-id
+/Details/104519/permen-pupr-no-26prtm2018-tahun-2018 invalid-id
+/Details/104617/permen-pupr-no-02prtm2018-tahun-2018 invalid-id
+/Details/104691/permen-pupr-no-17prtm2018-tahun-2018 invalid-id
+/Details/159743/permen-pupr-no-29prtm2018-tahun-2018 invalid-id
+/Details/104470/permen-pupr-no-10prtm2017-tahun-2017 invalid-id
+/Details/104478/permen-pupr-no-06prtm2017-tahun-2017 invalid-id
+/Details/104502/permen-pupr-no-03prtm2017-tahun-2017 invalid-id
+/Details/159766/permen-pupr-no-08prtm2017-tahun-2017 invalid-id
+/Details/104454/permen-pupr-no-15prtm2017-tahun-2017 invalid-id
+/Details/104658/permen-pupr-no-20prtm2017-tahun-2017 invalid-id
+/Details/104453/permen-pupr-no-04prtm2017-tahun-2017 invalid-id
+/Details/128193/permen-pupr-no-12prtm2017-tahun-2017 invalid-id
+/Details/128188/permen-pupr-no-11prtm2017-tahun-2017 invalid-id
+/Details/104785/permen-pupr-no-13prtm2017-tahun-2017 invalid-id
+/Details/104452/permen-pupr-no-02prtm2017-tahun-2017 invalid-id
+/Details/104714/permen-pupr-no-05prtm2017-tahun-2017 invalid-id
+/Details/104777/permen-pupr-no-23prtm2017-tahun-2017 invalid-id
+/Details/104503/permen-pupr-no-16prtm2017-tahun-2017 invalid-id
+/Details/104455/permen-pupr-no-17prtm2017-tahun-2017 invalid-id
+/Details/104702/permen-pupr-no-21prtm2017-tahun-2017 invalid-id
+/Details/159770/permen-pupr-no-09prtm2017-tahun-2017 invalid-id
+/Details/104477/permen-pupr-no-14prtm2017-tahun-2017 invalid-id
+/Details/104501/permen-pupr-no-01prtm2017-tahun-2017 invalid-id
+/Details/159774/permen-pupr-no-19prtm2017-tahun-2017 invalid-id
+/Details/104656/permen-pupr-no-18prtm2017-tahun-2017 invalid-id
+/Details/104471/permen-pupr-no-22prtm2017-tahun-2017 invalid-id
+/Details/128192/permen-pupr-no-25prtm2017-tahun-2017 invalid-id
+/Details/159761/permen-pupr-no-07prtm2017-tahun-2017 invalid-id
+/Details/104779/permen-pupr-no-26prtm2017-tahun-2017 invalid-id
+/Details/104456/permen-pupr-no-24prtm2017-tahun-2017 invalid-id
+/Details/104776/permen-pupr-no-35prtm2016-tahun-2016 invalid-id
+/Details/104775/permen-pupr-no-34prtm2016-tahun-2016 invalid-id
+/Details/144884/permen-pupr-no-07prtm2016-tahun-2016 invalid-id
+/Details/128198/permen-pupr-no-29prtm2016-tahun-2016 invalid-id
+/Details/104500/permen-pupr-no-11prtm2016-tahun-2016 invalid-id
+/Details/104652/permen-pupr-no-21prtm2016-tahun-2016 invalid-id
+/Details/104655/permen-pupr-no-26prtm2016-tahun-2016 invalid-id
+/Details/144855/permen-pupr-no-03prtm2016-tahun-2016 invalid-id
+/Details/104457/permen-pupr-no-01prtm2016-tahun-2016 invalid-id
+/Details/144856/permen-pupr-no-04prtm2016-tahun-2016 invalid-id
+/Details/104464/permen-pupr-no-36prtm2016-tahun-2016 invalid-id
+/Details/128194/permen-pupr-no-31prtm2016-tahun-2016 invalid-id
+/Details/104461/permen-pupr-no-19prtm2016-tahun-2016 invalid-id
+/Details/104700/permen-pupr-no-22prtm2016-tahun-2016 invalid-id
+/Details/144860/permen-pupr-no-23prtm2016-tahun-2016 invalid-id
+/Details/104620/permen-pupr-no-30prtm2016-tahun-2016 invalid-id
+/Details/104458/permen-pupr-no-09prtm2016-tahun-2016 invalid-id
+/Details/144513/permen-pupr-no-05prtm2016-tahun-2016 invalid-id
+/Details/104463/permen-pupr-no-27prtm2016-tahun-2016 invalid-id
+/Details/104681/permen-pupr-no-06prtm2016-tahun-2016 invalid-id
+/Details/104460/permen-pupr-no-12prtm2016-tahun-2016 invalid-id
+/Details/104738/permen-pupr-no-17prtm2016-tahun-2016 invalid-id
+/Details/104653/permen-pupr-no-32prtm2016-tahun-2016 invalid-id
+/Details/104517/permen-pupr-no-28prtm2016-tahun-2016 invalid-id
+/Details/104499/permen-pupr-no-18prtm2016-tahun-2016 invalid-id
+/Details/104699/permen-pupr-no-33prtm2016-tahun-2016 invalid-id
+/Details/104710/permen-pupr-no-15prtm2016-tahun-2016 invalid-id
+/Details/104513/permen-pupr-no-08prtm2016-tahun-2016 invalid-id
+/Details/104741/permen-pupr-no-20prtm2016-tahun-2016 invalid-id
+/Details/104462/permen-pupr-no-25prtm2016-tahun-2016 invalid-id
+/Details/104701/permen-pupr-no-24prtm2016-tahun-2016 invalid-id
+/Details/104459/permen-pupr-no-10prtm2016-tahun-2016 invalid-id
+/Details/104736/permen-pupr-no-16prtm2016-tahun-2016 invalid-id
+/Details/104644/permen-pupr-no-02prtm2016-tahun-2016 invalid-id
+/Details/104512/permen-pupr-no-13prtm2016-tahun-2016 invalid-id
+/Details/104515/permen-pupr-no-14prtm2016-tahun-2016 invalid-id
+/Details/159828/permen-pupr-no-01prtm2015-tahun-2015 invalid-id
+/Details/159871/permen-pupr-no-16prtm2015-tahun-2015 invalid-id
+/Details/159862/permen-pupr-no-06prtm2015-tahun-2015 invalid-id
+/Details/144525/permen-pupr-no-27prtm2015-tahun-2015 invalid-id
+/Details/144839/permen-pupr-no-43prtm2015-tahun-2015 invalid-id
+/Details/144657/permen-pupr-no-50prtm2015-tahun-2015 invalid-id
+/Details/159865/permen-pupr-no-09prtm2015-tahun-2015 invalid-id
+/Details/160017/permen-pupr-no-41prtm2015-tahun-2015 invalid-id
+/Details/159834/permen-pupr-no-04prtm2015-tahun-2015 invalid-id
+/Details/159878/permen-pupr-no-25prtm2015-tahun-2015 invalid-id
+/Details/159874/permen-pupr-no-21prtm2015-tahun-2015 invalid-id
+/Details/159632/permen-pupr-no-26prtm2015-tahun-2015 invalid-id
+/Details/159867/permen-pupr-no-11prtm2015-tahun-2015 invalid-id
+/Details/160022/permen-pupr-no-49prtm2015-tahun-2015 invalid-id
+/Details/159863/permen-pupr-no-07prtm2015-tahun-2015 invalid-id
+/Details/159830/permen-pupr-no-02prtm2015-tahun-2015 invalid-id
+/Details/104685/permen-pupr-no-40prtm2015-tahun-2015 invalid-id
+/Details/128208/permen-pupr-no-44prtm2015-tahun-2015 invalid-id
+/Details/144658/permen-pupr-no-37prtm2015-tahun-2015 invalid-id
+/Details/144670/permen-pupr-no-42prtm2015-tahun-2015 invalid-id
+/Details/160016/permen-pupr-no-38prtm2015-tahun-2015 invalid-id
+/Details/144861/permen-pupr-no-51prtm2015-tahun-2015 invalid-id
+/Details/159866/permen-pupr-no-10prtm2015-tahun-2015 invalid-id
+/Details/144643/permen-pupr-no-19prtm2015-tahun-2015 invalid-id
+/Details/104735/permen-pupr-no-15prtm2015-tahun-2015 invalid-id
+/Details/144649/permen-pupr-no-47prtm2015-tahun-2015 invalid-id
+/Details/144662/permen-pupr-no-39prtm2015-tahun-2015 invalid-id
+/Details/144672/permen-pupr-no-32prtm2015-tahun-2015 invalid-id
+/Details/159832/permen-pupr-no-03prtm2015-tahun-2015 invalid-id
+/Details/159993/permen-pupr-no-29prtm2015-tahun-2015 invalid-id
+/Details/159994/permen-pupr-no-30prtm2015-tahun-2015 invalid-id
+/Details/160014/permen-pupr-no-36prtm2015-tahun-2015 invalid-id
+/Details/159861/permen-pupr-no-05prtm2015-tahun-2015 invalid-id
+/Details/159872/permen-pupr-no-17prtm2015-tahun-2015 invalid-id
+/Details/159992/permen-pupr-no-28prtm2015-tahun-2015 invalid-id
+/Details/159875/permen-pupr-no-22prtm2015-tahun-2015 invalid-id
+/Details/144671/permen-pupr-no-20prtm2015-tahun-2015 invalid-id
+/Details/159873/permen-pupr-no-18prtm2015-tahun-2015 invalid-id
+/Details/159868/permen-pupr-no-12prtm2015-tahun-2015 invalid-id
+/Details/159876/permen-pupr-no-23prtm2015-tahun-2015 invalid-id
+/Details/159870/permen-pupr-no-14prtm2015-tahun-2015 invalid-id
+/Details/159869/permen-pupr-no-13prtm2015-tahun-2015 invalid-id
+/Details/128206/permen-pupr-no-34prtm2015-tahun-2015 invalid-id
+/Details/128204/permen-pupr-no-33prtm2015-tahun-2015 invalid-id
+/Details/159997/permen-pupr-no-31prtm2015-tahun-2015 invalid-id
+/Details/159864/permen-pupr-no-08prtm2015-tahun-2015 invalid-id
+/Details/104780/permen-pupr-no-46prtm2015-tahun-2015 invalid-id
+/Details/160020/permen-pupr-no-48prtm2015-tahun-2015 invalid-id
+/Details/160019/permen-pupr-no-45prtm2015-tahun-2015 invalid-id
+/Details/159877/permen-pupr-no-24prtm2015-tahun-2015 invalid-id
+/Details/128259/permen-pupr-no-21prtm2014-tahun-2014 invalid-id
+/Details/128251/permen-pupr-no-17prtm2014-tahun-2014 invalid-id
+/Details/128209/permen-pupr-no-05prtm2014-tahun-2014 invalid-id
+/Details/128247/permen-pupr-no-13-prtm2014-tahun-2014 invalid-id
+/Details/128250/permen-pupr-no-16prtm2014-tahun-2014 invalid-id
+/Details/128212/permen-pupr-no-06prtm2014-tahun-2014 invalid-id
+/Details/128265/permen-pupr-no-24prtm2014-tahun-2014 invalid-id
+/Details/128253/permen-pupr-no-18prtm2014-tahun-2014 invalid-id
+/Details/104493/permen-pupr-no-11prtm2014-tahun-2014 invalid-id
+/Details/128271/permen-pupr-no-26prtm2014-tahun-2014 invalid-id
+/Details/128218/permen-pupr-no-08prtm2014-tahun-2014 invalid-id
+/Details/128205/permen-pupr-no-03prtm2014-tahun-2014 invalid-id
+/Details/128262/permen-pupr-no-23prtm2014-tahun-2014 invalid-id
+/Details/128268/permen-pupr-no-25prtm2014-tahun-2014 invalid-id
+/Details/128202/permen-pupr-no-01-prtm2014-tahun-2014 invalid-id
+/Details/128255/permen-pupr-no-19prtm2014-tahun-2014 invalid-id
+/Details/128245/permen-pupr-no-12prtm2014-tahun-2014 invalid-id
+/Details/144761/permen-pupr-no-09prtm2014-tahun-2014 invalid-id
+/Details/128256/permen-pupr-no-20prtm2014-tahun-2014 invalid-id
+/Details/128249/permen-pupr-no-15-prtm2014-tahun-2014 invalid-id
+/Details/128260/permen-pupr-no-22prtm2014-tahun-2014 invalid-id
+/Details/128203/permen-pupr-no-02prtm2014-tahun-2014 invalid-id
+/Details/128207/permen-pupr-no-04prtm2014-tahun-2014 invalid-id
+/Details/128219/permen-pupr-no-10prtm2014-tahun-2014 invalid-id
+/Details/128216/permen-pupr-no-07prtm2014-tahun-2014 invalid-id
+/Details/285461/permen-pupr-no-12-tahun-2013
+/Details/128210/permen-pupr-no-15prtm2013-tahun-2013 invalid-id
+/Details/144723/permen-pupr-no-11prtm2013-tahun-2013 invalid-id
+/Details/144715/permen-pupr-no-07prtm2013-tahun-2013 invalid-id
+/Details/144712/permen-pupr-no-06prtm2013-tahun-2013 invalid-id
+/Details/144707/permen-pupr-no-03prtm2013-tahun-2013 invalid-id
+/Details/144711/permen-pupr-no-05prtm2013-tahun-2013 invalid-id
+/Details/144705/permen-pupr-no-02prtm2013-tahun-2013 invalid-id
+/Details/144709/permen-pupr-no-04prtm2013-tahun-2013 invalid-id
+/Details/144719/permen-pupr-no-08prtm2013-tahun-2013 invalid-id
+/Details/144703/permen-pupr-no-01prtm2013-tahun-2013 invalid-id
+/Details/144721/permen-pupr-no-10prtm2013-tahun-2013 invalid-id
+/Details/144728/permen-pupr-no-13prtm2013-tahun-2013 invalid-id
+/Details/144720/permen-pupr-no-09prtm2013-tahun-2013 invalid-id
+/Details/144760/permen-pupr-no-14prtm2013-tahun-2013 invalid-id
+/Details/144729/permen-pupr-no-16prtm2013-tahun-2013 invalid-id
+/Details/128238/permen-pupr-no-06prtm2012-tahun-2012 invalid-id
+/Details/128240/permen-pupr-no-12prtm2012-tahun-2012 invalid-id
+/Details/144655/permen-pupr-no-21prtm2012-tahun-2012 invalid-id
+/Details/160036/permen-pupr-no-10prtm2012-tahun-2012 invalid-id
+/Details/128239/permen-pupr-no-11prtm2012-tahun-2012 invalid-id
+/Details/160030/permen-pupr-no-05prtm2012-tahun-2012 invalid-id
+/Details/160038/permen-pupr-no-15prtm2012-tahun-2012 invalid-id
+/Details/160026/permen-pupr-no-01prtm2012-tahun-2012 invalid-id
+/Details/128242/permen-pupr-no-20prtm2012-tahun-2012 invalid-id
+/Details/160033/permen-pupr-no-18prtm2012-tahun-2012 invalid-id
+/Details/160031/permen-pupr-no-07prtm2012-tahun-2012 invalid-id
+/Details/128241/permen-pupr-no-17prtm2012-tahun-2012 invalid-id
+/Details/160034/permen-pupr-no-19prtm2012-tahun-2012 invalid-id
+/Details/160028/permen-pupr-no-03prtm2012-tahun-2012 invalid-id
+/Details/160037/permen-pupr-no-13prtm2012-tahun-2012 invalid-id
+/Details/160029/permen-pupr-no-04prtm2012-tahun-2012 invalid-id
+/Details/128220/permen-pupr-no-09prtm2012-tahun-2012 invalid-id
+/Details/160027/permen-pupr-no-02prtm2012-tahun-2012 invalid-id
+/Details/160032/permen-pupr-no-08prtm2012-tahun-2012 invalid-id
+/Details/285465/permen-pupr-no-16-tahun-2011
+/Details/160044/permen-pupr-no-19prtm2011-tahun-2011 invalid-id
+/Details/128252/permen-pupr-no-14prtm2011-tahun-2011 invalid-id
+/Details/144823/permen-pupr-no-04prtm2011-tahun-2011 invalid-id
+/Details/160043/permen-pupr-no-18prtm2011-tahun-2011 invalid-id
+/Details/144740/permen-pupr-no-08prtm2011-tahun-2011 invalid-id
+/Details/144826/permen-pupr-no-13prtm2011-tahun-2011 invalid-id
+/Details/128248/permen-pupr-no-10prtm2011-tahun-2011 invalid-id
+/Details/160042/permen-pupr-no-02prtm2011-tahun-2011 invalid-id
+/Details/128621/permen-pupr-no-15prtm2011-tahun-2011 invalid-id
+/Details/144824/permen-pupr-no-06prtm2011-tahun-2011 invalid-id
+/Details/128246/permen-pupr-no-01prtm2011-tahun-2011 invalid-id
+/Details/144828/permen-pupr-no-20prtm2011-tahun-2011 invalid-id
+/Details/144644/permen-pupr-no-07prtm2011-tahun-2011 invalid-id
+/Details/144762/permen-pupr-no-05prtm2011-tahun-2011 invalid-id
+/Details/144822/permen-pupr-no-03prtm2011-tahun-2011 invalid-id
+/Details/144825/permen-pupr-no-11prtm2011-tahun-2011 invalid-id
+/Details/128244/permen-pupr-no-09prtm2011-tahun-2011 invalid-id
+/Details/144827/permen-pupr-no-17prtm2011-tahun-2011 invalid-id
+/Details/160054/permen-pupr-no-16prtm2010-tahun-2010 invalid-id
+/Details/160049/permen-pupr-no-09prtm2010-tahun-2010 invalid-id
+/Details/128258/permen-pupr-no-03prtm2010-tahun-2010 invalid-id
+/Details/160051/permen-pupr-no-11prtm2010-tahun-2010 invalid-id
+/Details/160053/permen-pupr-no-15prtm2010-tahun-2010 invalid-id
+/Details/160058/permen-pupr-no-24prtm2010-tahun-2010 invalid-id
+/Details/160052/permen-pupr-no-12prtm2010-tahun-2010 invalid-id
+/Details/160057/permen-pupr-no-20prtm2010-tahun-2010 invalid-id
+/Details/144653/permen-pupr-no-13prtm2010-tahun-2010 invalid-id
+/Details/128261/permen-pupr-no-08prtm2010-tahun-2010 invalid-id
+/Details/160047/permen-pupr-no-06prtm2010-tahun-2010 invalid-id
+/Details/160055/permen-pupr-no-17prtm2010-tahun-2010 invalid-id
+/Details/160056/permen-pupr-no-18prtm2010-tahun-2010 invalid-id
+/Details/128277/permen-pupr-no-02prtm2010-tahun-2010 invalid-id
+/Details/128273/permen-pupr-no-23prtm2010-tahun-2010 invalid-id
+/Details/128266/permen-pupr-no-22prtm2010-tahun-2010 invalid-id
+/Details/144757/permen-pupr-no-14prtm2010-tahun-2010 invalid-id
+/Details/160050/permen-pupr-no-10prtm2010-tahun-2010 invalid-id
+/Details/160046/permen-pupr-no-05prtm2010-tahun-2010 invalid-id
+/Details/160048/permen-pupr-no-07prtm2010-tahun-2010 invalid-id
+/Details/160045/permen-pupr-no-01prtm2010-tahun-2010 invalid-id
+/Details/128264/permen-pupr-no-19prtm2010-tahun-2010 invalid-id
+/Details/128270/permen-pupr-no-21prtm2010-tahun-2010 invalid-id
+/Details/285513/permen-pupr-no-22-tahun-2009
+/Details/144679/permen-pupr-no-07prtm2009-tahun-2009 invalid-id
+/Details/144680/permen-pupr-no-08prtm2009-tahun-2009 invalid-id
+/Details/144685/permen-pupr-no-15prtm2009-tahun-2009 invalid-id
+/Details/144681/permen-pupr-no-10prtm2009-tahun-2009 invalid-id
+/Details/144690/permen-pupr-no-23prtm2009-tahun-2009 invalid-id
+/Details/144691/permen-pupr-no-24prtm2009-tahun-2009 invalid-id
+/Details/144675/permen-pupr-no-05prtm2009-tahun-2009 invalid-id
+/Details/104492/permen-pupr-no-20prtm2009-tahun-2009 invalid-id
+/Details/144686/permen-pupr-no-16prtm2009-tahun-2009 invalid-id
+/Details/144689/permen-pupr-no-21prtm2009-tahun-2009 invalid-id
+/Details/144676/permen-pupr-no-04prtm2009-tahun-2009 invalid-id
+/Details/144687/permen-pupr-no-17prtm2009-tahun-2009 invalid-id
+/Details/144682/permen-pupr-no-11prtm2009-tahun-2009 invalid-id
+/Details/144677/permen-pupr-no-03prtm2009-tahun-2009 invalid-id
+/Details/128284/permen-pupr-no-02prtm2009-tahun-2009 invalid-id
+/Details/144684/permen-pupr-no-14prtm2009-tahun-2009 invalid-id
+/Details/144678/permen-pupr-no-06prtm2009-tahun-2009 invalid-id
+/Details/144688/permen-pupr-no-18prtm2009-tahun-2009 invalid-id
+/Details/285611/permen-pupr-no-22-tahun-2008
+/Details/285605/permen-pupr-no-21-tahun-2008
+/Details/285590/permen-pupr-no-16-tahun-2008
+/Details/285567/permen-pupr-no-11-tahun-2008
+/Details/285555/permen-pupr-no-8-tahun-2008
+#checked 2026-12-19
