@@ -5,4 +5,4 @@
 /Details/229586/perka-ori-no-8-tahun-2011
 /Details/229584/perka-ori-no-7-tahun-2011
 #complete
-#checked 2026-12-17
+#checked 2026-12-21

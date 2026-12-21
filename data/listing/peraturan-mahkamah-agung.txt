@@ -92,4 +92,4 @@
 /Details/288322/perma-no-2-tahun-2009
 /Details/288320/perma-no-1-tahun-2009
 #complete
-#checked 2026-12-17
+#checked 2026-12-21
