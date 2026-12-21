@@ -248,4 +248,20 @@
 /Details/232738/perda-kab-pati-no-16-tahun-1999
 /Details/232736/perda-kab-pati-no-15-tahun-1999
 /Details/232734/perda-kab-pati-no-14-tahun-1999
+/Details/232732/perda-kab-pati-no-13-tahun-1999
+/Details/232730/perda-kab-pati-no-11-tahun-1999
+/Details/232720/perda-kab-pati-no-10-tahun-1999
+/Details/232718/perda-kab-pati-no-9-tahun-1999
+/Details/232699/perda-kab-pati-no-8-tahun-1999
+/Details/232698/perda-kab-pati-no-7-tahun-1999
+/Details/232695/perda-kab-pati-no-6-tahun-1999
+/Details/232673/perda-kab-pati-no-4-tahun-1999
+/Details/232706/perda-kab-pati-no-8-tahun-1998
+/Details/232693/perda-kab-pati-no-6-tahun-1998
+/Details/232689/perda-kab-pati-no-4-tahun-1998
+/Details/232666/perda-kab-pati-no-3-tahun-1998
+/Details/232663/perda-kab-pati-no-2-tahun-1998
+/Details/232659/perda-kab-pati-no-1-tahun-1998
+/Details/232669/perda-kab-pati-no-2-tahun-1997
+#complete
 #checked 2026-12-20
