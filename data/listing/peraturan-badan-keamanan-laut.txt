@@ -26,4 +26,4 @@
 /Details/196675/peraturan-bakamla-no-9-tahun-2019
 /Details/196671/peraturan-bakamla-no-5-tahun-2019
 #complete
-#checked 2026-12-18
+#checked 2026-12-22

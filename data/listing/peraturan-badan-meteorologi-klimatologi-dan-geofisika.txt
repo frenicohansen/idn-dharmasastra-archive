@@ -72,4 +72,4 @@
 /Details/188745/peraturan-bmkg-no-2-tahun-2018
 /Details/188744/peraturan-bmkg-no-1-tahun-2018
 #complete
-#checked 2026-12-18
+#checked 2026-12-22

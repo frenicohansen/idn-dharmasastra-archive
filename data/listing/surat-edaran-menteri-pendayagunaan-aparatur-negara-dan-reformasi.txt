@@ -30,4 +30,4 @@
 /Details/233694/se-menteri-pan-rb-no-15
 /Details/233692/se-menteri-pan-rb-no-14
 #complete
-#checked 2026-12-18
+#checked 2026-12-22

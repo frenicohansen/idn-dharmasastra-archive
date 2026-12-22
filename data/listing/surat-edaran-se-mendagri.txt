@@ -10,4 +10,4 @@
 /Details/248390/se-mendagri-no-4402622sj-tahun-2020 invalid-id
 /Details/216850/se-mendagri-no-9002280sj-tahun-2014 invalid-id
 #complete
-#checked 2026-12-18
+#checked 2026-12-22
