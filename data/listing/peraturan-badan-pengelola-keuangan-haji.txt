@@ -21,4 +21,4 @@
 /Details/302858/peraturan-bpkh-no-3-tahun-2018
 /Details/302847/peraturan-bpkh-no-2-tahun-2018
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

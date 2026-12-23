@@ -308,4 +308,4 @@
 /Details/260240/perda-kab-tasikmalaya-no-1-tahun-2001
 /Details/260250/perda-kab-tasikmalaya-no-10-tahun-2001
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

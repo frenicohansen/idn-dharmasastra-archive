@@ -32,4 +32,4 @@
 /Details/45893/perda-kab-pasaman-no-08-tahun-2014
 /Details/45894/perda-kab-pasaman-no-09-tahun-2014
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -216,4 +216,4 @@
 /Details/14255/perda-kab-buton-no-19-tahun-2001
 /Details/14253/perda-kab-buton-no-17-tahun-2001
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

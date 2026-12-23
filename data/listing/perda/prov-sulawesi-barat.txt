@@ -140,4 +140,4 @@
 /Details/72131/perda-prov-sulawesi-barat-no-3-tahun-2007
 /Details/71284/perda-prov-sulawesi-barat-no-2-tahun-2007
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

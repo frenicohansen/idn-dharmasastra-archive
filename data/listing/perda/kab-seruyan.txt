@@ -85,4 +85,4 @@
 /Details/44866/perda-kab-seruyan-no-3-tahun-2012
 /Details/44978/perda-kab-seruyan-no-02-tahun-2012
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

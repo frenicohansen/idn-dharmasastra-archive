@@ -317,4 +317,4 @@
 /Details/36482/perda-kab-batang-hari-no-06-tahun-1972
 /Details/51841/perda-kab-batang-hari-no-7-tahun-1972
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

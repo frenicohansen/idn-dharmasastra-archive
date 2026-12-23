@@ -35,4 +35,4 @@
 /Details/54110/perda-kab-minahasa-no-2-tahun-2011
 /Details/20955/perda-kab-minahasa-no-1-tahun-2011
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -38,4 +38,4 @@
 /Details/123050/perda-kab-tambrauw-no-2-tahun-2012
 /Details/123048/perda-kab-tambrauw-no-1-tahun-2012
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

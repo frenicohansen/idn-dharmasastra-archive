@@ -228,4 +228,4 @@
 /Details/320508/perda-kota-metro-no-2-tahun-2000
 /Details/320502/perda-kota-metro-no-1-tahun-1999
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

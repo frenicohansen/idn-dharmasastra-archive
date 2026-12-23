@@ -70,4 +70,4 @@
 /Details/74086/perda-kab-lampung-utara-no-05-tahun-2009
 /Details/74164/perda-kab-lampung-utara-no-03-tahun-2009
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -99,4 +99,4 @@
 /Details/61635/perda-kota-samarinda-no-01-tahun-2006
 /Details/352373/perda-kota-samarinda-no-34-tahun-2004
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

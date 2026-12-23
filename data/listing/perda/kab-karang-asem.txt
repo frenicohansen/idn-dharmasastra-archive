@@ -126,4 +126,4 @@
 /Details/20211/perda-kab-karang-asem-no-2-tahun-2010
 /Details/93077/perda-kab-karang-asem-no-5-tahun-2008
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

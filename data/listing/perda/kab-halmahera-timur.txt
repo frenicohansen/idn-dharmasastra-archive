@@ -44,4 +44,4 @@
 /Details/111765/perda-kab-halmahera-timur-no-10-tahun-2011
 /Details/117692/perda-kab-halmahera-timur-no-20-tahun-2007
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

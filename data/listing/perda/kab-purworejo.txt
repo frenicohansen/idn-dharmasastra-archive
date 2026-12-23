@@ -284,4 +284,4 @@
 /Details/314001/perda-kab-purworejo-no-2-tahun-2006
 /Details/314000/perda-kab-purworejo-no-1-tahun-2006
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

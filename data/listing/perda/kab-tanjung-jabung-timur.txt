@@ -234,4 +234,4 @@
 /Details/130030/perda-kab-tanjung-jabung-timur-no-2-tahun-200
 /Details/130006/perda-kab-tanjung-jabung-timur-no-1-tahun-200
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -96,4 +96,4 @@
 /Details/27716/perda-kab-gianyar-no-2-tahun-2010
 /Details/27645/perda-kab-gianyar-no-1-tahun-2010
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

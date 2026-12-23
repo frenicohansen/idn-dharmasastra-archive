@@ -179,4 +179,4 @@
 /Details/117411/perda-kab-tanggamus-no-1-tahun-2005
 /Details/117436/perda-kab-tanggamus-no-17-tahun-2001
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -22,4 +22,4 @@
 /Details/101117/perda-kab-gayo-lues-no-3-tahun-2016
 /Details/101116/perda-kab-gayo-lues-no-2-tahun-2016
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

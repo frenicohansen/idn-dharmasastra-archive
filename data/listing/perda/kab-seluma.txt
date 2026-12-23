@@ -85,4 +85,4 @@
 /Details/58902/perda-kab-seluma-no-7-tahun-2005
 /Details/58890/perda-kab-seluma-no-2-tahun-2005
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

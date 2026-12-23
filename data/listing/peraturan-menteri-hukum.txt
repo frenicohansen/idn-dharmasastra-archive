@@ -75,4 +75,4 @@
 /Details/314756/permenkum-no-1-tahun-2024
 /Details/314758/permenkum-no-2-tahun-2024
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

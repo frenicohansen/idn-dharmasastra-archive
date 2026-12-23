@@ -232,4 +232,4 @@
 /Details/203572/perda-kota-cimahi-no-4-tahun-2003
 /Details/203570/perda-kota-cimahi-no-1-tahun-2002
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

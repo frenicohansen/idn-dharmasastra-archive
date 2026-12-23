@@ -55,4 +55,4 @@
 /Details/313505/perda-kab-siak-no-21-tahun-2011
 /Details/248518/perda-kab-siak-no-4-tahun-2011-bea-perolehan-hak-atas-tanah-dan-bangunan
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -210,4 +210,4 @@
 /Details/79022/perda-kab-bengkayang-no-2-tahun-2002
 /Details/79028/perda-kab-bengkayang-no-1-tahun-2000
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

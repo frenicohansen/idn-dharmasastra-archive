@@ -151,4 +151,4 @@
 /Details/22730/perda-kota-pasuruan-no-2-tahun-2010
 /Details/22729/perda-kota-pasuruan-no-1-tahun-2010
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

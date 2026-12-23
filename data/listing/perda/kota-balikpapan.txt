@@ -139,4 +139,4 @@
 /Details/71650/perda-kota-balikpapan-no-3-tahun-2010
 /Details/71649/perda-kota-balikpapan-no-02-tahun-2010
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

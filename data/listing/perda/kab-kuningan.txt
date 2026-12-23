@@ -233,4 +233,4 @@
 /Details/330188/perda-kab-kuningan-no-2-tahun-2009
 /Details/330157/perda-kab-kuningan-no-1-tahun-2009
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

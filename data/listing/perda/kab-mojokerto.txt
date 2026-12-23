@@ -71,4 +71,4 @@
 /Details/32559/perda-kab-mojokerto-no-11-tahun-2015-cagar-budaya
 /Details/32526/perda-kab-mojokerto-no-7-tahun-2014-perubahan-atas-perda-kabupaten-mojokerto-no
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

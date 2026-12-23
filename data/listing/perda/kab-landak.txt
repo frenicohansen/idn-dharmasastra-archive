@@ -187,4 +187,4 @@
 /Details/333364/perda-kab-landak-no-2-tahun-2006
 /Details/333365/perda-kab-landak-no-1-tahun-2006
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -1,3 +1,10 @@
+/Details/361622/permentrans-no-2-tahun-2025-penyelenggaraan-tugas-pembantuan-bidang-transmigrasi
+/Details/361623/permentrans-no-3-tahun-2025-bentuk-pelaksanaan-penanaman-modal-dan-tata-cara-pem
+/Details/361624/permentrans-no-4-tahun-2025-organisasi-dan-tata-kerja-unit-pelaksana-teknis-di-l
+/Details/361626/permentrans-no-5-tahun-2025-perubahan-atas-peraturan-menteri-transmigrasi-nomor
+/Details/361860/permentrans-no-6-tahun-2025-unit-kerja-pengadaan-barangjasa-di-lingkungan-kement
+/Details/361861/permentrans-no-7-tahun-2025-tata-cara-pemberian-tunjangan-kinerja-bagi-pegawai-d
+/Details/361862/permentrans-no-8-tahun-2025-transformasi-transmigrasi
 /Details/361189/permentrans-no-4-tahun-2026-pakaian-dinas-dan-atribut-pegawai-di-lingkungan-keme
 /Details/361186/permentrans-no-1-tahun-2026-pengelolaan-barang-milik-negara-di-lingkungan-kement
 /Details/361187/permentrans-no-2-tahun-2026-penyelenggaraan-dekonsentrasi-dan-tugas-pembantuan-b
@@ -9,4 +16,4 @@
 /Details/361617/permentrans-no-3-tahun-2024-tata-naskah-dinas-di-lingkungan-kementerian-transmig
 /Details/361618/permentrans-no-4-tahun-2024-klasifikasi-arsip-di-lingkungan-kementerian-transmig
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

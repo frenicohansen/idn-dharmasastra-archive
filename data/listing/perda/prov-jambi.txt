@@ -217,4 +217,4 @@
 /Details/31523/perda-prov-jambi-no-2-tahun-1972
 /Details/31494/perda-prov-jambi-no-1-tahun-1971
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

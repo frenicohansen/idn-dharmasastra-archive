@@ -58,4 +58,4 @@
 /Details/55416/perda-kab-bolaang-mongondow-utara-no-14-tahun-2008
 /Details/59224/perda-kab-bolaang-mongondow-utara-no-12-tahun-2008
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

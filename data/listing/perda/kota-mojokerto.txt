@@ -50,4 +50,4 @@
 /Details/86338/perda-kota-mojokerto-no-3-tahun-2017
 /Details/86243/perda-kota-mojokerto-no-1-tahun-2017
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

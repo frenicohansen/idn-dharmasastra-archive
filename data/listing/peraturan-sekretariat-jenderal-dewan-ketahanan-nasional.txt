@@ -14,4 +14,4 @@
 /Details/255006/peraturan-setjen-wantanas-no-2-tahun-2021
 /Details/254935/peraturan-setjen-wantanas-no-1-tahun-2021
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

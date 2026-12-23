@@ -42,4 +42,4 @@
 /Details/275046/peraturan-bpip-no-2-tahun-2018
 /Details/275048/peraturan-bpip-no-1-tahun-2018
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

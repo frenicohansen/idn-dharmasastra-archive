@@ -108,4 +108,4 @@
 /Details/39784/perda-kab-gunung-mas-no-4-tahun-2012
 /Details/39781/perda-kab-gunung-mas-no-2-tahun-2012
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

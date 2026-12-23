@@ -125,4 +125,4 @@
 /Details/27680/perda-kab-belitung-timur-no-2-tahun-2005
 /Details/27678/perda-kab-belitung-timur-no-1-tahun-2005
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

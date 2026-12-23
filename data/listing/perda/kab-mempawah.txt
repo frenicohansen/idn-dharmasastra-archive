@@ -52,4 +52,4 @@
 /Details/28279/perda-kab-mempawah-no-6-tahun-2012-penyelenggaraan-administrasi-kependudukan
 /Details/28287/perda-kab-mempawah-no-8-tahun-2012-retribusi-pelayanan-persampahankebersihan
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

@@ -71,4 +71,4 @@
 /Details/72657/perda-kab-banggai-no-2-tahun-2008
 /Details/72493/perda-kab-banggai-no-1-tahun-2008
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

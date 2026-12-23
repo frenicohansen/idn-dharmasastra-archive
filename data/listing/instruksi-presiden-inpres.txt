@@ -467,4 +467,4 @@
 /Details/315488/inpres-no-17-tahun-1974-perubahan-pelaksanaan-instruksi-presiden-nomor-1-tahun-1
 /Details/308447/inpres-no-4-tahun-1973-unit-desa
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

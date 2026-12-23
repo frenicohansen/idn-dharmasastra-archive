@@ -70,4 +70,4 @@
 /Details/77015/perda-kab-barito-timur-no-9-tahun-2010
 /Details/77007/perda-kab-barito-timur-no-4-tahun-2010
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

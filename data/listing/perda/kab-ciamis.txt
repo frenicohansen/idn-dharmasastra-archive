@@ -1,3 +1,5 @@
+/Details/361610/perda-kab-ciamis-no-5-tahun-2026-perubahan-ketiga-atas-peraturan-daerah-nomor-7
+/Details/361611/perda-kab-ciamis-no-6-tahun-2026-pertanggungjawaban-pelaksanaan-anggaran-pendapa
 /Details/361256/perda-kab-ciamis-no-1-tahun-2026-perubahan-atas-peraturan-daerah-nomor-11-tahun
 /Details/348075/perda-kab-ciamis-no-15-tahun-2025
 /Details/348055/perda-kab-ciamis-no-14-tahun-2025
@@ -371,4 +373,4 @@
 /Details/299758/perda-kab-ciamis-no-2-tahun-2000
 /Details/299753/perda-kab-ciamis-no-1-tahun-2000
 #complete
-#checked 2026-12-19
+#checked 2026-12-23

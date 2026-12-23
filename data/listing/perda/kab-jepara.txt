@@ -289,4 +289,4 @@
 /Details/268618/perda-kab-jepara-no-17-tahun-2000
 /Details/268615/perda-kab-jepara-no-16-tahun-2000
 #complete
-#checked 2026-12-19
+#checked 2026-12-23
