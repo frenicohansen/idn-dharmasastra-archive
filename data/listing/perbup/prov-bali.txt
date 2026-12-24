@@ -2,3 +2,5 @@
 /Details/88291/perbup-prov-bali-no-1-tahun-2018
 /Details/88290/perbup-prov-bali-no-6-tahun-2017
 /Details/40829/perbup-prov-bali-no-17-tahun-2005
+#complete
+#checked 2026-12-24
