@@ -126,4 +126,4 @@
 /Details/23286/perda-kab-pacitan-no-22-tahun-2010-retribusi-pelayanan-kesehatan
 /Details/23289/perda-kab-pacitan-no-23-tahun-2010-anggaran-pendapatan-dan-belanja-daerah-tahun
 #complete
-#checked 2026-12-20
+#checked 2026-12-24

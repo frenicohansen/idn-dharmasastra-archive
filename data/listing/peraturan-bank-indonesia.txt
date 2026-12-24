@@ -643,4 +643,4 @@
 /Details/137702/peraturan-bi-no-19pbi1999 invalid-id
 /Details/138308/peraturan-bi-no-14pbi1999 invalid-id
 #complete
-#checked 2026-12-20
+#checked 2026-12-24

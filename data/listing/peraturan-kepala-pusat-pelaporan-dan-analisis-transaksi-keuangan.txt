@@ -11,4 +11,4 @@
 /Details/168892/perka-ppatk-no-per-091022ppatk0912-tahun-2012 invalid-id
 /Details/168890/perka-ppatk-no-per-121021ppatk0911-tahun-2011 invalid-id
 #complete
-#checked 2026-12-20
+#checked 2026-12-24

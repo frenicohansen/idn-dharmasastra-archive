@@ -56,4 +56,4 @@
 /Details/54557/perda-kota-tomohon-no-2-tahun-2011
 /Details/62280/perda-kota-tomohon-no-6-tahun-2010
 #complete
-#checked 2026-12-20
+#checked 2026-12-24

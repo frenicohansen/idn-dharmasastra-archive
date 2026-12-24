@@ -44,4 +44,4 @@
 /Details/67426/perda-kab-morowali-utara-no-1-tahun-2016
 /Details/183184/perda-kab-morowali-utara-no-12-tahun-2015
 #complete
-#checked 2026-12-20
+#checked 2026-12-24

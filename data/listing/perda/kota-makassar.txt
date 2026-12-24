@@ -107,4 +107,4 @@
 /Details/48725/perda-kota-makassar-no-5-tahun-1986
 /Details/140051/perda-kota-makassar-no-6-tahun-1974
 #complete
-#checked 2026-12-20
+#checked 2026-12-24

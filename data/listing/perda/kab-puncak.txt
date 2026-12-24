@@ -16,4 +16,4 @@
 /Details/215353/perda-kab-puncak-no-3-tahun-2018
 /Details/215352/perda-kab-puncak-no-2-tahun-2018
 #complete
-#checked 2026-12-20
+#checked 2026-12-24
