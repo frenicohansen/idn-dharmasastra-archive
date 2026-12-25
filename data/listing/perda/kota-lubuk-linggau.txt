@@ -92,4 +92,4 @@
 /Details/35156/perda-kota-lubuk-linggau-no-9-tahun-2011
 /Details/12539/perda-kota-lubuk-linggau-no-8-tahun-2011
 #complete
-#checked 2026-12-21
+#checked 2026-12-25

@@ -7,4 +7,4 @@
 /Details/310635/se-menkes-no-nomor-hk0303menkes6312014-peningkatan-kewaspadaan-terhadap-penyakit invalid-id
 /Details/310630/se-menkes-no-hkmenkes624xii2013-asosiasi-fasilitas-kesehatan invalid-id
 #complete
-#checked 2026-12-21
+#checked 2026-12-25

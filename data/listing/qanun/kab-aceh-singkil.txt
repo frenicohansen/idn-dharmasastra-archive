@@ -10,4 +10,4 @@
 /Details/129343/qanun-kab-aceh-singkil-no-3-tahun-2018
 /Details/129342/qanun-kab-aceh-singkil-no-2-tahun-2018
 #complete
-#checked 2026-12-21
+#checked 2026-12-25

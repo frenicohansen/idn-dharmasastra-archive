@@ -49,4 +49,4 @@
 /Details/261450/perda-kab-pasangkayu-no-4-tahun-2018
 /Details/258972/perda-kab-pasangkayu-no-3-tahun-2018
 #complete
-#checked 2026-12-21
+#checked 2026-12-25

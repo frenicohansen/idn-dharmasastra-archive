@@ -60,4 +60,4 @@
 /Details/240368/perka-bnpb-no-6-tahun-2008
 /Details/217447/perka-bnpb-no-3-tahun-2008
 #complete
-#checked 2026-12-21
+#checked 2026-12-25

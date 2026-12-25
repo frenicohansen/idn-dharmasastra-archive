@@ -5,4 +5,4 @@
 /Details/54451/qanun-kab-pidie-no-5-tahun-2015
 /Details/54449/qanun-kab-pidie-no-2-tahun-2015
 #complete
-#checked 2026-12-21
+#checked 2026-12-25

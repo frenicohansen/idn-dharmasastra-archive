@@ -21,4 +21,4 @@
 /Details/132254/qanun-kab-aceh-utara-no-3-tahun-2019
 /Details/173868/qanun-kab-aceh-utara-no-7-tahun-2017
 #complete
-#checked 2026-12-21
+#checked 2026-12-25

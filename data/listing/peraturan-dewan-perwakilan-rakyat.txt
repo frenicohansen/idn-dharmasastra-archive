@@ -24,4 +24,4 @@
 /Details/255991/peraturan-dpr-no-2-tahun-2010
 /Details/255990/peraturan-dpr-no-1-tahun-2010
 #complete
-#checked 2026-12-21
+#checked 2026-12-25
