@@ -238,4 +238,9 @@
 /Details/45805/perbup-kab-pasaman-barat-no-4-tahun-2016
 /Details/45816/perbup-kab-pasaman-barat-no-9-tahun-2015
 /Details/45814/perbup-kab-pasaman-barat-no-5-tahun-2015
+/Details/45811/perbup-kab-pasaman-barat-no-3-tahun-2015
+/Details/45810/perbup-kab-pasaman-barat-no-2-tahun-2015
+/Details/45812/perbup-kab-pasaman-barat-no-4-tahun-2015-penambahan-penyertaan-modal-pemkab-pasa
+/Details/45817/perbup-kab-pasaman-barat-no-4-tahun-2014
+#complete
 #checked 2026-12-24
