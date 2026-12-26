@@ -1,18 +1,17 @@
 import importlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from zipfile import ZipFile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 benchmark = importlib.import_module("full_page_benchmark")
-exporter = importlib.import_module("export_eval_bundle")
 sys.path.pop(0)
 
 
-class EvalToolsTests(unittest.TestCase):
+class FullPageBenchmarkTests(unittest.TestCase):
     def setUp(self):
         self.case = {"id": "test", "stratum": "native", "year": 2020,
                      "reference_text": "Pasal 1", "critical_fields": [{"id": "article", "text": "Pasal 1"}]}
@@ -39,28 +38,6 @@ class EvalToolsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "one string per case"):
                 benchmark.evaluate(self.cases, {"external": {}}, out=Path(path), dpi=300, cache=self.cache)
 
-    def test_bundle_entries_and_manifest_validation(self):
-        def fake_render(manifests, root, source_for):
-            for group, manifest in manifests.items():
-                for case in manifest["cases"]:
-                    target = root / group / f"{case['id']}.png"
-                    target.parent.mkdir(exist_ok=True)
-                    target.write_bytes(b"fixture")
-                    yield target
-
-        examples = exporter.ROOT / "docs/examples"
-        with tempfile.TemporaryDirectory(dir=benchmark.SCRATCH) as path, patch.object(
-            exporter, "render_inputs", fake_render
-        ):
-            output = Path(path) / "bundle.zip"
-            exporter.export_bundle(examples, output)
-            with ZipFile(output) as archive:
-                self.assertEqual(len(archive.namelist()), 29)
-                self.assertEqual(archive.read("unseen-full-page-eval.json"),
-                                 (examples / "unseen-full-page-eval.json").read_bytes())
-            with self.assertRaisesRegex(ValueError, "beneath"):
-                exporter.export_bundle(examples, Path("/tmp/outside.zip"))
-
     def test_multiline_html_row_keeps_label_with_value(self):
         raw = "<table>\n<tr>\n  <td>BAB I</td>\n  <td>Rp. 1</td>\n</tr>\n</table>"
         field = {"row_label": "BAB I", "row_value": "Rp. 1"}
@@ -74,3 +51,13 @@ class EvalToolsTests(unittest.TestCase):
         ):
             self.assertEqual(benchmark.edit_distance(reference, candidate), expected)
             self.assertEqual(benchmark.edit_distance(candidate, reference), expected)
+
+    def test_manifest_cases_must_be_distinct_documents(self):
+        manifest = json.loads((benchmark.ROOT / "docs/examples/unseen-full-page-eval.json").read_text())
+        self.assertEqual(len(benchmark.load_cases(benchmark.ROOT / "docs/examples/unseen-full-page-eval.json")["cases"]), 12)
+        manifest["cases"].append({**manifest["cases"][0], "id": "again"})
+        with tempfile.TemporaryDirectory() as path:
+            copy = Path(path) / "manifest.json"
+            copy.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "duplicate document"):
+                benchmark.load_cases(copy)

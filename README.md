@@ -87,30 +87,16 @@ it came from; it may stop working, so do not rely on it staying live), `bpk_file
 curl -sL .../releases/latest/download/mapping.jsonl.gz | zcat | jq -r 'select(.verified) | .archive_url'
 ```
 
-## Converting selected laws
+## Converting laws
 
-The local conversion pilot requires Poppler's `pdfinfo` and Indra OCR. If `indra-ocr` is absent, the command uses the pinned version through `uvx`. Indra can download its model weights on first use and runs inference locally.
-
-```bash
-uv run convert-laws --fetch --resume --probe-math --out dist/transcripts \
-  data/mapping/perda/2022/perda-kota-denpasar_1_2022.yaml
-```
-
-Use `--local-dir` to read originals you already downloaded, or `--mapping-list` to supply a larger selection as one mapping path per line. The command checks each source hash, includes numbered attachments for the same regulation, and writes one JSON file per BPK ID. `--resume` reuses completed files when their mappings and conversion settings match. Use `--mode ocr` to read the page images directly when the embedded text is suspect.
-
-The JSON contains one-based source page links, article and list candidates, table cells, and possible continuations across pages. `--probe-math` adds alternate readings of selected table comparisons and units. It requires Indra 1.3.1 and `uv`. The output keeps the original OCR and flags each alternative for review. A status of `incomplete` identifies missing, failed, or unsupported files or pages, and produces exit status 1 after writing the available results. Non-PDF attachments appear in the manifest and still need their own conversion. See the [pilot results and format design](docs/semantic-pdf-conversion.md).
-
-Add `--retry-ink` for batches of degraded scans. It uses the same pinned Indra model to re-read pages with many low-confidence lines and pages near a detected article gap. The `scan_retry` object records the alternate page, blocks and outline independently of the original extraction.
-
-Use the reviewed export for fragments whose meaning has been checked against the source pages.
+`tiered-laws` reads born-digital pages with Poppler, scanned pages with Indra tiny, and queues the hard ones for a vision-language model whose reading is cross-checked before use. `export-laws` turns the result into search/RAG JSONL and static HTML.
 
 ```bash
-uv run export-law-review dist/transcripts/217153.json docs/examples/denpasar-review.json
+uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fetch --resume --out /tmp/run
+uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
 ```
 
-## Tiered conversion and export
-
-`tiered-laws` reads born-digital pages with Poppler, scanned pages with Indra tiny, and queues the hard ones for a vision-language model whose reading is cross-checked before use. `export-laws` turns the result into search/RAG JSONL and static HTML. See [the tiered pipeline](docs/tiered-pipeline.md).
+Poppler is required. Indra 1.3.1 runs through `uv`. All output is machine transcription. See [the tiered pipeline](docs/tiered-pipeline.md) for tiers, flags, the Colab step and measured speed.
 
 ## License
 

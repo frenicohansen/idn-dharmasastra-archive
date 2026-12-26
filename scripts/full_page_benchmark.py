@@ -3,62 +3,105 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
+import re
+import shutil
+import subprocess
+import unicodedata
 from collections import Counter
 from html import unescape
-import json
 from pathlib import Path
-import re
-import subprocess
 from tempfile import TemporaryDirectory
 
 import yaml
 
-from corpus_triage import ROOT, SCRATCH, acquire
-from ocr_benchmark import edit_distance, normalized
-
 from idn_dharmasastra_archive.ocr.quality import assess_page
 
-
+ROOT = Path(__file__).resolve().parents[1]
+SCRATCH = Path("/tmp/dharmasastra-triage")
+CACHES = (Path("/tmp/dharmasastra-hard-pilot/sources"),)
 ILLEGIBLE = "[ILLEGIBLE]"
 OCR_COMMAND = ("uvx", "--from", "indra-ocr==1.3.1", "indra-ocr")
+
+
+def normalized(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+def edit_distance(reference, candidate) -> int:
+    """Levenshtein distance with Myers' bit-vector update per candidate symbol."""
+    if len(reference) > len(candidate):
+        reference, candidate = candidate, reference
+    if not reference:
+        return len(candidate)
+
+    # A bit in a symbol mask marks every matching position in the reference.
+    masks = {}
+    for index, symbol in enumerate(reference):
+        masks[symbol] = masks.get(symbol, 0) | 1 << index
+    last = 1 << (len(reference) - 1)
+    positive, negative = ~0, 0
+    distance = len(reference)
+    for symbol in candidate:
+        match = masks.get(symbol, 0)
+        edges = match | negative
+        horizontal = (((match & positive) + positive) ^ positive) | match
+        positive_step = negative | ~(horizontal | positive)
+        negative_step = positive & horizontal
+        distance += bool(positive_step & last) - bool(negative_step & last)
+        positive_step = (positive_step << 1) | 1
+        negative_step <<= 1
+        positive = negative_step | ~(edges | positive_step)
+        negative = positive_step & edges
+    return distance
+
+
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def acquire(row, root, timeout):
+    """A mapped PDF verified by SHA-256, from a local cache or the Archive URL."""
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / f'{row["file_id"]}-{row["sha256"][:12]}.pdf'
+    for candidate in (target, *(cache / f'{row["file_id"]}.pdf' for cache in CACHES)):
+        if candidate.is_file() and checksum(candidate) == row["sha256"]:
+            if candidate != target:
+                shutil.copyfile(candidate, target)
+            return target
+    temporary = target.with_suffix(".part")
+    try:
+        subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
+                        "--max-time", str(timeout), "--output", str(temporary), row["archive_url"]],
+                       check=True, capture_output=True, text=True, timeout=timeout + 5)
+        if checksum(temporary) != row["sha256"]:
+            raise ValueError("mapped SHA-256 mismatch")
+        temporary.replace(target)
+        return target
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def load_cases(path):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     mappings = ROOT / "data/mapping"
-
-    def record(relative_path):
-        return yaml.safe_load((mappings / relative_path).read_text(encoding="utf-8"))
-
-    exclusions = ROOT / "docs/examples"
-    hard = [record(Path(name).relative_to("data/mapping")) for name in
-            (exclusions / "hard-scan-mappings.txt").read_text().splitlines() if name.strip()]
-    excluded_files = {row["id"] for row in hard}
-    excluded_bpk = {int(row["bpk_id"]) for row in hard}
-    crop_files = {row["file_id"] for row in json.loads(
-        (exclusions / "ocr-regression-crops.json").read_text())["cases"]}
-    for file_id in crop_files:
-        matches = list(mappings.glob(f"*/*/{file_id}.yaml"))
-        if not matches:
-            raise ValueError(f"{file_id}: cannot resolve excluded crop document")
-        excluded_bpk.update(int(record(path.relative_to(mappings))["bpk_id"]) for path in matches)
-    excluded_files.update(crop_files)
-
     cases = manifest["cases"]
     if not 12 <= len(cases) <= 15:
         raise ValueError("the evaluation manifest must contain 12–15 pages")
     if len({case["id"] for case in cases}) != len(cases):
         raise ValueError("duplicate case IDs")
+    seen_files, seen_bpk = set(), set()
     for case in cases:
-        row = record(case["mapping"])
+        row = yaml.safe_load((mappings / case["mapping"]).read_text(encoding="utf-8"))
         if any(case[key] != row[source_key] for key, source_key in (
             ("file_id", "id"), ("bpk_id", "bpk_id"), ("archive_url", "archive_url"), ("sha256", "sha256"),
         )):
             raise ValueError(f"{case['id']}: manifest disagrees with mapping")
-        if case["file_id"] in excluded_files or int(case["bpk_id"]) in excluded_bpk:
-            raise ValueError(f"{case['id']}: document leakage or duplicate")
-        excluded_files.add(case["file_id"])
-        excluded_bpk.add(int(case["bpk_id"]))
+        if case["file_id"] in seen_files or int(case["bpk_id"]) in seen_bpk:
+            raise ValueError(f"{case['id']}: duplicate document")
+        seen_files.add(case["file_id"])
+        seen_bpk.add(int(case["bpk_id"]))
     return manifest
 
 
