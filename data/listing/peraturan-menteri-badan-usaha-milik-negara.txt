@@ -94,4 +94,4 @@
 /Details/176704/permen-bumn-no-per-05mbu2006-tahun-2006 invalid-id
 /Details/146699/permen-bumn-no-per-04mbu2006-tahun-2006 invalid-id
 #complete
-#checked 2026-12-22
+#checked 2026-12-26

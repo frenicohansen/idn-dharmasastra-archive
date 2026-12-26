@@ -534,4 +534,4 @@
 /Details/35703/pergub-prov-nusa-tenggara-barat-no-10-tahun-2015
 /Details/30052/pergub-prov-nusa-tenggara-barat-no-6-tahun-2015
 #complete
-#checked 2026-12-22
+#checked 2026-12-26

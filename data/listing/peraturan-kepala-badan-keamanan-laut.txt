@@ -52,4 +52,4 @@
 /Details/195643/perka-bakamla-no-per-012kepalabakamlav2015-ta invalid-id
 /Details/195641/perka-bakamla-no-per-006kepalabakamlav2015-ta invalid-id
 #complete
-#checked 2026-12-22
+#checked 2026-12-26

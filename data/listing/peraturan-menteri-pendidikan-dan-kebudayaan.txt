@@ -420,4 +420,4 @@
 /Details/216104/permendikbud-no-16-tahun-2007
 /Details/216110/permendikbud-no-19-tahun-2007
 #complete
-#checked 2026-12-22
+#checked 2026-12-26

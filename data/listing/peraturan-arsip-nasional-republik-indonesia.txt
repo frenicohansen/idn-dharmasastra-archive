@@ -98,4 +98,4 @@
 /Details/270420/peraturan-anri-no-19-tahun-2017
 /Details/270419/peraturan-anri-no-18-tahun-2017
 #complete
-#checked 2026-12-22
+#checked 2026-12-26
