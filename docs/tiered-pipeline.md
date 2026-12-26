@@ -1,6 +1,6 @@
 # Tiered conversion and export
 
-`tiered-laws` converts mapped regulations into one JSON record each. `export-laws` turns those records into search/RAG chunks and static HTML. All output is machine transcription. `auto_accepted` means no automatic check objected, not that anyone verified the text.
+`tiered-laws` converts mapped regulations into one JSON record each. `export-laws` turns those records into search/RAG chunks and static HTML. `search-laws` indexes those chunks for ranked search. All output is machine transcription. `auto_accepted` means no automatic check objected, not that anyone verified the text.
 
 ## Tiers
 
@@ -23,6 +23,17 @@ uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fet
 ```
 
 This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. Office files get status `unsupported`. The bundle takes rejected pages first (`escalate_hard_page` before `retry_contrast`), in turn across regulations. `--resume` reuses a record whose inputs are unchanged and that had no errors, including merged VLM pages. A nonzero exit means some file or page is missing, unsupported or failed.
+
+### State ledger
+
+`state.sqlite` in the output directory mirrors the records: one row per regulation and one per Tier 3 page, queued or merged. `--resume`, `tier3_queue.json` and `merge-vlm` read it instead of parsing every record, and `merge-vlm` opens only the records that hold the merged pages. The first run on an existing directory builds it from `regulations/*.json`. The records stay the source of truth, so deleting the ledger loses nothing. A crash between a record write and its ledger row is repaired by the next `--resume` or `merge-vlm`. A record deleted by hand is converted again on `--resume`, but its old ledger rows stay until the ledger is rebuilt.
+
+```bash
+uv run tiered-laws status /tmp/run [--json]
+uv run tiered-laws local ... --export-tier3-bundle /tmp/bundle.zip --jenis perda --max-year 2000
+```
+
+`status` prints regulations by status, pages by tier, engines, guard verdicts and the queue by route and base jenis. `--jenis` (repeatable) and `--max-year` slice the bundle only, and `tier3_queue.json` stays whole. `--jenis perda` takes `perda-kab-*` and `perda-prov-*`, not `perda-istimewa`.
 
 `--workers N` converts N regulations at once (default 2 on 4 or more cores, else 1). Each worker owns one warm Indra tiny process with `--cores` threads (default 2). Page reads, Poppler calls, `--fetch` downloads and bundle renders all run N wide. If a warm worker cannot start or dies, its pages go through one cold `indra-ocr` process, which returns the same readings. A custom `--indra` executable always takes the cold path.
 
@@ -52,6 +63,15 @@ uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
 - `figure` chunks mark charts and pages with no text as `visual_crop_required`. Indra marks no pictures, so charts are found by a printed `BAGAN` or `STRUKTUR ORGANISASI` title.
 - `export_manifest.json` holds counts and anything unresolved. `html/` holds a filterable index and one page per regulation.
 - `--skip-html` writes only the JSONL files and the manifest. Records are written one regulation at a time, so memory stays flat.
+
+## Search
+
+```bash
+uv run search-laws build /tmp/export/records.jsonl.gz --out /tmp/export/corpus.sqlite
+uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda --max-year 2000 --json
+```
+
+`build` streams `records.jsonl` or `records.jsonl.gz` into an FTS5 index over `search_text` and `breadcrumb`, then replaces `--out` in one step. A bad or empty input leaves the old index alone. `query` ranks by BM25 and returns the verbatim `text`, `fields`, `bbox`, quality, engine and `sources` (`archive_url#page=N`). Words and `"quoted phrases"` are matched literally, so `tera 5.000` finds `tera` next to `5 000` and no punctuation reaches the FTS5 parser. `--raw-fts` passes FTS5 syntax through. Filters are `--jenis` (repeatable, a jenis or its regional base), `--tahun`, `--min-year`, `--max-year`, `--kind`, `--bpk-id` and `--min-quality`. The pilot's 952 chunks index to 2.2 MB in under a second (one run).
 
 ## Corpus size
 

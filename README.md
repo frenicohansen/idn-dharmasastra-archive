@@ -94,9 +94,12 @@ curl -sL .../releases/latest/download/mapping.jsonl.gz | zcat | jq -r 'select(.v
 ```bash
 uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fetch --resume --out /tmp/run
 uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
+uv run tiered-laws status /tmp/run
+uv run search-laws build /tmp/export/records.jsonl.gz --out /tmp/export/corpus.sqlite
+uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda --max-year 2000
 ```
 
-Poppler is required. Indra 1.3.1 runs through `uv`. All output is machine transcription. See [the tiered pipeline](docs/tiered-pipeline.md) for tiers, flags, the Colab step and measured speed.
+`status` reads the `state.sqlite` ledger that `tiered-laws` keeps beside the records. `search-laws` ranks exported chunks with BM25 and cites the source page. Poppler is required. Indra 1.3.1 runs through `uv`. All output is machine transcription. See [the tiered pipeline](docs/tiered-pipeline.md) for tiers, flags, the Colab step and measured speed.
 
 ## License
 
