@@ -1,0 +1,281 @@
+"""Find reviewable legal headings and list structure in ordered page blocks."""
+
+from __future__ import annotations
+
+import re
+from statistics import median
+
+ARTICLE = re.compile(r"pasal\s+(\d+\s?[a-z]?|[ivxlcdm]+)\.?\s*", re.IGNORECASE)
+ARTICLE_INITIAL_CONFUSION = re.compile(r"tasal\s+([0-9]{1,4})\.?", re.IGNORECASE)
+CHAPTER = re.compile(r"bab\s+([ivxlcdm]+|\d+|pertama|ke\w+)(?:[-–.]?\s+.+|\.)?", re.IGNORECASE)
+FUSED_CHAPTER = re.compile(r"BAB(?:[IVXLCDM]+|\d+)")
+PART = re.compile(r"bagian\s+(ke\s*\w+|pertama)\s*\.?", re.IGNORECASE)
+PARAGRAPH = re.compile(r"paragraf\s+(\d+|[ivxlcdm]+)\s*\.?", re.IGNORECASE)
+ANNEX = re.compile(r"lampiran\b", re.IGNORECASE)
+EXPLANATION = re.compile(
+    r"penjelasan(?:\s+(?:atas\b|umum\b|pasal demi pasal\b|undang[- ]undang\b).*)?\.?",
+    re.IGNORECASE,
+)
+OWN_ANNEX = re.compile(
+    r"(?:tercantum|dimuat|termuat)\s+(?:dalam|pada)\s+lampiran"
+    r"(?:\s+(?:[ivxlcdm]+|\d+))?\s*(?:(?:qanun|peraturan|undang[- ]undang)"
+    r"(?:\s+(?:daerah|bupati|gubernur|presiden|menteri|pemerintah))?\s+)?ini\b",
+    re.IGNORECASE,
+)
+MARKER = re.compile(
+    r"^(\(\s*\d{1,4}\s*\)|ke\s*-\s*\d{1,4}\.|[a-z]\.\s|\d{1,4}\.(?!\d)|\d{1,4}\)|[a-z]\))\s*(.+)",
+    re.IGNORECASE | re.ASCII,
+)
+HEADING_LEVELS = {"component": 0, "chapter": 1, "part": 2, "paragraph": 3, "article": 5}
+
+
+def leading_centered_headings(page: dict, block: dict, lines: list[tuple[int, str]]) -> list[tuple[str, str, int]]:
+    """Recover standalone headings that a layout model grouped with their body text."""
+    bbox = block.get("bbox")
+    if not bbox or len(lines) < 2:
+        return []
+    left, top, right, bottom = bbox
+    width = right - left
+    found = []
+    for position, title in lines[:4]:
+        kind = "article" if ARTICLE.fullmatch(title) else "chapter" if CHAPTER.fullmatch(title) else None
+        if kind is None or (position != lines[0][0] and not found):
+            continue
+        for line in page.get("lines", []):
+            if line.get("text", "").strip() != title or not line.get("box"):
+                continue
+            x1, y1, x2, y2 = line["box"]
+            if (
+                top <= (y1 + y2) / 2 <= bottom
+                and abs(x1 + x2 - left - right) <= width * 0.2
+                and 0 < x2 - x1 <= width * 0.35
+            ):
+                found.append((kind, title, position))
+                break
+    return found
+
+
+def headings(page: dict, block: dict, first_content: bool) -> list[tuple[str, str, int]]:
+    label = block["label"]
+    lines = [(index, text.strip()) for index, text in enumerate(block["text"].splitlines(), 1) if text.strip()]
+    found = []
+    for position, title in lines:
+        if label == "Section-Header":
+            if ANNEX.match(title) or EXPLANATION.fullmatch(title):
+                found.append(("component", title, position))
+            elif CHAPTER.fullmatch(title) or FUSED_CHAPTER.fullmatch(title):
+                found.append(("chapter", title, position))
+            elif PART.fullmatch(title):
+                found.append(("part", title, position))
+            elif PARAGRAPH.fullmatch(title):
+                found.append(("paragraph", title, position))
+            elif ARTICLE.fullmatch(title):
+                found.append(("article", title, position))
+        elif label in {"Text", "Page-Header"} and len(lines) == 1 and ARTICLE.fullmatch(title):
+            found.append(("article", title, position))
+        elif label == "Text" and position == lines[0][0] and title.startswith("BAB ") and CHAPTER.fullmatch(title):
+            found.append(("chapter", title, position))
+        elif label == "Text" and first_content and position == lines[0][0] and EXPLANATION.fullmatch(title):
+            found.append(("component", title, position))
+        elif label == "Text" and first_content and position == lines[0][0] and re.match(
+            r"lampiran\s*['’]?\s*(?:[ivxlcdm]+|\d+)\b", title, re.IGNORECASE
+        ):
+            found.append(("component", title, position))
+    if not found and label in {"Table", "List-Group", "Text"}:
+        return leading_centered_headings(page, block, lines)
+    return found
+
+
+def normalize_marker(raw: str) -> tuple[str, int, int]:
+    marker = re.sub(r"\s", "", raw).lower()
+    if marker.startswith("ke-"):
+        return "ordinal", 1, int(marker[3:-1])
+    value = marker.strip("().")
+    number = int(value) if value.isascii() and value.isdigit() else ord(value) - ord("a") + 1
+    if marker.startswith("("):
+        return "ayat", 0, number
+    if marker.endswith(".") and value.isalpha():
+        return "letter", 1, number
+    if marker.endswith("."):
+        return "number", 2, number
+    if value.isdigit():
+        return "number_paren", 3, number
+    return "letter_paren", 4, number
+
+
+def list_indents(page: dict, block: dict) -> tuple[dict[int, float], float]:
+    """Match list markers to their printed positions when each match is unique."""
+    bbox = block.get("bbox")
+    if not bbox:
+        return {}, 0
+    left, top, right, bottom = bbox
+    seen = {}
+    heights = []
+    for line in page.get("lines", []):
+        x1, y1, x2, y2 = line.get("box") or (0, 0, 0, 0)
+        if y2 <= y1 or not (left <= (x1 + x2) / 2 <= right and top <= (y1 + y2) / 2 <= bottom):
+            continue
+        text = " ".join(line.get("text", "").split())
+        if MARKER.match(text):
+            seen.setdefault(text, []).append(x1)
+            heights.append(y2 - y1)
+    positions = {}
+    for number, line in enumerate(block["text"].splitlines()):
+        text = " ".join(line.split())
+        if not MARKER.match(text):
+            continue
+        matches = seen.get(text, [])
+        if len(matches) != 1:
+            return {}, 0
+        positions[number] = matches[0]
+    return positions, median(heights) * 0.6 if heights else 0
+
+
+def list_structure(text: str, indents: dict[int, float] | None = None, tolerance: float = 0) -> list[dict]:
+    lines = text.splitlines()
+    markers = [MARKER.match(line.strip()) for line in lines]
+    indents = indents or {}
+    roots = []
+    stack = []
+    previous_number = None
+    for index, line in enumerate(lines):
+        if not line.strip():
+            continue
+        match = markers[index]
+        if match:
+            notation, level, number = normalize_marker(match[1])
+            position = indents[index] if indents else level
+            while stack and stack[-1][0] >= position - tolerance:
+                stack.pop()
+            node = {
+                "type": "item", "marker": match[1].strip(), "notation": notation,
+                "line_start": index + 1, "line_end": index + 1,
+                "text": match[2], "children": [],
+            }
+            (stack[-1][1]["children"] if stack else roots).append(node)
+            stack.append((position, node))
+            previous_number = number
+            continue
+
+        following_index = next((pos for pos in range(index + 1, len(lines)) if lines[pos].strip()), None)
+        following = markers[following_index] if following_index is not None else None
+        restart = False
+        if following and stack and line.rstrip().endswith(":"):
+            _, following_level, following_number = normalize_marker(following[1])
+            position = indents[following_index] if indents else following_level
+            restart = abs(position - stack[-1][0]) <= tolerance and following_number == 1 and previous_number is not None
+        if restart:
+            # A colon before a restarted run can introduce a distinct group at the same level.
+            stack.pop()
+            target = stack[-1][1]["children"] if stack else roots
+            target.append({
+                "type": "intro", "line_start": index + 1, "line_end": index + 1,
+                "text": line.strip(), "children": [],
+            })
+        elif stack:
+            node = stack[-1][1]
+            node["text"] += "\n" + line.strip()
+            node["line_end"] = index + 1
+        else:
+            roots.append({
+                "type": "intro", "line_start": index + 1, "line_end": index + 1,
+                "text": line.strip(), "children": [],
+            })
+    if any(match is not None for match in markers):
+        return roots
+    return []
+
+
+def attach_legal_structure(pages: list[dict]) -> list[dict]:
+    """Annotate recognized structure without claiming a verified legal parse."""
+    outline = []
+    active = []
+    previous_page = 0
+    previous_article = None
+    check_sequence = True
+    for page in pages:
+        if page["page"] != previous_page + 1 or page["status"] == "failed":
+            active.clear()
+            previous_article = None
+        previous_page = page["page"]
+        if page["status"] == "failed":
+            continue
+        first_content = True
+        for block_index, block in enumerate(page["blocks"]):
+            if block["label"] == "Page-Footer" or not block["text"].strip():
+                continue
+            found = headings(page, block, first_content)
+            correction = None
+            if not found and block["label"] == "Section-Header" and previous_article:
+                match = ARTICLE_INITIAL_CONFUSION.fullmatch(block["text"].strip())
+                if match and int(match[1]) == previous_article[0] + 1 and any(
+                    later["label"] == "Section-Header"
+                    and later["text"].strip().casefold().rstrip(".") == f"pasal {int(match[1]) + 1}"
+                    for later in page["blocks"][block_index + 1:]
+                    if re.fullmatch(ARTICLE, later["text"].strip())
+                ):
+                    correction = block["text"].strip()
+                    found = [("article", f"Pasal {match[1]}", 1)]
+            if block["label"] == "Page-Header":
+                if not found or any(
+                    node["type"] == "article"
+                    and node["label"].casefold().rstrip(".") == found[0][1].casefold().rstrip(".")
+                    for node in outline[-1:]
+                ):
+                    continue
+            first_content = False
+            if found and block["label"] == "Table":
+                block["structure_warning"] = "legal_headings_inside_table_candidate"
+            for kind, label, line in found:
+                level = HEADING_LEVELS[kind]
+                article = ARTICLE.fullmatch(label) if kind == "article" else None
+                decimal = re.fullmatch(r"[0-9]+", article[1]) if article else None
+                roman = re.fullmatch(r"[IVXLCDM]+", article[1]) if article else None
+                if kind == "component" or roman:
+                    check_sequence = False
+                    previous_article = None
+                if roman:
+                    level = 4
+                while active and active[-1][0] >= level:
+                    active.pop()
+                node = {
+                    "id": f"{block['id']}:l{line}", "block_id": block["id"], "type": kind, "label": label,
+                    "page": page["page"], "line": line, "status": "needs_review",
+                    "parent": active[-1][1] if active else None,
+                }
+                if correction is not None:
+                    node["review"] = {"reason": "possible_heading_initial_ocr_error", "original": correction}
+                if decimal and check_sequence:
+                    number = int(decimal[0])
+                    if previous_article and number > previous_article[0] + 1:
+                        node["review"] = {
+                            "reason": "possible_article_number_gap",
+                            "after": previous_article[1],
+                        }
+                    previous_article = number, node["id"]
+                outline.append(node)
+                active.append((level, node["id"]))
+            if not found and active:
+                block["heading_id"] = active[-1][1]
+            if block["label"] == "List-Group":
+                indents, tolerance = list_indents(page, block)
+                items = list_structure(block["text"], indents, tolerance)
+                if items:
+                    method = "printed_indentation" if indents else "marker_order"
+                    block["list"] = {"status": "needs_review", "method": method, "items": items}
+    return outline
+
+
+def possible_unmapped_annex(files: list[dict]) -> list[dict]:
+    """Flag a self-reference to an annex absent from a single-file outline."""
+    if len(files) != 1:
+        return []
+    file = files[0]
+    if any(item["type"] == "component" and ANNEX.match(item["label"]) for item in file["outline"]):
+        return []
+    return [
+        {"reason": "annex_referenced_without_detected_component", "status": "needs_review",
+         "source_url": page["source_url"], "block_id": block["id"]}
+        for page in file["pages"] if page["status"] != "failed"
+        for block in page["blocks"] if OWN_ANNEX.search(block["text"])
+    ]

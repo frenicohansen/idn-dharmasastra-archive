@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "bpk_id": 217153,
+  "items": [
+    {
+      "id": "denpasar-neon-box-kelebihan-luas",
+      "kind": "table_row",
+      "text": "Konstruksi reklame/papan nama. Neon box. Kelebihan luas ≥ 6 m². Harga Satuan: 120.000. Satuan: m².",
+      "fields": [
+        {
+          "label": "Jenis Prasarana Bangunan",
+          "value": "Konstruksi reklame/papan nama"
+        },
+        {
+          "label": "Subkategori",
+          "value": "Neon box"
+        },
+        {
+          "label": "Ketentuan",
+          "value": "Kelebihan luas ≥ 6 m²"
+        },
+        {
+          "label": "Harga Satuan",
+          "value": "120.000"
+        },
+        {
+          "label": "Satuan",
+          "value": "m²"
+        }
+      ],
+      "sources": [
+        {
+          "file_id": "perda-kota-denpasar_1_2022",
+          "sha256": "3a73d6821602975fcd3fa8cbc67344ebc4945a60093a3ced026295be39c4a0bc",
+          "page": 13
+        },
+        {
+          "file_id": "perda-kota-denpasar_1_2022",
+          "sha256": "3a73d6821602975fcd3fa8cbc67344ebc4945a60093a3ced026295be39c4a0bc",
+          "page": 14
+        },
+        {
+          "file_id": "perda-kota-denpasar_1_2022",
+          "sha256": "3a73d6821602975fcd3fa8cbc67344ebc4945a60093a3ced026295be39c4a0bc",
+          "page": 15
+        }
+      ]
+    }
+  ]
+}

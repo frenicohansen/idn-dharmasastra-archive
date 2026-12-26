@@ -87,6 +87,27 @@ it came from; it may stop working, so do not rely on it staying live), `bpk_file
 curl -sL .../releases/latest/download/mapping.jsonl.gz | zcat | jq -r 'select(.verified) | .archive_url'
 ```
 
+## Converting selected laws
+
+The local conversion pilot requires Poppler's `pdfinfo` and Indra OCR. If `indra-ocr` is absent, the command uses the pinned version through `uvx`. Indra can download its model weights on first use and runs inference locally.
+
+```bash
+uv run convert-laws --fetch --resume --probe-math --out dist/transcripts \
+  data/mapping/perda/2022/perda-kota-denpasar_1_2022.yaml
+```
+
+Use `--local-dir` to read originals you already downloaded, or `--mapping-list` to supply a larger selection as one mapping path per line. The command checks each source hash, includes numbered attachments for the same regulation, and writes one JSON file per BPK ID. `--resume` reuses completed files when their mappings and conversion settings match. Use `--mode ocr` to read the page images directly when the embedded text is suspect.
+
+The JSON contains one-based source page links, article and list candidates, table cells, and possible continuations across pages. `--probe-math` adds alternate readings of selected table comparisons and units. It requires Indra 1.3.1 and `uv`. The output keeps the original OCR and flags each alternative for review. A status of `incomplete` identifies missing, failed, or unsupported files or pages, and produces exit status 1 after writing the available results. Non-PDF attachments appear in the manifest and still need their own conversion. See the [pilot results and format design](docs/semantic-pdf-conversion.md).
+
+Add `--retry-ink` for batches of degraded scans. It uses the same pinned Indra model to re-read pages with many low-confidence lines and pages near a detected article gap. The `scan_retry` object records the alternate page, blocks and outline independently of the original extraction.
+
+Use the reviewed export for fragments whose meaning has been checked against the source pages.
+
+```bash
+uv run export-law-review dist/transcripts/217153.json docs/examples/denpasar-review.json
+```
+
 ## License
 
 See [LICENSE](LICENSE).

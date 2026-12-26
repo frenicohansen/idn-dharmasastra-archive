@@ -1,0 +1,129 @@
+import unittest
+
+from idn_dharmasastra_archive.legal_structure import attach_legal_structure, list_structure, possible_unmapped_annex
+
+
+def page(index, *blocks, status="needs_review"):
+    return {
+        "page": index,
+        "status": status,
+        "blocks": [
+            {"id": f"p{index}b{number}", "label": label, "text": text}
+            for number, (label, text) in enumerate(blocks, 1)
+        ],
+    }
+
+
+class LegalStructureTests(unittest.TestCase):
+    def test_multiple_headings_in_one_block_and_running_reference(self):
+        pages = [page(
+            1,
+            ("Text", "Pasal 1 ayat (1) mengatur pemungutan."),
+            ("Section-Header", "BABVII"),
+            ("Section-Header", "Bagian Kesatu\nWilayah Pemungutan\nPasal 10"),
+            ("Text", "Retribusi dipungut di wilayah Daerah."),
+        )]
+        chapter, part, article = attach_legal_structure(pages)
+        self.assertEqual(chapter["type"], "chapter")
+        self.assertEqual(part["parent"], chapter["id"])
+        self.assertEqual(article["parent"], part["id"])
+        self.assertEqual(article["label"], "Pasal 10")
+        self.assertEqual(article["line"], 3)
+        self.assertEqual(pages[0]["blocks"][-1]["heading_id"], article["id"])
+
+    def test_list_retains_nested_run_and_intro_for_restart(self):
+        first, second = list_structure(
+            "1. Tim Perumus:\n1) Nama A\n2) Nama B\n"
+            "Dan dua makalah lainnya:\n1) Nama C\n2) Nama D\n"
+            "2. Semua pihak:\n1) Hal pertama"
+        )
+        self.assertEqual(
+            [child.get("marker", child["type"]) for child in first["children"]],
+            ["1)", "2)", "intro", "1)", "2)"],
+        )
+        self.assertEqual(second["children"][0]["text"], "Hal pertama")
+
+    def test_possible_article_gap_is_reviewable_and_stops_at_failed_page(self):
+        articles = attach_legal_structure([
+            page(1, ("Section-Header", "Pasal 3"), ("Section-Header", "Pasal 5")),
+            page(2, status="failed"),
+            page(3, ("Section-Header", "Pasal 10")),
+        ])
+        self.assertEqual(articles[1]["review"]["after"], articles[0]["id"])
+        self.assertNotIn("review", articles[2])
+        self.assertTrue(all(article["status"] == "needs_review" for article in articles))
+
+    def test_roman_article_can_contain_legislative_replacements(self):
+        roman, first, second = attach_legal_structure([
+            page(1, ("Section-Header", "Pasal I"), ("Section-Header", "Pasal 12"),
+                 ("Section-Header", "Pasal 25")),
+        ])
+        self.assertEqual(first["parent"], roman["id"])
+        self.assertEqual(second["parent"], roman["id"])
+        self.assertNotIn("review", second)
+
+    def test_punctuation_and_ordinal_chapters_keep_explanation_separate(self):
+        chapters = attach_legal_structure([
+            page(1, ("Section-Header", "BAB 1."), ("Section-Header", "Pasal 1.")),
+            page(2, ("Section-Header", "PENJELASAN."), ("Section-Header", "BAB KETIGA"),
+                 ("Section-Header", "Pasal 1.")),
+        ])
+        self.assertEqual(chapters[1]["parent"], chapters[0]["id"])
+        self.assertEqual(chapters[3]["parent"], chapters[2]["id"])
+        self.assertEqual(chapters[4]["parent"], chapters[3]["id"])
+
+    def test_indentation_outranks_marker_style_for_lists(self):
+        first, second = list_structure(
+            "1. Pelaksanaan\n1) pelelangan umum\na. Jenis pelelangan\n2. Persiapan\na. Produksi",
+            {0: 350, 1: 500, 2: 620, 3: 350, 4: 501}, 25,
+        )
+        self.assertEqual(first["children"][0]["children"][0]["marker"], "a.")
+        self.assertEqual(second["marker"], "2.")
+        self.assertEqual(second["children"][0]["marker"], "a.")
+        ordinal = list_structure("(1) Yang dimaksud\nke-1. Daerah\nke-2. Barang")
+        self.assertEqual([x["marker"] for x in ordinal[0]["children"]], ["ke-1.", "ke-2."])
+
+    def test_centered_heading_recovers_a_prose_block_mislabeled_as_table(self):
+        source = page(1, ("Table", "BAB I\nKETENTUAN UMUM\nPasal 1\nDalam peraturan ini:"))
+        block = source["blocks"][0]
+        block["bbox"] = [0, 0, 100, 100]
+        source["lines"] = [
+            {"text": "BAB I", "box": [40, 4, 60, 12]},
+            {"text": "Pasal 1", "box": [38, 40, 62, 48]},
+        ]
+        chapter, article = attach_legal_structure([source])
+        self.assertEqual(article["parent"], chapter["id"])
+        self.assertEqual(block["structure_warning"], "legal_headings_inside_table_candidate")
+
+    def test_self_referenced_annex_is_flagged_on_a_single_mapped_file(self):
+        source = page(3, ("Text", "sebagaimana tercantum dalam Lampiran qanun ini\nmerupakan bagian"))
+        source["source_url"] = "https://archive.org/download/item/file.pdf#page=3"
+        file = {"outline": [], "pages": [source]}
+        [flag] = possible_unmapped_annex([file])
+        self.assertEqual(flag["source_url"], source["source_url"])
+        self.assertFalse(possible_unmapped_annex([{**file, "outline": [{"type": "component", "label": "Lampiran I"}]}]))
+
+    def test_article_at_top_of_scan_can_be_mislabeled_as_page_header(self):
+        pages = [
+            page(8, ("Section-Header", "Pasal 19")),
+            page(9, ("Page-Header", "Pasal 20"), ("Text", "Isi pasal.")),
+            page(10, ("Page-Header", "Pasal 20."), ("Text", "Lanjutan."), ("Section-Header", "Pasal 21")),
+        ]
+        outline = attach_legal_structure(pages)
+        self.assertEqual([item["label"] for item in outline], ["Pasal 19", "Pasal 20", "Pasal 21"])
+        self.assertEqual(pages[1]["blocks"][1]["heading_id"], outline[1]["id"])
+
+    def test_confusable_initial_requires_adjacent_article_numbers(self):
+        source = page(
+            6, ("Section-Header", "Pasal 3"), ("Section-Header", "Tasal 4"),
+            ("Text", "Isi pasal."), ("Section-Header", "Pasal 5"),
+            ("Section-Header", "Tasal 7"),
+        )
+        outline = attach_legal_structure([source])
+        self.assertEqual([item["label"] for item in outline], ["Pasal 3", "Pasal 4", "Pasal 5"])
+        self.assertEqual(outline[1]["review"]["original"], "Tasal 4")
+        self.assertEqual(source["blocks"][1]["text"], "Tasal 4")
+
+
+if __name__ == "__main__":
+    unittest.main()
