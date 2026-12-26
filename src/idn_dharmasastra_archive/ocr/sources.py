@@ -146,6 +146,25 @@ def raster_coverage(path: Path, page_count: int) -> dict[int, float]:
         rasters[page] = max(rasters[page], min(w / width, h / height), min(w / height, h / width))
     return {page: rasters[page] for page in sizes}
 
+def invalid_page(page: dict) -> str | None:
+    """Why an Indra page record is unusable, or None."""
+    if not isinstance(page.get("blocks"), list) or not isinstance(page.get("lines"), list):
+        return "has invalid blocks or lines"
+    if not all(
+        isinstance(block, dict)
+        and isinstance(block.get("label"), str)
+        and isinstance(block.get("text"), str)
+        and isinstance(block.get("bbox"), list)
+        and len(block["bbox"]) == 4
+        and all(type(value) in (int, float) for value in block["bbox"])
+        for block in page["blocks"]
+    ):
+        return "has an invalid block"
+    if not isinstance(page.get("markdown"), str):
+        return "has invalid Markdown"
+    return None
+
+
 def read_pages(path: Path, count: int) -> tuple[dict[int, dict], list[str]]:
     pages = {}
     seen = set()
@@ -171,22 +190,9 @@ def read_pages(path: Path, count: int) -> tuple[dict[int, dict], list[str]]:
                 errors.append(f"Indra returned duplicate records for page {index + 1}")
                 continue
             seen.add(index)
-            if not isinstance(page.get("blocks"), list) or not isinstance(page.get("lines"), list):
-                errors.append(f"Indra page {index + 1} has invalid blocks or lines")
-                continue
-            if not all(
-                isinstance(block, dict)
-                and isinstance(block.get("label"), str)
-                and isinstance(block.get("text"), str)
-                and isinstance(block.get("bbox"), list)
-                and len(block["bbox"]) == 4
-                and all(type(value) in (int, float) for value in block["bbox"])
-                for block in page["blocks"]
-            ):
-                errors.append(f"Indra page {index + 1} has an invalid block")
-                continue
-            if not isinstance(page.get("markdown"), str):
-                errors.append(f"Indra page {index + 1} has invalid Markdown")
+            problem = invalid_page(page)
+            if problem:
+                errors.append(f"Indra page {index + 1} {problem}")
                 continue
             pages[index] = page
     return pages, errors

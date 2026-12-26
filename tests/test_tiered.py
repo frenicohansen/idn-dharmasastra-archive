@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import tiered as pipeline
@@ -99,7 +100,7 @@ class TieredPipelineTests(unittest.TestCase):
                 self.record(file)
                 key = "perda-kab-contoh_1_1990:p1"
                 self.assertEqual(pipeline.merge_vlm(self.out, {key: vlm}, set()), 1)
-                record = pipeline.load_records(self.out)[0]
+                record = next(pipeline.iter_records(self.out))
                 page = record["files"][0]["pages"][0]
                 self.assertEqual(page["vlm_guard"]["status"], status)
                 self.assertEqual(page["candidates"]["indra_tiny"]["markdown"], ocr)
@@ -124,6 +125,43 @@ class TieredPipelineTests(unittest.TestCase):
     def test_vlm_blocks_drop_markup_and_keep_words(self):
         blocks = pipeline.vlm_blocks("![image](a.png)\n# BAB I\n**Pasal 1**\njang berhak")
         self.assertEqual([b["text"] for b in blocks], ["BAB I", "Pasal 1", "jang berhak"])
+
+    def test_iter_records_streams_in_numeric_id_order_and_parses_lazily(self):
+        for bpk_id in (10, 9):
+            file, _ = self.convert([NATIVE], [0.0], {})
+            self.record(file, bpk_id=bpk_id)
+        (self.out / "regulations" / "100.json").write_text("{not json")
+        records = pipeline.iter_records(self.out)
+        self.assertIs(iter(records), records)
+        self.assertEqual([next(records)["bpk_id"], next(records)["bpk_id"]], [9, 10])
+        with self.assertRaises(ValueError):
+            next(records)
+
+    def test_the_queue_is_built_from_a_stream_of_records(self):
+        table = "Rp. 100\nRp. 200\nRp. 300"
+        for bpk_id in (3, 4):
+            file, _ = self.convert([NATIVE, "", ""], [0.0, 1.0, 1.0], {2: SCAN_TEXT, 3: table})
+            self.record(file, bpk_id=bpk_id)
+        queue = pipeline.write_queue(self.out)
+        self.assertEqual([(entry["bpk_id"], entry["page"]) for entry in queue], [(3, 3), (4, 3)])
+        self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), queue)
+
+    def test_bundle_renders_pages_concurrently_but_lists_them_in_queue_order(self):
+        queue = [{"page_key": f"f{n}:p1", "file_id": f"f{n}", "page": 1, "sha256": "a" * 64,
+                  "archive_url": f"https://archive.org/download/item/f{n}.pdf"} for n in range(5)]
+
+        def render(command, timeout):
+            Path(command[-1]).with_suffix(".png").write_bytes(Path(command[-1]).name.encode())
+
+        args = argparse.Namespace(local_dir=self.out, out=self.out, fetch=False, workers=3,
+                                  max_tier3_bundle_pages=4)
+        target = self.out / "bundle.zip"
+        with patch.multiple(pipeline, source_file=lambda *a: self.out / "x.pdf", capture=render):
+            self.assertEqual(pipeline.export_bundle(target, queue, args), 4)
+        with zipfile.ZipFile(target) as bundle:
+            listing = json.loads(bundle.read("tier3_queue.json"))
+            self.assertEqual([item["image"] for item in listing], [f"pages/f{n}_p1.png" for n in range(4)])
+            self.assertEqual([bundle.read(item["image"]) for item in listing], [f"f{n}_p1".encode() for n in range(4)])
 
 
 if __name__ == "__main__":

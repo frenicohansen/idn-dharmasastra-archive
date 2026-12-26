@@ -29,6 +29,8 @@ uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fet
   --out /tmp/run --export-tier3-bundle /tmp/bundle.zip --max-tier3-bundle-pages 25
 ```
 
+`--workers N` converts N regulations at once (default 2 on 4 or more cores, else 1). Each worker owns one warm Indra tiny process with `--cores` threads (default 2), so the page reads, the Poppler calls, `--fetch` downloads and the `--export-tier3-bundle` renders all run N wide. If a warm worker cannot start or dies, the affected pages go through one cold `indra-ocr` process instead, which gives the same readings. A custom `--indra` executable always uses the cold path.
+
 This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. Office files are listed with status `unsupported`. The bundle takes rejected pages first (`escalate_hard_page` before `retry_contrast`), in turn across regulations. `--resume` reuses a record whose inputs are unchanged and that had no errors, including merged VLM pages. A nonzero exit means some file or page is missing, unsupported or failed.
 
 Read the bundle on a Colab GPU. Use your own session name and stop only that session:
@@ -56,11 +58,37 @@ uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
 - `table_row` chunks carry `fields: [{label, value}]`. A headerless continuation inherits labels through `table_links` and cites both pages.
 - `figure` chunks mark charts and pages with no text as `visual_crop_required`. Indra marks no pictures, so charts are found by a printed `BAGAN` or `STRUKTUR ORGANISASI` title.
 - `export_manifest.json`: counts and anything unresolved.
+- `--skip-html` writes only `records.jsonl`, `records.jsonl.gz` (with `--gzip`) and the manifest. Records are written one regulation at a time, so memory stays flat.
 - `html/`: a filterable index and one page per regulation, with contents, tables with spans, page links, and a side-by-side panel where the guard objected.
+
+## Speed
+
+Measured on the 12-regulation pilot below (204 pages, 149 read by Indra) from cached originals, with no network, on an 8-core machine that was otherwise idle. Output was compared with the pre-change run: all 204 pages, the 88-page Tier 3 queue, `records.jsonl`, the manifest and the HTML are byte for byte the same in every run.
+
+| `tiered-laws local` | Before | After, `--workers 2` |
+| --- | ---: | ---: |
+| Wall time, median (range) | 276.6 s (273.6 to 276.8), 4 runs | 60.8 s (59.7 to 68.2), 5 runs, alternated with the baseline |
+| `pdftoppm` PNG render, summed | 215.4 s | 42.7 s (raw PPM) |
+| Indra | 58.5 s in 9 cold processes | one warm process per worker |
+| CPU time | 336 s | 264 s |
+
+Before the change `pdftoppm` took 78% of the run, mostly PNG compression: one scanned page took 4.9 s as PNG and 0.28 s as raw PPM, with the same pixels. The worker turns each PPM into an uncompressed PNG in memory before Indra converts it to gray, because OpenCV's PPM reader rounds gray one level differently and that changed OCR on degraded scans. Rendering with pdfium (pypdfium2) was faster still but gave CER 7.87% and 36/45 fields on the 12 evaluation pages against 6.84% and 38/45, so it was dropped.
+
+`--workers 1` took 130.3 s and `--workers 4` took 47.7 s (one run each). At 4 the machine is saturated at 7.1 busy cores, so Indra inference on CPU is the remaining limit.
+
+The warm path reads all 12 evaluation pages as the CLI does: every `markdown`, `lines` and `blocks` record is identical, so CER 6.84%, WER 12.57% and 38/45 fields do not change.
+
+| `export-laws`, 500 synthetic regulations | Before | After |
+| --- | ---: | ---: |
+| Peak memory | 318 MiB (86 at 100, 172 at 250) | 28.6 MiB (28.4 at 100, 28.3 at 250) |
+| Wall time | 6.9 s | 6.5 s, 5.9 s with `--skip-html` |
+| Tier 3 queue build, same 500 | 545 MiB | 41 MiB |
+
+Export time was spread over chunking (33%), gzip (22%), HTML (15%) and JSON parsing (15%), so none of them is worth a rewrite. Clause numbering no longer rescans the file's chunks. Single runs for the export rows. Still held in memory at 76,410 regulations: the mapping index, the queue entries and, with HTML, one small row per regulation for the index page.
 
 ## Pilot: 12 regulations, 26 December 2026
 
-204 pages from cached originals (UU 10/2017's explanation file was fetched). Local stage: about 6 minutes with 2 cores.
+204 pages from cached originals (UU 10/2017's explanation file was fetched). Local stage: 277 s before the speedups, 61 s after (see Speed).
 
 | Regulation | Pages | Tier 1 | Tier 2 | Tier 3 merged | Tier 3 queued | clause | table_row | figure |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

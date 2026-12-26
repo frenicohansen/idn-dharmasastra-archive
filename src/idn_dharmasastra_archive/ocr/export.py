@@ -14,6 +14,7 @@ import html
 import json
 import re
 from collections import Counter
+from contextlib import ExitStack
 from pathlib import Path
 
 from .quality import historical_spelling
@@ -159,6 +160,7 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
             "part_role": part_role(file)}
     record_flags = {flag["block_id"]: flag["reason"] for flag in record.get("review_flags", [])}
     output, chunk, headings, crumbs = [], None, [], []
+    clauses = 0
 
     def emit(kind, identifier, breadcrumb, text, sources, extra=None, **overrides):
         fields = page_fields([pages_by_number[source["page"]] for source in sources])
@@ -178,10 +180,11 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
             chunk["flags"].add(record_flags[block_id])
 
     def close():
-        nonlocal chunk
+        nonlocal chunk, clauses
         if chunk:
             sources = [source_ref(file, number, blocks) for number, blocks in chunk["sources"].items()]
-            emit("clause", f"{file['id']}:c{sum(r['kind'] == 'clause' for r in output) + 1}",
+            clauses += 1
+            emit("clause", f"{file['id']}:c{clauses}",
                  chunk["breadcrumb"], "\n".join(chunk["text"]), sources, flags=chunk["flags"])
         chunk = None
 
@@ -382,42 +385,49 @@ def index_html(rows: list[dict]) -> str:
     return document("Regulations", "".join(body))
 
 
-def export(source: Path, out: Path, compress: bool = False) -> dict:
+def export(source: Path, out: Path, compress: bool = False, html: bool = True) -> dict:
+    """Write chunks and HTML one regulation at a time, so memory does not grow with the corpus."""
     paths = sorted(source.glob("*.json"), key=lambda path: path.name)
     if not paths:
         raise ValueError(f"no regulation records in {source}")
-    (out / "html").mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    if html:
+        (out / "html").mkdir(exist_ok=True)
     totals = {key: Counter() for key in ("tiers", "engines", "vlm_guard", "chunks", "page_status")}
     rows, unresolved, pages = [], [], 0
-    lines = []
-    for path in paths:
-        record = json.loads(path.read_text(encoding="utf-8"))
-        if record.get("schema_version") != 2:
-            raise ValueError(f"{path}: expected a tiered-laws record (schema_version 2)")
-        items = regulation_records(record)
-        lines.extend(json.dumps(item, ensure_ascii=False) + "\n" for item in items)
-        summary, meta = record["tier_summary"], identity(record)
-        tiers = {key: summary[key] for key in ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")}
-        chunks = Counter(item["kind"] for item in items)
-        totals["tiers"].update(tiers)
-        totals["engines"].update(summary["engines"])
-        totals["vlm_guard"].update(summary["vlm_guard"])
-        totals["page_status"].update(summary["statuses"])
-        totals["chunks"].update(chunks)
-        pages += summary["pages"]
-        cited = {(source["file_id"], source["page"]) for item in items for source in item["sources"]}
-        for file in record["files"]:
-            if file["status"] != "processed":
-                unresolved.append({"file_id": file["id"], "status": file["status"]})
-            unresolved.extend({"file_id": file["id"], "page": page["page"], "status": "uncited"}
-                              for page in file["pages"] if (file["id"], page["page"]) not in cited)
-        rows.append({**meta, "status": record["status"], "tiers": tiers, "chunks": dict(chunks)})
-        (out / "html" / f"{record['bpk_id']}.html").write_text(regulation_html(record), encoding="utf-8")
-    (out / "html" / "index.html").write_text(index_html(rows), encoding="utf-8")
-    (out / "records.jsonl").write_text("".join(lines), encoding="utf-8")
-    if compress:
-        with gzip.open(out / "records.jsonl.gz", "wt", encoding="utf-8") as stream:
-            stream.writelines(lines)
+    with ExitStack() as streams:
+        outputs = [streams.enter_context((out / "records.jsonl").open("w", encoding="utf-8"))]
+        if compress:
+            outputs.append(streams.enter_context(gzip.open(out / "records.jsonl.gz", "wt", encoding="utf-8")))
+        for path in paths:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record.get("schema_version") != 2:
+                raise ValueError(f"{path}: expected a tiered-laws record (schema_version 2)")
+            items = regulation_records(record)
+            for item in items:
+                line = json.dumps(item, ensure_ascii=False) + "\n"
+                for stream in outputs:
+                    stream.write(line)
+            summary, meta = record["tier_summary"], identity(record)
+            tiers = {key: summary[key] for key in ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")}
+            chunks = Counter(item["kind"] for item in items)
+            totals["tiers"].update(tiers)
+            totals["engines"].update(summary["engines"])
+            totals["vlm_guard"].update(summary["vlm_guard"])
+            totals["page_status"].update(summary["statuses"])
+            totals["chunks"].update(chunks)
+            pages += summary["pages"]
+            cited = {(source["file_id"], source["page"]) for item in items for source in item["sources"]}
+            for file in record["files"]:
+                if file["status"] != "processed":
+                    unresolved.append({"file_id": file["id"], "status": file["status"]})
+                unresolved.extend({"file_id": file["id"], "page": page["page"], "status": "uncited"}
+                                  for page in file["pages"] if (file["id"], page["page"]) not in cited)
+            if html:
+                rows.append({**meta, "status": record["status"], "tiers": tiers, "chunks": dict(chunks)})
+                (out / "html" / f"{record['bpk_id']}.html").write_text(regulation_html(record), encoding="utf-8")
+    if html:
+        (out / "html" / "index.html").write_text(index_html(rows), encoding="utf-8")
     manifest = {
         "regulations": len(paths), "pages": pages,
         **{key: dict(value) for key, value in totals.items()},
@@ -432,9 +442,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("records", type=Path, help="directory of regulation JSON files")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--gzip", action="store_true", help="also write records.jsonl.gz")
+    parser.add_argument("--skip-html", action="store_true", help="write only records.jsonl and the manifest")
     args = parser.parse_args(argv)
     try:
-        manifest = export(args.records, args.out, args.gzip)
+        manifest = export(args.records, args.out, args.gzip, not args.skip_html)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(manifest, indent=2))

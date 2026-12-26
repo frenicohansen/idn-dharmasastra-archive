@@ -118,6 +118,46 @@ class ExportCorpusTests(unittest.TestCase):
             self.assertIn('<th scope="col">TARIF (Rp)</th>', text)
             self.assertIn(f'href="{URL}#page=3"', text)
 
+    def test_clause_ids_count_up_per_file(self):
+        data = record()
+        data["files"][0]["pages"][3]["candidates"]["indra_tiny"]["blocks"] = [
+            {"label": "Section-Header", "text": "Pasal 2", "bbox": [0, 0, 9, 9]},
+            {"label": "Text", "text": "Ketentuan lain.", "bbox": [0, 10, 9, 19]}]
+        pipeline.annotate(data["files"][0])
+        clauses = [i["id"] for i in exporter.regulation_records(data) if i["kind"] == "clause"]
+        self.assertEqual(clauses, ["pp_40_1950:c1", "pp_40_1950:c2"])
+
+    def test_export_streams_every_regulation_into_both_outputs_and_can_skip_html(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp = Path(temp)
+            (temp / "in").mkdir()
+            expected = {}
+            for bpk_id in (9, 10):
+                data = record()
+                data["bpk_id"] = bpk_id
+                (temp / "in" / f"{bpk_id}.json").write_text(json.dumps(data))
+                expected[bpk_id] = "".join(json.dumps(item, ensure_ascii=False) + "\n"
+                                           for item in exporter.regulation_records(data))
+            full = exporter.export(temp / "in", temp / "full", compress=True)
+            lean = exporter.export(temp / "in", temp / "lean", html=False)
+            records = (temp / "full" / "records.jsonl").read_text()
+            self.assertEqual(records, expected[10] + expected[9])
+            with gzip.open(temp / "full" / "records.jsonl.gz", "rt") as stream:
+                self.assertEqual(stream.read(), records)
+            self.assertEqual((temp / "lean" / "records.jsonl").read_text(), records)
+            self.assertEqual(lean, full)
+            self.assertFalse((temp / "lean" / "html").exists())
+            self.assertFalse((temp / "lean" / "records.jsonl.gz").exists())
+            self.assertTrue((temp / "full" / "html" / "index.html").exists())
+
+    def test_export_rejects_records_that_are_not_tiered_laws_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp = Path(temp)
+            (temp / "in").mkdir()
+            (temp / "in" / "1.json").write_text(json.dumps({"schema_version": 1}))
+            with self.assertRaisesRegex(ValueError, "schema_version 2"):
+                exporter.export(temp / "in", temp / "out")
+
 
 if __name__ == "__main__":
     unittest.main()

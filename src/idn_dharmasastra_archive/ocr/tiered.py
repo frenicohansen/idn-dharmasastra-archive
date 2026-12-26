@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -21,13 +22,17 @@ import sys
 import tempfile
 import zipfile
 from collections import Counter
+from collections.abc import Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
 
+from . import indra_worker
+from .indra_worker import IndraPool, WorkerError
 from .quality import CLAUSE, assess_page
-from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, pdf_page_count, poppler_pages,
-                      raster_coverage, read_pages, select_mappings, source_file, write_record)
+from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, pdf_page_count,
+                      poppler_pages, raster_coverage, read_pages, select_mappings, source_file, write_record)
 from .structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
                         attach_legal_structure, possible_unmapped_annex)
 from .tables import attach_tables, parse_table
@@ -142,17 +147,60 @@ def summarize(record: dict) -> None:
     record["review_flags"] = possible_unmapped_annex(record["files"])
 
 
+def render_page(path: Path, number: int, temp: Path, png: bool) -> Path:
+    """Render one page at 300 DPI. Raw PPM skips PNG compression, which costs 5 s a page."""
+    stem = temp / f"p{number:05}"
+    capture(["pdftoppm", "-f", str(number), "-l", str(number), "-r", str(DPI), "-singlefile",
+             *(["-png"] if png else []), str(path.resolve()), str(stem)], timeout=120)
+    return stem.with_suffix(".png" if png else ".ppm")
+
+
+def read_warm(pool: IndraPool, path: Path, number: int) -> tuple[dict[int, dict], list[str]]:
+    """Render one page and have a warm worker read it. Disk use stays at one page per thread."""
+    with tempfile.TemporaryDirectory() as temp:
+        return pool.read({number: render_page(path, number, Path(temp), png=False)})
+
+
 def run_indra(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple[dict[int, dict], list[str]]:
-    """OCR only the given pages, as rendered images, so Tier 1 pages never reach Indra."""
+    """OCR only the given pages, so Tier 1 pages never reach Indra.
+
+    Pages go to the warm workers concurrently, so one page renders while others are read.
+    Pages the workers cannot take go to one cold ``indra-ocr`` process.
+    """
+    readings, errors, cold = {}, [], list(numbers)
+    pool = args.indra_pool
+    if pool is not None and pool.usable:
+        with ThreadPoolExecutor(pool.size) as executor:
+            futures = {number: executor.submit(read_warm, pool, path, number) for number in numbers}
+        cold = []
+        for number, future in futures.items():
+            try:
+                raw, problems = future.result()
+            except WorkerError as exc:
+                if not cold:
+                    print(f"{path.name}: warm Indra worker failed ({exc}); using the Indra CLI", file=sys.stderr)
+                cold.append(number)
+                continue
+            errors.extend(problems)
+            for reading_number, reading in raw.items():
+                problem = invalid_page(reading)
+                if problem:
+                    errors.append(f"Indra page {reading_number} {problem}")
+                else:
+                    readings[reading_number] = reading
+    if cold:
+        readings_cold, problems = run_indra_cli(path, cold, args)
+        readings.update(readings_cold)
+        errors.extend(problems)
+    return readings, errors
+
+
+def run_indra_cli(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple[dict[int, dict], list[str]]:
+    """Cold path: render PNGs with pdftoppm and read them with one ``indra-ocr`` process."""
     readings, errors = {}, []
     with tempfile.TemporaryDirectory() as temp:
         temp = Path(temp)
-        images = []
-        for number in numbers:
-            stem = temp / f"p{number:05}"
-            capture(["pdftoppm", "-f", str(number), "-l", str(number), "-r", str(DPI), "-singlefile",
-                     "-png", str(path.resolve()), str(stem)], timeout=120)
-            images.append(str(stem.with_suffix(".png")))
+        images = [str(render_page(path, number, temp, png=True)) for number in numbers]
         try:
             capture([*args.indra_command, "--format", "json", "--keep-furniture", "--variant", "tiny",
                      "--cores", str(args.cores), "--out", str(temp / "out"), *images], timeout=args.timeout)
@@ -247,7 +295,7 @@ def reusable(path: Path, header: dict, entries: list[dict]) -> dict | None:
     return record
 
 
-def queue_entries(records: list[dict]) -> list[dict]:
+def queue_entries(records: Iterable[dict]) -> list[dict]:
     """Queued pages, hard pages first, taking regulations in turn so a cap stays diverse."""
     entries = []
     for record in records:
@@ -271,24 +319,50 @@ def queue_entries(records: list[dict]) -> list[dict]:
 def export_bundle(target: Path, queue: list[dict], args: argparse.Namespace) -> int:
     chosen = queue[:args.max_tier3_bundle_pages]
     with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(target, "w") as bundle:
-        listing = []
-        for entry in chosen:
+        def render(entry: dict) -> Path:
             path = source_file({"id": entry["file_id"], "format": "pdf", "sha256": entry["sha256"],
                                 "archive_url": entry["archive_url"]},
                                args.local_dir, args.out / ".source-cache", args.fetch)
             stem = Path(temp) / f"{entry['file_id']}_p{entry['page']}"
             capture(["pdftoppm", "-f", str(entry["page"]), "-l", str(entry["page"]), "-r", str(DPI),
                      "-singlefile", "-png", str(path.resolve()), str(stem)], timeout=120)
-            image = f"pages/{stem.name}.png"
-            bundle.write(stem.with_suffix(".png"), image)
-            listing.append({**entry, "image": image})
+            return stem.with_suffix(".png")
+
+        listing = []
+        with ThreadPoolExecutor(args.workers) as pool:
+            for entry, image in zip(chosen, pool.map(render, chosen)):
+                name = f"pages/{image.stem}.png"
+                bundle.write(image, name)
+                image.unlink()
+                listing.append({**entry, "image": name})
         bundle.writestr("tier3_queue.json", json.dumps(listing, ensure_ascii=False, indent=2))
     return len(chosen)
 
 
-def load_records(out: Path) -> list[dict]:
-    return [json.loads(path.read_text(encoding="utf-8"))
-            for path in sorted((out / "regulations").glob("*.json"), key=lambda p: int(p.stem))]
+def iter_records(out: Path) -> Iterator[dict]:
+    """Regulation records in BPK id order, one in memory at a time."""
+    for path in sorted((out / "regulations").glob("*.json"), key=lambda p: int(p.stem)):
+        yield json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_queue(out: Path) -> list[dict]:
+    queue = queue_entries(iter_records(out))
+    (out / "tier3_queue.json").write_text(json.dumps(queue, ensure_ascii=False, indent=2) + "\n",
+                                          encoding="utf-8")
+    return queue
+
+
+def convert_group(bpk_id: int, entries: list[dict], version: str, args: argparse.Namespace) -> tuple[Path, dict]:
+    """Convert or reuse one regulation and write its record. Returns the path and the record."""
+    header = {"schema_version": 2, "pipeline_version": PIPELINE_VERSION, "bpk_id": bpk_id,
+              "engine": {"indra": version, "variant": "tiny", "dpi": DPI}}
+    path = args.out / "regulations" / f"{bpk_id}.json"
+    record = reusable(path, header, entries) if args.resume else None
+    if record is None:
+        record = {**header, "files": [convert_file(entry, year_of(entry["id"]), args) for entry in entries]}
+        summarize(record)
+        write_record(path, record)
+    return path, record
 
 
 def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
@@ -312,28 +386,29 @@ def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         parser.error(f"Indra {INDRA_VERSION} is required, found {version!r}")
     (args.out / "regulations").mkdir(parents=True, exist_ok=True)
 
-    records = []
-    for bpk_id, entries in sorted(groups.items()):
-        header = {"schema_version": 2, "pipeline_version": PIPELINE_VERSION, "bpk_id": bpk_id,
-                  "engine": {"indra": version, "variant": "tiny", "dpi": DPI}}
-        path = args.out / "regulations" / f"{bpk_id}.json"
-        record = reusable(path, header, entries) if args.resume else None
-        if record is None:
-            record = {**header, "files": [convert_file(entry, year_of(entry["id"]), args)
-                                          for entry in entries]}
-            summarize(record)
-            write_record(path, record)
-        print(f"{path}  {record['status']}  {record['tier_summary']}", file=sys.stderr)
-        records.append(record)
+    # Warm workers need uv to supply Indra. A custom --indra executable or a missing uv keeps the CLI.
+    args.indra_pool = None
+    if not args.indra and shutil.which("uv"):
+        args.indra_pool = IndraPool(
+            ["uv", "run", "--no-project", "--with", f"indra-ocr=={INDRA_VERSION}", "python",
+             str(Path(indra_worker.__file__)), "--threads", str(args.cores)], args.workers, args.timeout)
+    incomplete = False
+    try:
+        with ThreadPoolExecutor(args.workers) as pool:
+            results = pool.map(lambda item: convert_group(item[0], item[1], version, args), sorted(groups.items()))
+            for path, record in results:
+                print(f"{path}  {record['status']}  {record['tier_summary']}", file=sys.stderr)
+                incomplete |= record["status"] == "incomplete"
+    finally:
+        if args.indra_pool:
+            args.indra_pool.close()
 
-    queue = queue_entries(load_records(args.out))
-    (args.out / "tier3_queue.json").write_text(json.dumps(queue, ensure_ascii=False, indent=2) + "\n",
-                                               encoding="utf-8")
+    queue = write_queue(args.out)
     print(f"Tier 3 queue: {len(queue)} pages", file=sys.stderr)
     if args.export_tier3_bundle:
         count = export_bundle(args.export_tier3_bundle, queue, args)
         print(f"{args.export_tier3_bundle}  {count} pages", file=sys.stderr)
-    return int(any(record["status"] == "incomplete" for record in records))
+    return int(incomplete)
 
 
 def merge_page(page: dict, text: str, token_cap_reached: bool) -> None:
@@ -346,7 +421,7 @@ def merge_page(page: dict, text: str, token_cap_reached: bool) -> None:
 
 def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
     merged = 0
-    for record in load_records(out):
+    for record in iter_records(out):
         changed = False
         for file in record["files"]:
             hits = 0
@@ -361,9 +436,7 @@ def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
         if changed:
             summarize(record)
             write_record(out / "regulations" / f"{record['bpk_id']}.json", record)
-    queue = queue_entries(load_records(out))
-    (out / "tier3_queue.json").write_text(json.dumps(queue, ensure_ascii=False, indent=2) + "\n",
-                                          encoding="utf-8")
+    write_queue(out)
     return merged
 
 
@@ -377,7 +450,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--fetch", action="store_true")
     run.add_argument("--resume", action="store_true")
     run.add_argument("--out", type=Path, required=True)
-    run.add_argument("--cores", type=int, default=2)
+    run.add_argument("--cores", type=int, default=2, help="threads per Indra worker")
+    run.add_argument("--workers", type=int, default=2 if (os.cpu_count() or 1) >= 4 else 1,
+                     help="regulations converted at once, each with its own warm Indra worker")
     run.add_argument("--timeout", type=int, default=1800, help="Indra time limit per PDF in seconds")
     run.add_argument("--indra", help="Indra executable, defaults to indra-ocr or pinned uvx")
     run.add_argument("--export-tier3-bundle", type=Path)
@@ -388,8 +463,8 @@ def main(argv: list[str] | None = None) -> int:
     merge.add_argument("--timing", type=Path, help="vlm_timing.json")
     args = parser.parse_args(argv)
     if args.command == "local":
-        if min(args.cores, args.timeout) < 1:
-            parser.error("--cores and --timeout must be positive")
+        if min(args.cores, args.workers, args.timeout) < 1:
+            parser.error("--cores, --workers and --timeout must be positive")
         if args.max_tier3_bundle_pages is not None and args.max_tier3_bundle_pages < 1:
             parser.error("--max-tier3-bundle-pages must be positive")
         return local(args, parser)
