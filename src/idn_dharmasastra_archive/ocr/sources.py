@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -139,8 +140,8 @@ def raster_coverage(path: Path, page_count: int) -> dict[int, float]:
         if len(cols) < 14 or cols[2] != "image":
             continue
         page = int(cols[0])
-        xppi, yppi = (int(value) for value in cols[-4:-2])
-        if min(xppi, yppi) <= 0:
+        xppi, yppi = (float(value) for value in cols[-4:-2])
+        if not (math.isfinite(xppi) and math.isfinite(yppi) and min(xppi, yppi) > 0):
             continue
         width, height = sizes[page]
         w, h = 72 * int(cols[3]) / xppi, 72 * int(cols[4]) / yppi
