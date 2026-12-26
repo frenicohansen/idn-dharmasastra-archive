@@ -64,20 +64,20 @@ The GPU runs executed scripts equivalent to the notebook cells. The edited noteb
 
 ### Projections
 
-Pages times measured seconds, at 1.32 units per T4 hour. Model loading, rendering, downloads, idle time and retries are excluded. Kaggle figures are arithmetic only: nothing ran there. They assume about 30 session hours a week on T4×2, one worker per GPU, and the same per-page speed.
+Pages times measured seconds, at 1.32 units per T4 hour. Model loading, rendering, downloads, idle time and retries are excluded.
 
-| Workload | Model | T4 GPU hours | Colab units | Kaggle T4×2 session hours (weeks) |
-| --- | --- | ---: | ---: | ---: |
-| Pre-2000 Perda, 17,315 pages | PaddleOCR-VL | 45 to 60 | 59 to 79 | 22 to 30 (about 1) |
-| Pre-2000 Perda, 17,315 pages | LightOnOCR-2-1B | 92 | 122 | 46 (1.5) |
-| Tier 3 OCR queue, up to 259,904 pages | PaddleOCR-VL | 674 to 899 | 890 to 1,187 | 337 to 450 (11 to 15) |
-| Tier 3 OCR queue, up to 259,904 pages | LightOnOCR-2-1B | 1,383 | 1,826 | 692 (23) |
+| Workload | Model | T4 GPU hours | Colab units |
+| --- | --- | ---: | ---: |
+| Pre-2000 Perda, 17,315 pages | PaddleOCR-VL | 45 to 60 | 59 to 79 |
+| Pre-2000 Perda, 17,315 pages | LightOnOCR-2-1B | 92 | 122 |
+| Tier 3 OCR queue, up to 259,904 pages | PaddleOCR-VL | 674 to 899 | 890 to 1,187 |
+| Tier 3 OCR queue, up to 259,904 pages | LightOnOCR-2-1B | 1,383 | 1,826 |
 
 The PaddleOCR-VL range runs from uncapped pages only to the all-page mean. The pre-2000 Perda set fits the current Colab balance with either model. The full Tier 3 queue does not.
 
 ## Batched run
 
-A second T4 run on the same day used [the runner script](../scripts/kaggle_lighton_t4x2.py) with the same checkpoint, Transformers and torch versions, LightOnOCR in float32. **Batching did not speed it up.** Use batch size 1.
+A second T4 run on the same day used a batched runner script (since removed) with the same checkpoint, Transformers and torch versions, LightOnOCR in float32. **Batching did not speed it up.** Use batch size 1.
 
 Probe on four pages (Wakatobi, Bantaeng, Kampar, Magelang), same session:
 
@@ -107,7 +107,5 @@ Sampling (`temperature=0.2`, `top_p=0.9`, seeds 0 to 2) is not a fix:
 The balance went from 199.44 to 199.06, about **0.38 units**, including the idle CPU session's small draw. Before this run an unnamed T4 session of unknown origin held the GPU slot; it was stopped with the account owner's approval, relayed by the coordinator.
 
 At the measured batch 2 rate the pre-2000 Perda set needs 112 T4 hours and about 147 units, and the Tier 3 queue 1,675 hours and about 2,211 units. Batch size 1 remains the better plan: 92 hours and 122 units, and 1,383 hours and 1,826 units.
-
-Kaggle: see [the T4×2 runner](kaggle-t4x2-benchmark.md), which has not run on Kaggle.
 
 See [OCR accuracy](ocr-accuracy.md#unseen-full-page-evaluation) for current CPU results.

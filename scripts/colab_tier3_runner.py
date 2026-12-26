@@ -1,7 +1,6 @@
 """Read a Tier 3 bundle with LightOnOCR-2-1B on a Colab GPU.
 
-Upload this file, kaggle_lighton_t4x2.py (model loading and decoding) and the
-bundle to /content, then:
+Upload this file and the bundle to /content, then:
 
     colab exec -s NAME --timeout 900 -f scripts/colab_tier3_runner.py
 
@@ -15,10 +14,48 @@ import sys
 import time
 import zipfile
 
+MODEL_ID = "lightonai/LightOnOCR-2-1B"
+REVISION = "be7c41313c30e940fe5571de59e5fabc779e00c8"
+MAX_EDGE = 1540
+TOKEN_LIMIT = 4096
 CONTENT = Path("/content")
 BUNDLE = CONTENT / "tier3_bundle.zip"
 OUTPUT = CONTENT / "tier3_vlm_predictions.zip"
 CHECKPOINT_EVERY = 5
+
+
+def load():
+    import torch
+    from transformers import LightOnOcrForConditionalGeneration, LightOnOcrProcessor
+
+    processor = LightOnOcrProcessor.from_pretrained(MODEL_ID, revision=REVISION)
+    # float16 on T4 decodes every token to "!", so load in float32.
+    model = LightOnOcrForConditionalGeneration.from_pretrained(
+        MODEL_ID, revision=REVISION, dtype=torch.float32, attn_implementation="sdpa")
+    return model.to("cuda").eval(), processor
+
+
+def transcribe(model, processor, path):
+    """Return (text, token count, token cap reached) for one page, greedy, batch size 1."""
+    import torch
+    from PIL import Image
+
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+    image.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
+    conversation = [[{"role": "user", "content": [{"type": "image", "image": image}]}]]
+    inputs = processor.apply_chat_template(conversation, tokenize=True, add_generation_prompt=True,
+                                           return_dict=True, return_tensors="pt", padding=True)
+    inputs = {key: value.to("cuda", dtype=model.dtype) if value.is_floating_point() else value.to("cuda")
+              for key, value in inputs.items()}
+    with torch.inference_mode():
+        output = model.generate(**inputs, max_new_tokens=TOKEN_LIMIT, use_cache=True, do_sample=False)
+    eos = model.generation_config.eos_token_id
+    eos = set(eos if isinstance(eos, list) else [eos])
+    row = output[0, inputs["input_ids"].shape[1]:].tolist()
+    end = next((index for index, token in enumerate(row) if token in eos), None)
+    tokens = row if end is None else row[:end]
+    return processor.decode(tokens, skip_special_tokens=True), len(tokens), end is None and len(row) == TOKEN_LIMIT
 
 
 def checkpoint(predictions, timing):
@@ -31,9 +68,7 @@ def checkpoint(predictions, timing):
 
 def main():
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "transformers==5.0.0"], check=True)
-    sys.path.insert(0, str(CONTENT))
     import torch
-    from kaggle_lighton_t4x2 import LIMITS, MODEL_ID, REVISION, load, measure
 
     work = CONTENT / "tier3"
     with zipfile.ZipFile(BUNDLE) as bundle:
@@ -52,12 +87,17 @@ def main():
         key = entry["page_key"]
         if key in predictions:
             continue
-        run = measure(model, processor, [work / entry["image"]], 1, LIMITS["full"])
-        predictions[key] = run["texts"][0]
-        measurements.append(dict(case_id=key, seconds=run["seconds"], tokens=run["tokens"][0],
-                                 peak_allocated_gib=run["peak_allocated_gib"],
-                                 token_cap_reached=run["caps"][0]))
-        print(f"{index}/{len(queue)} {key} {run['seconds']:.1f}s cap={run['caps'][0]}", flush=True)
+        torch.cuda.reset_peak_memory_stats()
+        torch.cuda.synchronize()
+        start = time.perf_counter()
+        text, tokens, capped = transcribe(model, processor, work / entry["image"])
+        torch.cuda.synchronize()
+        seconds = time.perf_counter() - start
+        predictions[key] = text
+        measurements.append(dict(case_id=key, seconds=seconds, tokens=tokens,
+                                 peak_allocated_gib=torch.cuda.max_memory_allocated() / 2**30,
+                                 token_cap_reached=capped))
+        print(f"{index}/{len(queue)} {key} {seconds:.1f}s cap={capped}", flush=True)
         if len(measurements) % CHECKPOINT_EVERY == 0:
             checkpoint(predictions, timing)
     checkpoint(predictions, timing)

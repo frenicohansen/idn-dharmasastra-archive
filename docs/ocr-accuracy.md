@@ -129,7 +129,7 @@ LightOnOCR is the better of the two for degraded scans and tables. Its output ne
 
 The first scoring pass gave LightOnOCR 42/45: source newlines inside an HTML `<tr>` split the Jateng row labels from their values. `prediction_text` now keeps each table row on one line, with a regression test.
 
-Batched inference on a second T4 run reproduced every LightOnOCR prediction exactly but was slower ([batched run](colab-vlm-benchmark.md#batched-run)). A [Kaggle T4×2 runner](kaggle-t4x2-benchmark.md) is ready and unverified on Kaggle.
+Batched inference on a second T4 run reproduced every LightOnOCR prediction exactly but was slower ([batched run](colab-vlm-benchmark.md#batched-run)).
 
 ### Cross-check guard
 

@@ -36,7 +36,6 @@ Read the bundle on a Colab GPU. Use your own session name and stop only that ses
 ```bash
 colab new --gpu T4 -s ocr-pilot-t3
 colab upload /tmp/bundle.zip /content/tier3_bundle.zip -s ocr-pilot-t3
-colab upload scripts/kaggle_lighton_t4x2.py /content/kaggle_lighton_t4x2.py -s ocr-pilot-t3
 colab exec -s ocr-pilot-t3 --timeout 900 -f scripts/colab_tier3_runner.py
 colab download /content/tier3_vlm_predictions.zip /tmp/predictions.zip -s ocr-pilot-t3
 colab stop -s ocr-pilot-t3
