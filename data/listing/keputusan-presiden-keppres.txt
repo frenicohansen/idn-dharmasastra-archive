@@ -5778,4 +5778,14 @@
 /Details/160776/keppres-no-131-tahun-1961
 /Details/160740/keppres-no-130-tahun-1961
 /Details/160736/keppres-no-129-tahun-1961
+/Details/160734/keppres-no-128-tahun-1961
+/Details/160729/keppres-no-126-tahun-1961
+/Details/160728/keppres-no-125-tahun-1961
+/Details/160727/keppres-no-123-tahun-1961
+/Details/160725/keppres-no-122-tahun-1961
+/Details/160724/keppres-no-120-tahun-1961
+/Details/160722/keppres-no-119-tahun-1961
+/Details/160720/keppres-no-118-tahun-1961
+/Details/160719/keppres-no-117-tahun-1961
+/Details/160713/keppres-no-116-tahun-1961
 #checked 2026-12-26
