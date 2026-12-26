@@ -16,7 +16,7 @@ HEADER = {"schema_version": 2, "pipeline_version": 1, "engine": {"indra": "indra
 
 
 def page(number, route=None, merged=False):
-    text = f"Pasal {number}\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah kabupaten."
+    text = f"Pasal {number}\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah kabupaten sesuai dengan peraturan yang berlaku."
     reading = {"markdown": text, "lines": [{"text": line, "conf": 0.99} for line in text.splitlines()],
                "blocks": [{"label": "Text", "text": text, "bbox": [0, 0, 100, 100]}]}
     value = {"page": number, "candidates": {"indra_tiny": reading}, "selected_engine": "indra_tiny",
@@ -235,6 +235,44 @@ class StateTests(unittest.TestCase):
                     pipeline.main(["local", "--out", str(self.out), *extra])
             with self.assertRaises(SystemExit):
                 pipeline.main(["local", "--out", str(self.out), "--export-tier3-bundle", "b.zip", "--max-year", "0"])
+
+    def snapshot(self):
+        return {path.relative_to(self.out): path.read_bytes() for path in sorted(self.out.rglob("*")) if path.is_file()}
+
+    def test_reroute_empties_the_queue_in_both_the_ledger_and_the_file_and_is_idempotent(self):
+        self.corpus()
+        queued = len(pipeline.write_queue(self.out))
+        self.assertEqual(queued, 7)
+        summary = pipeline.reroute(self.out)
+        self.assertEqual((summary["regulations"], summary["updated_regulations"], summary["dequeued_pages"],
+                          summary["preserved_vlm_pages"]), (4, 4, queued, 1))
+        self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), [])
+        store = self.store()
+        self.assertEqual(store.summary()["queue"]["total"], 0)
+        self.assertEqual(store.summary()["pages"]["tier3_queued"], summary["after"]["tier3_queued"])
+        self.assertEqual(set(store.summary()["by_status"]), {"auto_accepted"})
+        again = pipeline.reroute(self.out)
+        self.assertEqual((again["updated_regulations"], again["dequeued_pages"]), (0, 0))
+
+    def test_dry_run_reports_the_same_changes_and_writes_nothing(self):
+        self.corpus()
+        before = self.snapshot()
+        dry = pipeline.reroute(self.out, dry_run=True)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse((self.out / "state.sqlite").exists())
+        self.assertEqual(pipeline.reroute(self.out), dry)
+
+    def test_reroute_command_prints_json_and_refuses_a_directory_without_records(self):
+        self.corpus()
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(pipeline.main(["reroute", str(self.out), "--dry-run", "--json"]), 0)
+        self.assertEqual(json.loads(output.getvalue())["updated_regulations"], 4)
+        empty = tempfile.TemporaryDirectory()
+        self.addCleanup(empty.cleanup)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            pipeline.main(["reroute", empty.name])
+        self.assertEqual(raised.exception.code, 2)
 
 
 if __name__ == "__main__":

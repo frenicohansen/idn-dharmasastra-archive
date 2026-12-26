@@ -492,6 +492,98 @@ def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
     return merged
 
 
+def reroute_page(page: dict, year: int, previous_article: int | None) -> bool:
+    """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
+    candidates = page["candidates"]
+    if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD:
+        quality = assess_page(candidates["poppler"]["text"], source="native", year=year)
+        if quality["route"] == "accept_native":
+            page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
+            return True
+    if "indra_tiny" not in candidates:
+        return False
+    reading = candidates["indra_tiny"]
+    quality = assess_page(
+        cpu_text(reading), source="ocr", year=year,
+        line_confidences=[line.get("conf") for line in reading["lines"]],
+        blocks=reading["blocks"], layout=reading["markdown"], previous_article=previous_article)
+    queued = quality["route"] != "accept_local_ocr"
+    page.update(tier=3 if queued else 2, selected_engine="indra_tiny", quality=quality,
+                status="tier3_queued" if queued else "auto_accepted")
+    return True
+
+
+def reroute_file(file: dict) -> Counter:
+    """Re-route every page of one file in place. Merged VLM readings and failed pages stay as saved."""
+    year, previous_article, stats = year_of(file["id"]), None, Counter()
+    for page in file["pages"]:
+        if page["status"] == "failed":
+            previous_article = None
+            continue
+        if VLM in page["candidates"]:
+            stats["preserved_vlm_pages"] += 1
+        else:
+            keys = ("tier", "selected_engine", "status", "quality")
+            before = {key: page[key] for key in keys}
+            if not reroute_page(page, year, previous_article):
+                stats["needs_ocr_pages"] += 1
+            was_queued, is_queued = before["status"] == "tier3_queued", page["status"] == "tier3_queued"
+            stats["engine_changes"] += before["selected_engine"] != page["selected_engine"]
+            stats["changed_pages"] += before != {key: page[key] for key in keys}
+            stats["dequeued_pages"] += was_queued and not is_queued
+            stats["newly_queued_pages"] += is_queued and not was_queued
+        # The router saw only CPU readings, so a merged VLM page carries on from its Indra reading.
+        engine = "indra_tiny" if VLM in page["candidates"] else page["selected_engine"]
+        selected = page["candidates"][engine]
+        articles = CLAUSE.findall(selected["text"] if "text" in selected else cpu_text(selected))
+        previous_article = int(articles[-1]) if articles else previous_article
+    return stats
+
+
+def reroute(out: Path, dry_run: bool = False) -> dict:
+    """Re-assess every saved page without Poppler or Indra, so a router change shows in seconds.
+
+    Pages with a merged VLM reading and failed pages stay as saved. A dry run writes nothing.
+    """
+    store = None if dry_run else StateStore(out)
+    tiers = ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")
+    counted = ("dequeued_pages", "newly_queued_pages", "preserved_vlm_pages", "needs_ocr_pages")
+    totals, before, after = Counter(), Counter(), Counter()
+    try:
+        if store:
+            store.ensure_bootstrapped()
+        for record in iter_records(out):
+            totals["regulations"] += 1
+            before.update({key: record["tier_summary"][key] for key in tiers})
+            stats = Counter()
+            for file in record["files"]:
+                if file["status"] == "processed":
+                    file_stats = reroute_file(file)
+                    if file_stats["engine_changes"]:
+                        preserved = {i: copy.deepcopy(page) for i, page in enumerate(file["pages"])
+                                     if page["status"] == "failed" or VLM in page["candidates"]}
+                        annotate(file)
+                        for i, page in preserved.items():
+                            file["pages"][i] = page
+                    stats.update(file_stats)
+            if stats["changed_pages"]:
+                summarize(record)
+                totals["updated_regulations"] += 1
+                if store:
+                    write_record(out / "regulations" / f"{record['bpk_id']}.json", record)
+                    store.upsert_regulation(record)
+            after.update({key: record["tier_summary"][key] for key in tiers})
+            totals.update({key: stats[key] for key in counted})
+        if store:
+            write_queue(out, store)
+    finally:
+        if store:
+            store.close()
+    return {"regulations": totals["regulations"], "updated_regulations": totals["updated_regulations"],
+            "before": {key: before[key] for key in tiers}, "after": {key: after[key] for key in tiers},
+            **{key: totals[key] for key in counted}}
+
+
 def status(out: Path, as_json: bool, parser: argparse.ArgumentParser) -> int:
     if not (out / "state.sqlite").exists() and not any((out / "regulations").glob("*.json")):
         parser.error(f"{out} has no state.sqlite and no regulations/*.json")
@@ -539,6 +631,10 @@ def main(argv: list[str] | None = None) -> int:
     merge.add_argument("out", type=Path, help="directory passed to 'local --out'")
     merge.add_argument("--predictions", type=Path, required=True, help="vlm_predictions.json")
     merge.add_argument("--timing", type=Path, help="vlm_timing.json")
+    again = commands.add_parser("reroute", help="re-assess saved pages without Poppler or Indra")
+    again.add_argument("out", type=Path, help="directory passed to 'local --out'")
+    again.add_argument("--dry-run", action="store_true", help="report the changes and write nothing")
+    again.add_argument("--json", action="store_true")
     report = commands.add_parser("status", help="corpus counts and Tier 3 queue from state.sqlite")
     report.add_argument("out", type=Path, help="directory passed to 'local --out'")
     report.add_argument("--json", action="store_true")
@@ -555,6 +651,20 @@ def main(argv: list[str] | None = None) -> int:
         return local(args, parser)
     if args.command == "status":
         return status(args.out, args.json, parser)
+    if args.command == "reroute":
+        if not any((args.out / "regulations").glob("*.json")):
+            parser.error(f"{args.out / 'regulations'} has no .json files")
+        summary = reroute(args.out, args.dry_run)
+        if args.json:
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+        else:
+            verb = "would update" if args.dry_run else "updated"
+            print(f"{summary['regulations']} regulations, {verb} {summary['updated_regulations']}")
+            for key in ("before", "after"):
+                print(f"{key}: " + ", ".join(f"{n} {k}" for k, n in summary[key].items()))
+            print(", ".join(f"{summary[k]} {k.replace('_', ' ')}" for k in
+                            ("dequeued_pages", "newly_queued_pages", "preserved_vlm_pages", "needs_ocr_pages")))
+        return 0
     predictions = json.loads(args.predictions.read_text(encoding="utf-8"))
     if not isinstance(predictions, dict) or not all(isinstance(v, str) for v in predictions.values()):
         parser.error("predictions must map page keys to text")

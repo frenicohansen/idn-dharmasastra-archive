@@ -24,6 +24,8 @@ uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fet
 
 This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. Office files get status `unsupported`. The bundle takes rejected pages first (`escalate_hard_page` before `retry_contrast`), in turn across regulations. `--resume` reuses a record whose inputs are unchanged and that had no errors, including merged VLM pages. A nonzero exit means some file or page is missing, unsupported or failed.
 
+Reapply the current router to saved candidates with `uv run tiered-laws reroute /tmp/run`. Use `--dry-run` to preview changes without writing and `--json` for machine-readable counts. Rerouting keeps merged VLM and failed pages as saved and rebuilds the Tier 3 queue. `needs_ocr_pages` counts pages whose saved Poppler text now fails and which lack an Indra reading. Run reroute after the local conversion finishes.
+
 ### State ledger
 
 `state.sqlite` in the output directory mirrors the records: one row per regulation and one per Tier 3 page, queued or merged. `--resume`, `tier3_queue.json` and `merge-vlm` read it instead of parsing every record, and `merge-vlm` opens only the records that hold the merged pages. The first run on an existing directory builds it from `regulations/*.json`. The records stay the source of truth, so deleting the ledger loses nothing. A crash between a record write and its ledger row is repaired by the next `--resume` or `merge-vlm`. A record deleted by hand is converted again on `--resume`, but its old ledger rows stay until the ledger is rebuilt.
