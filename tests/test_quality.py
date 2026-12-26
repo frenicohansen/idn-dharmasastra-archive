@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.page_quality import assess_page, historical_spelling, known
+from idn_dharmasastra_archive.ocr.quality import assess_page, historical_spelling, known
 
 
 class PageQualityTests(unittest.TestCase):
@@ -81,7 +81,7 @@ class PageQualityTests(unittest.TestCase):
         self.assertIn("glyph_anomalies", result["reasons"])
 
     def test_packaged_lexicon_includes_mined_words(self):
-        from idn_dharmasastra_archive.page_quality import LEXICON
+        from idn_dharmasastra_archive.ocr.quality import LEXICON
         self.assertGreaterEqual(len(LEXICON), 3000)
         self.assertIn("akreditasi", LEXICON)
 

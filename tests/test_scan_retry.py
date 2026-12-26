@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.scan_retry import retry_pages
+from idn_dharmasastra_archive.ocr.scan_retry import retry_pages
 
 
 class ScanRetryTests(unittest.TestCase):

@@ -5,16 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.convert_laws import (
-    DPI,
-    PIPELINE_VERSION,
-    main,
-    read_pages,
-    reusable_files,
-    select_mappings,
-    source_file,
-    transcript_pages,
-)
+from idn_dharmasastra_archive.ocr.convert_laws import PIPELINE_VERSION, main, reusable_files, transcript_pages
+from idn_dharmasastra_archive.ocr.sources import DPI, read_pages, select_mappings, source_file
 
 
 class ConvertLawsTests(unittest.TestCase):
@@ -110,9 +102,9 @@ class ResumeTests(unittest.TestCase):
         self.write_record()
         before = self.path.stat().st_mtime_ns
         with (
-            patch("idn_dharmasastra_archive.convert_laws.shutil.which", return_value="/bin/independent"),
-            patch("idn_dharmasastra_archive.convert_laws.capture", return_value="indra-ocr 1.3.1"),
-            patch("idn_dharmasastra_archive.convert_laws.convert_file") as convert,
+            patch("idn_dharmasastra_archive.ocr.convert_laws.shutil.which", return_value="/bin/independent"),
+            patch("idn_dharmasastra_archive.ocr.convert_laws.capture", return_value="indra-ocr 1.3.1"),
+            patch("idn_dharmasastra_archive.ocr.convert_laws.convert_file") as convert,
         ):
             self.assertEqual(main(["--resume", "--out", str(self.out), str(self.mapping)]), 0)
         convert.assert_not_called()
@@ -121,9 +113,9 @@ class ResumeTests(unittest.TestCase):
     def test_explicit_run_without_resume_reconverts_matching_output(self):
         self.write_record()
         with (
-            patch("idn_dharmasastra_archive.convert_laws.shutil.which", return_value="/bin/independent"),
-            patch("idn_dharmasastra_archive.convert_laws.capture", return_value="indra-ocr 1.3.1"),
-            patch("idn_dharmasastra_archive.convert_laws.convert_file", return_value=self.file) as convert,
+            patch("idn_dharmasastra_archive.ocr.convert_laws.shutil.which", return_value="/bin/independent"),
+            patch("idn_dharmasastra_archive.ocr.convert_laws.capture", return_value="indra-ocr 1.3.1"),
+            patch("idn_dharmasastra_archive.ocr.convert_laws.convert_file", return_value=self.file) as convert,
         ):
             self.assertEqual(main(["--out", str(self.out), str(self.mapping)]), 0)
         convert.assert_called_once()

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from idn_dharmasastra_archive.convert_laws import raster_coverage
+from idn_dharmasastra_archive.ocr.sources import raster_coverage
 
 
 ROOT = Path(__file__).resolve().parents[1]

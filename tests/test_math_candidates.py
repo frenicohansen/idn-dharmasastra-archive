@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.math_candidates import math_targets, suggestion
+from idn_dharmasastra_archive.ocr.math_candidates import math_targets, suggestion
 
 
 def page(lines: list[dict], **fields) -> dict:

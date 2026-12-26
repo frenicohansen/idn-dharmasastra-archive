@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.semantic_tables import attach_tables
+from idn_dharmasastra_archive.ocr.tables import attach_tables
 
 
 def block(identifier, label, bbox, text):

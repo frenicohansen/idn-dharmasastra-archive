@@ -16,7 +16,7 @@ import yaml
 from corpus_triage import ROOT, SCRATCH, acquire
 from ocr_benchmark import edit_distance, normalized
 
-from idn_dharmasastra_archive.page_quality import assess_page
+from idn_dharmasastra_archive.ocr.quality import assess_page
 
 
 ILLEGIBLE = "[ILLEGIBLE]"

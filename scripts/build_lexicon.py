@@ -10,7 +10,7 @@ from corpus_triage import ROOT, SCRATCH, checksum, command, source_path
 
 EXAMPLES = ROOT / "docs/examples"
 MAPPING = ROOT / "data/mapping"
-DATA = ROOT / "src/idn_dharmasastra_archive/data"
+DATA = ROOT / "src/idn_dharmasastra_archive/ocr/data"
 
 
 def excluded_documents():

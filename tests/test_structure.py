@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.legal_structure import attach_legal_structure, list_structure, possible_unmapped_annex
+from idn_dharmasastra_archive.ocr.structure import attach_legal_structure, list_structure, possible_unmapped_annex
 
 
 def page(index, *blocks, status="needs_review"):

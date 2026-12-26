@@ -16,8 +16,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from .page_quality import historical_spelling
-from .semantic_tables import AMOUNT
+from .quality import historical_spelling
+from .tables import AMOUNT
 
 FURNITURE = {"Page-Header", "Page-Footer"}
 VISUAL = ("picture", "figure", "chart", "diagram", "image")

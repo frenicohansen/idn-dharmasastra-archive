@@ -133,10 +133,10 @@ Batched inference on a second T4 run reproduced every LightOnOCR prediction exac
 
 ### Cross-check guard
 
-[`vlm_guard.py`](../src/idn_dharmasastra_archive/vlm_guard.py) compares a VLM page with a CPU OCR reading and returns `agree`, `needs_review` or `reject_fallback_to_ocr` with the evidence. It never edits either text.
+[`vlm_guard.py`](../src/idn_dharmasastra_archive/ocr/vlm_guard.py) compares a VLM page with a CPU OCR reading and returns `agree`, `needs_review` or `reject_fallback_to_ocr` with the evidence. It never edits either text.
 
 ```bash
-python -m idn_dharmasastra_archive.vlm_guard --ocr ocr.json --vlm vlm.json --timing timing.json
+python -m idn_dharmasastra_archive.ocr.vlm_guard --ocr ocr.json --vlm vlm.json --timing timing.json
 ```
 
 Results against Indra tiny. LightOnOCR at batch size 1 and 2 gave identical reports.

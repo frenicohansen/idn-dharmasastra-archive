@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from idn_dharmasastra_archive import tiered_pipeline as pipeline
+from idn_dharmasastra_archive.ocr import tiered as pipeline
 
 NATIVE = "Pasal 1\nDalam peraturan ini yang dimaksud dengan daerah adalah daerah kabupaten."
 SCAN_TEXT = "Pasal 2\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah kabupaten sesuai dengan peraturan yang berlaku."

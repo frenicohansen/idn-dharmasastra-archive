@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from idn_dharmasastra_archive.reviewed_records import reviewed_records
+from idn_dharmasastra_archive.ocr.reviewed_records import reviewed_records
 
 
 class ReviewedRecordsTests(unittest.TestCase):

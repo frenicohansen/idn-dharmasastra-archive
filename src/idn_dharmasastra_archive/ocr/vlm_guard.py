@@ -4,7 +4,7 @@ A flag means the two readings disagree, or the VLM text shows a known failure
 shape. It does not say which engine is right, and no flag does not prove the VLM
 text is correct. Neither input is ever rewritten.
 
-    python -m idn_dharmasastra_archive.vlm_guard --ocr ocr.json --vlm vlm.json
+    python -m idn_dharmasastra_archive.ocr.vlm_guard --ocr ocr.json --vlm vlm.json
 
 Both files map page IDs to raw page text. --timing takes a benchmark timing JSON
 with measurements[].token_cap_reached.

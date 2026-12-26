@@ -25,12 +25,12 @@ from pathlib import Path
 
 import yaml
 
-from .convert_laws import (DPI, INDRA_VERSION, capture, pdf_page_count, raster_coverage, read_pages,
-                           select_mappings, source_file, write_record)
-from .legal_structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
-                              attach_legal_structure, possible_unmapped_annex)
-from .page_quality import CLAUSE, assess_page
-from .semantic_tables import attach_tables, parse_table
+from .quality import CLAUSE, assess_page
+from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, pdf_page_count, poppler_pages,
+                      raster_coverage, read_pages, select_mappings, source_file, write_record)
+from .structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
+                        attach_legal_structure, possible_unmapped_annex)
+from .tables import attach_tables, parse_table
 from .vlm_guard import check_page
 
 PIPELINE_VERSION = 1
@@ -140,15 +140,6 @@ def summarize(record: dict) -> None:
         record["status"] = next((status for status in ("tier3_queued", "needs_review")
                                  if status in statuses), "auto_accepted")
     record["review_flags"] = possible_unmapped_annex(record["files"])
-
-
-def poppler_pages(path: Path, count: int) -> list[str]:
-    pages = capture(["pdftotext", "-layout", str(path.resolve()), "-"], timeout=120).split("\f")
-    if pages and pages[-1] == "":
-        pages.pop()
-    if len(pages) != count:
-        raise ValueError(f"Poppler returned {len(pages)} of {count} pages")
-    return pages
 
 
 def run_indra(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple[dict[int, dict], list[str]]:
@@ -301,7 +292,7 @@ def load_records(out: Path) -> list[dict]:
 
 
 def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    for tool in ("pdfinfo", "pdfimages", "pdftotext", "pdftoppm"):
+    for tool in POPPLER_TOOLS:
         if not shutil.which(tool):
             parser.error(f"Poppler's {tool} is required")
     indra = args.indra or shutil.which("indra-ocr")

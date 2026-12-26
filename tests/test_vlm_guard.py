@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.vlm_guard import check_page
+from idn_dharmasastra_archive.ocr.vlm_guard import check_page
 
 PAGE = """LEMBARAN DAERAH KABUPATEN KAMPAR TAHUN 2021 NOMOR 1
 PERATURAN DAERAH KABUPATEN KAMPAR NOMOR 1 TAHUN 2021
