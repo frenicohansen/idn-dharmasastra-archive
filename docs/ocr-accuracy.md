@@ -57,3 +57,25 @@ On these pages LightOnOCR gave 6 `agree`, 5 `needs_review` and 1 reject (Kampar)
 - Missed: lost table associations, wrong regulation numbers and other PaddleOCR-VL errors, because the guard compares neither table structure nor numbers.
 
 The rules were written after seeing these failures, so the catches show they work on known cases. `agree` does not certify a page, because both engines can be wrong the same way.
+
+## Distill an ML router
+
+Use finished conversion records to fit the character language model and sample scanned pages. Set `records` to a conversion output directory or its `regulations` subdirectory. Repeat `--records-dir` to combine outputs. Keep the model and bundle under `/tmp/dharmasastra-triage/`.
+
+```bash
+work=/tmp/dharmasastra-triage/distill
+uv run python scripts/distill_router.py fit-lm --records-dir "$records" --out "$work/lm.json"
+uv run python scripts/distill_router.py sample --records-dir "$records" --out-dir "$work" --pages 250
+```
+
+The sample caps each regulation at three pages. It reads PDFs from `.source-cache` beside the records. Use `--local-dir` for originals stored elsewhere or `--fetch` to fill missing files. Run the bundle with the [Colab Tier 3 runner](tiered-pipeline.md#state-ledger). Extract the prediction ZIP into `$work`, then train the router.
+
+```bash
+uv run --with scikit-learn python scripts/distill_router.py train \
+  --manifest "$work/sample_manifest.json" --predictions "$work/vlm_predictions.json" \
+  --timing "$work/vlm_timing.json" --lm "$work/lm.json" --out-model "$work/router.json"
+```
+
+Training omits pages rejected by the VLM guard. The JSON report gives out-of-fold ROC AUC, precision, and recall for both classifiers. Folds keep each regulation together. The exported threshold comes from the out-of-fold predictions at a minimum of 95% recall. That recall describes the training sample's cross-validation results.
+
+All three commands exclude held-out regulations by both `file_id` and `bpk_id`. After training, freeze the language model, classifier and threshold. Use `router_ml.load_router` and `extract_page_features` on the saved Indra tiny readings for the [12-page evaluation](examples/unseen-full-page-eval.json). Compute furniture indices from the full PDF's saved pages when available. With a single cached page, use its labeled furniture blocks. Compare the resulting routes with the reference-based failure labels from `scripts/full_page_benchmark.py`.
