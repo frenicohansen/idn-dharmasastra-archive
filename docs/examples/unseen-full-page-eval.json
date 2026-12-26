@@ -1,0 +1,457 @@
+{
+  "version": 1,
+  "dpi": 300,
+  "triage_seed": 20261226,
+  "reference_policy": "Transcribed from Poppler page renders. Includes readable foreground prose, tables, page furniture and stamps. Excludes coat-of-arms microtext, signatures, decorative marks, incidental scanner hardware/stickers and reverse-side show-through. Table reference text reads each cell in column order within its row.",
+  "cases": [
+    {
+      "id": "pensiun",
+      "file_id": "pp_40_1950",
+      "bpk_id": 77289,
+      "year": 1950,
+      "mapping": "pp/1950/pp_40_1950.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-pp-1950/pp_40_1950.pdf",
+      "sha256": "d379cb6ce377f721f177dcb95395da570e5497ab10c278794385f96320ba0e7d",
+      "page": 2,
+      "stratum": "native",
+      "triage_class": "native_clean",
+      "notes": "Historic spelling jang and ajat, Roman article headings and percentages.",
+      "reference_text": "Pasal III.\nDalam pasal 11 ayat 6 angka ,,10%\" dihapuskan..\nPasal IV.\nPasal 12 ayat (2). diubah menjadi:\n\"Apabila pegawai atau bekas pegawai yang bersangkutan meninggal dunia dan penunjukan tidak berlaku bagi salah seorang isteri, maka yang dipandang sebagai yang berhak pensiun ialah isteri atau isteri-isteri yang pada waktu pegawai atau bekas pegawai itu meninggal dunia isteri atau isteri-isteri yang dikawin sah.\nPasal V.\n1. Pasal 13 ayat (2) huruf c diubah menjadi:\n\"c. hila jang berhak, menerima pensiun lebih dari seorang, maka jumlah pensiun sebulannya dibagikan sama besarnya kepada tiap-tiap janda itu\".\n2. Besarnya tunjangan sebulannya untuk 2 anak sebanyak ,,80%\" termaksud dalam pasal 13 ayat (3) huruf b diubah menjadi ,,70%\".\n.\nPasal VI.\n\"Pasal 14 ayat (1) diubah menjadi :\n(1) Pensiun janda tidak dibayarkan selama janda itu kawin lagi, terhitung mulai bulan sesudah perkawinan itu terjadi.\nPasal VII;\nPasal 15 ajat (3) diganti sehingga menjadi:\n(3) a. Apabila pensiun janda atau tunjangan anak yang telah ditetapkan dengan surat keputusan, kemudian ternyata salah perhitungan jumlahnya, maka:\n1. Jumlah kelebihan yang telah dibayarkan tidak dipungut kembali.\n2. Jumlah kekurangan yang belum dibayar, harus diberikan dengan dihitung kembali sampai bulan mulai surat keputusan itu, paling banyak untuk 5 tahun\nb. Surat keputusan pemberian pensiun atau tunjangan yang salah perhitungan jumlahnya termaksud dalam ayat 3 huruf a itu harus diganti dengan surat keputusan baru yang menyebut alasan-alasan perubahannya",
+      "critical_fields": [
+        {
+          "id": "article-1",
+          "kind": "article",
+          "text": "Pasal III."
+        },
+        {
+          "id": "article-2",
+          "kind": "article",
+          "text": "Pasal IV."
+        },
+        {
+          "id": "article-3",
+          "kind": "article",
+          "text": "Pasal V."
+        },
+        {
+          "id": "article-4",
+          "kind": "article",
+          "text": "Pasal VI."
+        },
+        {
+          "id": "article-5",
+          "kind": "article",
+          "text": "Pasal VII;"
+        },
+        {
+          "id": "threshold-6",
+          "kind": "threshold",
+          "text": "10%"
+        },
+        {
+          "id": "threshold-7",
+          "kind": "threshold",
+          "text": "80%"
+        },
+        {
+          "id": "threshold-8",
+          "kind": "threshold",
+          "text": "70%"
+        },
+        {
+          "id": "threshold-9",
+          "kind": "threshold",
+          "text": "5 tahun"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "apbn",
+      "file_id": "uu_10_2017",
+      "bpk_id": 53609,
+      "year": 2017,
+      "mapping": "uu/2017/uu_10_2017.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-uu-2017/uu_10_2017.pdf",
+      "sha256": "766f67cf212eacbdff49b37536033bf17335c857ce98110b76b5f785adbb4b16",
+      "page": 1,
+      "stratum": "native",
+      "triage_class": "native_clean",
+      "notes": "Native gazette masthead, footer and two-column reference header.",
+      "reference_text": "LEMBARAN NEGARA\nREPUBLIK INDONESIA\nNo.191, 2017 KEUANGAN. APBN. Tahun 2016. Pertanggungjawaban.\n(Penjelasan dalam Tambahan Lembaran Negara Republik Indonesia Nomor 6113).\nUNDANG-UNDANG REPUBLIK INDONESIA\nNOMOR 10 TAHUN 2017\nTENTANG\nPERTANGGUNGJAWABAN ATAS PELAKSANAAN\nANGGARAN PENDAPATAN DAN BELANJA NEGARA TAHUN ANGGARAN 2016\nDENGAN RAHMAT TUHAN YANG MAHA ESA\nPRESIDEN REPUBLIK INDONESIA,\nMenimbang : a. bahwa Anggaran Pendapatan dan Belanja Negara (APBN) Tahun Anggaran 2016 yang diundangkan berdasarkan Undang-Undang Nomor 14 Tahun 2015 tentang Anggaran Pendapatan dan Belanja Negara (APBN) Tahun Anggaran 2016 sebagaimana telah diubah dengan Undang-Undang Nomor 12 Tahun 2016 tentang Perubahan atas Undang-Undang Nomor 14 Tahun 2015 tentang Anggaran Pendapatan dan Belanja Negara Tahun Anggaran 2016, pelaksanaannya perlu dilakukan pemeriksaan dan dipertanggungjawabkan sesuai Undang-Undang Nomor 15 Tahun 2004 tentang Pemeriksaan Pengelolaan dan Tanggung Jawab Keuangan Negara;\nb. bahwa sesuai dengan ketentuan Pasal 30 ayat (1) Undang-Undang Nomor 17 Tahun 2003 tentang Keuangan Negara dan Pasal 4 ayat (2) Undang-Undang Nomor 15 Tahun 2004 tentang Pemeriksaan Pengelolaan dan Tanggung Jawab Keuangan Negara, terhadap pelaksanaan APBN Tahun Anggaran 2016 telah\nwww.peraturan.go.id",
+      "critical_fields": [
+        {
+          "id": "regulation_header-1",
+          "kind": "regulation_header",
+          "text": "UNDANG-UNDANG REPUBLIK INDONESIA"
+        },
+        {
+          "id": "regulation_number_year-2",
+          "kind": "regulation_number_year",
+          "text": "NOMOR 10 TAHUN 2017"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "kedinasan",
+      "file_id": "pp_14_2010",
+      "bpk_id": 5022,
+      "year": 2010,
+      "mapping": "pp/2010/pp_14_2010.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-pp-2010/pp_14_2010.pdf",
+      "sha256": "c470ae5eb8854c3bb606dfb11a8365a03cbfc997715248a0596948f34ae76e2a",
+      "page": 1,
+      "stratum": "native",
+      "triage_class": "native_clean",
+      "notes": "Native national regulation, start of Pasal 1.",
+      "reference_text": "PERATURAN PEMERINTAH REPUBLIK INDONESIA\nNOMOR 14 TAHUN 2010\nTENTANG\nPENDIDIKAN KEDINASAN\nDENGAN RAHMAT TUHAN YANG MAHA ESA\nPRESIDEN REPUBLIK INDONESIA,\nMenimbang : bahwa dalam rangka pelaksanaan Pasal 29 ayat (4) Undang-\nUndang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional, dipandang perlu menetapkan Peraturan Pemerintah tentang Pendidikan Kedinasan;\nMengingat : 1. Pasal 5 ayat (2) Undang-Undang Dasar Negara Republik Indonesia Tahun 1945;\n2. Undang-Undang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional (Lembaran Negara Republik Indonesia Tahun 2003 Nomor 78, Tambahan Lembaran Negara Republik Indonesia Nomor 4301);\nMEMUTUSKAN:\nMenetapkan : PERATURAN PEMERINTAH REPUBLIK INDONESIA TENTANG PENDIDIKAN KEDINASAN.\nBAB I\nKETENTUAN UMUM\nPasal 1\nDalam Peraturan Pemerintah ini yang dimaksud dengan:\n1. Pendidikan kedinasan adalah pendidikan profesi yang diselenggarakan oleh Kementerian, kementerian lain, atau lembaga pemerintah nonkementerian yang berfungsi untuk meningkatkan kemampuan dan keterampilan dalam pelaksanaan tugas kedinasan bagi pegawai negeri dan calon pegawai negeri.\n2. Pendidikan . . .",
+      "critical_fields": [
+        {
+          "id": "regulation_header-1",
+          "kind": "regulation_header",
+          "text": "PERATURAN PEMERINTAH REPUBLIK INDONESIA"
+        },
+        {
+          "id": "regulation_number_year-2",
+          "kind": "regulation_number_year",
+          "text": "NOMOR 14 TAHUN 2010"
+        },
+        {
+          "id": "article-3",
+          "kind": "article",
+          "text": "Pasal 1"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "kampar",
+      "file_id": "perda-kab-kampar_1_2021",
+      "bpk_id": 196131,
+      "year": 2021,
+      "mapping": "perda/2021/perda-kab-kampar_1_2021.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-2021/perda-kab-kampar_1_2021.pdf",
+      "sha256": "586c859ab057bcbee55bf40f031e347cba17986b9285e43910ce4e7b606d0e76",
+      "page": 1,
+      "stratum": "modern_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Clean image-only cover with a border and a color crest.",
+      "reference_text": "LEMBARAN DAERAH\nKABUPATEN KAMPAR TAHUN 2021 NOMOR 1\nPERATURAN DAERAH KABUPATEN KAMPAR\nNOMOR 1 TAHUN 2021\nTENTANG\nPERUSAHAAN PERSEROAN DAERAH BANK PEMBIYAAN\nRAKYAT SYARIAH BERKAH DANA FADHLILLAH\nBAGIAN HUKUM\nSEKRETARIAT DAERAH KABUPATEN KAMPAR\nTAHUN 2021",
+      "critical_fields": [
+        {
+          "id": "regulation_header-1",
+          "kind": "regulation_header",
+          "text": "PERATURAN DAERAH KABUPATEN KAMPAR"
+        },
+        {
+          "id": "regulation_number_year-2",
+          "kind": "regulation_number_year",
+          "text": "NOMOR 1 TAHUN 2021"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "pasaman",
+      "file_id": "perbup-kab-pasaman-barat_31_2022",
+      "bpk_id": 233232,
+      "year": 2022,
+      "mapping": "perbup/2022/perbup-kab-pasaman-barat_31_2022.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perbup-2022/perbup-kab-pasaman-barat_31_2022.pdf",
+      "sha256": "9f40ad6d1b015909ac52bce40f5289d27a38c9df921ed80189c2d677ffe10154",
+      "page": 1,
+      "stratum": "modern_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Modern regional bylaw with a handwritten regulation number.",
+      "reference_text": "BUPATI PASAMAN BARAT\nPROVINSI SUMATERA BARAT\nPERATURAN BUPATI PASAMAN BARAT\nNOMOR 31 TAHUN 2022\nTENTANG\nPEDOMAN MANAJEMEN RISIKO KORUPSI\nDI LINGKUNGAN PEMERINTAH KABUPATEN PASAMAN BARAT\nDENGAN RAHMAT TUHAN YANG MAHA ESA\nBUPATI PASAMAN BARAT,\nMenimbang : a. bahwa untuk meminimalisir risiko terjadinya tindakan korupsi dalam Penyelenggaraan Pemerintahan di Kabupaten Pasaman Barat, dibutuhkan adanya panduan dan sistem pengendalian yang terpadu;\nb. bahwa untuk menciptakan dan memelihara lingkungan pengendalian yang menimbulkan perilaku positif dan kondusif untuk penerapan Sistem Pengendalian Intern, perlu diwujudkan dalam bentuk penerapan efektivitas manajemen risiko yang berpedoman pada Peraturan Perundang-Undangan sebagaimana diamanatkan dalam Pasal 13 Peraturan Pemerintah Nomor 60 Tahun 2008 tentang Sistem Pengendalian Intern Pemerintah;\n1",
+      "critical_fields": [
+        {
+          "id": "regulation_header-1",
+          "kind": "regulation_header",
+          "text": "PERATURAN BUPATI PASAMAN BARAT"
+        },
+        {
+          "id": "regulation_number_year-2",
+          "kind": "regulation_number_year",
+          "text": "NOMOR 31 TAHUN 2022"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "wakatobi",
+      "file_id": "perda-kab-wakatobi_9_2010",
+      "bpk_id": 16420,
+      "year": 2010,
+      "mapping": "perda/2010/perda-kab-wakatobi_9_2010.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-2010/perda-kab-wakatobi_9_2010.pdf",
+      "sha256": "1148fd312546319bac4f2108408247ed3ae17819241ba1790671191e6aa226f4",
+      "page": 1,
+      "stratum": "modern_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Bound-book cover with shadow and show-through.",
+      "reference_text": "PEMERINTAH KABUPATEN WAKATOBI\n9. PERATURAN DAERAH KABUPATEN WAKATOBI\nNOMOR 9 TAHUN 2010 TENTANG\nPENGELOLAAN BARANG MILIK DAERAH\nBAGIAN HUKUM DAN PERUNDANG-UNDANGAN SETDA\nKABUPATEN WAKATOBI\nTAHUN 2010",
+      "critical_fields": [
+        {
+          "id": "regulation_header-1",
+          "kind": "regulation_header",
+          "text": "PERATURAN DAERAH KABUPATEN WAKATOBI"
+        },
+        {
+          "id": "regulation_number_year-2",
+          "kind": "regulation_number_year",
+          "text": "NOMOR 9 TAHUN 2010"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "majalengka",
+      "file_id": "perda-kab-majalengka_1_2020",
+      "bpk_id": 136156,
+      "year": 2020,
+      "mapping": "perda/2020/perda-kab-majalengka_1_2020.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-2020/perda-kab-majalengka_1_2020.pdf",
+      "sha256": "c6c0d4709b6c1ba01c23779807baa1157445ada3587c62a9df1cff2b5d456651",
+      "page": 30,
+      "stratum": "modern_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Tariff table with multi-line cells and handwritten signatures.",
+      "reference_text": "30\nNO URAIAN SATUAN TARIF (Rp) KETERANGAN\nB 1. Biaya pengujian barang dalam keadaan Terbungkus (BDKT) menggunakan mesin pengisian otomatis Kemasan 50.000,00\n2. Biaya pengisian barang dalam keadaan terbungkus tidak menggunakan mesin pengisi (manual) Kemasan 10.000,00\nBUPATI MAJALENGKA,\nttd\nKARNA SOBAHI\nSEKRETARIS DAERAH\nKABUPATEN MAJALENGKA,\nEMAN SUHERMAN\nSalinan sesuai dengan aslinya,\nKEPALA BAGIAN HUKUM\nSEKRETARIAT DAERAH KABUPATEN MAJALENGKA,\nGUN GUN MOCHAMAD DHARMADI\nNIP. 19680327 199603 1 003",
+      "critical_fields": [
+        {
+          "id": "currency_header-1",
+          "kind": "currency_header",
+          "text": "TARIF (Rp)"
+        },
+        {
+          "id": "currency-2",
+          "kind": "currency",
+          "text": "50.000,00"
+        },
+        {
+          "id": "currency-3",
+          "kind": "currency",
+          "text": "10.000,00"
+        },
+        {
+          "id": "table_association-4",
+          "kind": "table_association",
+          "cells": [
+            "Biaya pengujian barang dalam keadaan Terbungkus (BDKT) menggunakan mesin pengisian otomatis",
+            "Kemasan",
+            "50.000,00"
+          ]
+        },
+        {
+          "id": "table_association-5",
+          "kind": "table_association",
+          "cells": [
+            "Biaya pengisian barang dalam keadaan terbungkus tidak menggunakan mesin pengisi (manual)",
+            "Kemasan",
+            "10.000,00"
+          ]
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "bantaeng",
+      "file_id": "perda-kab-bantaeng_8_1984",
+      "bpk_id": 333690,
+      "year": 1984,
+      "mapping": "perda/1984/perda-kab-bantaeng_8_1984.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-1984/perda-kab-bantaeng_8_1984.pdf",
+      "sha256": "38eb4ba7b8670749bef3b76095bcd15610a62616ff64c60a215030b8e21f1e4c",
+      "page": 4,
+      "stratum": "degraded_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Typewritten bound volume with gutter loss and faded right edge.",
+      "reference_text": "- 3 -\nLembaran Daerah Tingkat II Bantaeng setelah men[ILLEGIBLE]\npengesahan dari Pejabat yang berwenang dan berl[ILLEGIBLE]\nmulai 1 APRIL 1984.\nBantaeng, 3 Agustus 1984.\nDEWAN PERWAKILAN RAKYAT DAERAH\n[ILLEGIBLE]BUPATEN DAERAH TINGKAT II BANTAENG,\nK E T U A,\ncap/ttd.\nK.R.YAHYA SESE ).-\nBUPATI KEPALA DAERAH TINGKAT [ILLEGIBLE]\nBANTAENG,\ncap/ttd.\n( DRS.DARWIS WAHAB ).-\nNIP: 010046743.-\nDisyahkan oleh Gubernur Kepala Daerah\nTingkat I Sulawesi Selatan dengan surat\nKeputusan Nomor.1310/XI/1984,tanggal 9\nNopember 1984.\nDiundangkan dalam Lembaran Daerah Kabupaten\nDaerah Tingkat II Bantaeng pada tanggal 19\nDesember 1984 Nomor 11 Tahun 1984 Seri D\nNomor 6.\nSekretaris Wilayah/Daerah,\n(DRS.A.ABD.KADIR MAKMUN).-\nNIP: 010054945.-",
+      "critical_fields": [
+        {
+          "id": "effective_date-1",
+          "kind": "effective_date",
+          "text": "1 APRIL 1984"
+        },
+        {
+          "id": "date-2",
+          "kind": "date",
+          "text": "3 Agustus 1984."
+        },
+        {
+          "id": "date-3",
+          "kind": "date",
+          "text": "19 Desember 1984"
+        },
+        {
+          "id": "gazette_issue-4",
+          "kind": "gazette_issue",
+          "text": "Nomor 11 Tahun 1984 Seri D Nomor 6."
+        }
+      ],
+      "illegible_spans": [
+        "Right edge of first prose line",
+        "Right edge of second prose line",
+        "First letters of the left signature title",
+        "End of right signature title"
+      ]
+    },
+    {
+      "id": "magelang",
+      "file_id": "perda-kab-magelang_7_1994",
+      "bpk_id": 338175,
+      "year": 1994,
+      "mapping": "perda/1994/perda-kab-magelang_7_1994.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-1994/perda-kab-magelang_7_1994.pdf",
+      "sha256": "09fe5fa9db36608a32d7f3da4ac191f0bfe28772bc2756f139b48a54d2bc6cca",
+      "page": 1,
+      "stratum": "degraded_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Stamp overlays a citation, and a sticker covers a heading initial.",
+      "reference_text": "1505\nLEMBARAN DAERAH\nKABUPATEN DAERAH TINGKAT II MAGELANG\nNomor : 11 Tahun 1997 ; Serie : D Nomor 11\nPERATURAN DAERAH KABUPATEN DAERAH TINGKAT II MAGELANG\nNOMOR 7 TAHUN 1994\nTENTANG\nRENCANA TATA RUANG WILAYAH\nKABUPATEN DAERAH TINGKAT II MAGELANG\nDENGAN RAHMAT TUHAN YANG MAHA ESA\nBUPATI KEPALA DAERAH TINGKAT II MAGELANG\nMenimbang : a. bahwa untuk menciptakan kemudahan dalam melaksanakan pembangunan di daerah dan untuk meningkatkan keseimbangan pemanfaatan ruang , diperlukan adanya arahan mengenai pemanfaatan ruang secara pasti.\nb. bahwa berdasarkan pertimbangan huruf a tersebut diatas, dipandang perlu menetapkan Rencana Umum Tata Ruang Kabupaten Daerah Tingkat II Magelang dalam Suatu Peraturan Daerah.\n[ILLEGIBLE]engingat : 1. Undang Undang Nomor 13 Tahun 1950 jo. Peraturan Pemerintah Nomor 32 Tahun 1950 tentang Pembentukan Daerah-daerah Kabupaten Dalam Lingkungan Propinsi Jawa Tengah ;\n2. Undang-undang Nomor 5 Tahun 1960 tentang Pokok-pokok Agraria ;\nPUSAT JARINGAN\nDOKUMENTASI DAN INFORMASI [ILLEGIBLE]\n[ILLEGIBLE] MAGELANG\nDipindai dengan CamScanner",
+      "critical_fields": [
+        {
+          "id": "regulation_header-1",
+          "kind": "regulation_header",
+          "text": "PERATURAN DAERAH KABUPATEN DAERAH TINGKAT II MAGELANG"
+        },
+        {
+          "id": "regulation_number_year-2",
+          "kind": "regulation_number_year",
+          "text": "NOMOR 7 TAHUN 1994"
+        },
+        {
+          "id": "gazette_issue-3",
+          "kind": "gazette_issue",
+          "text": "Nomor : 11 Tahun 1997 ; Serie : D Nomor 11"
+        }
+      ],
+      "illegible_spans": [
+        "Heading initial obscured by a sticker",
+        "End of center stamp line",
+        "Start of bottom stamp line"
+      ]
+    },
+    {
+      "id": "jateng",
+      "file_id": "perda-prov-jawa-tengah_5_1995",
+      "bpk_id": 300531,
+      "year": 1995,
+      "mapping": "perda/1995/perda-prov-jawa-tengah_5_1995.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-1995/perda-prov-jawa-tengah_5_1995.pdf",
+      "sha256": "36b90fbe10d207ffee1ef85189bac336136cf61db8ecd915ee0fa131989d9504",
+      "page": 11,
+      "stratum": "degraded_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Older annex with text deterioration and three monetary amounts.",
+      "reference_text": "Lampiran : C - I.\nSISA PERHITUNGAN\nANGGARAN PENDAPATAN DAN BELANJA DAERAH\nPROPINSI DAERAH TINGKAT I JAWA TENGAH\nTAHUN ANGGARAN 1994 / 1995\nBAB I : PENDAPATAN ........... Rp. 1.138.624.347.246.41\nBAB II : BELANJA .................... Rp. 1.092.607.565.276.00\nSISA PERHITUNGAN ANGGARAN\nPENDAPATAN DAN BELANJA\nDAERAH BERLEBIH SEJUMLAH Rp. 46.016.781.970.41\n237",
+      "critical_fields": [
+        {
+          "id": "budget_year-1",
+          "kind": "budget_year",
+          "text": "TAHUN ANGGARAN 1994 / 1995"
+        },
+        {
+          "id": "currency-2",
+          "kind": "currency",
+          "text": "Rp. 1.138.624.347.246.41"
+        },
+        {
+          "id": "currency-3",
+          "kind": "currency",
+          "text": "Rp. 1.092.607.565.276.00"
+        },
+        {
+          "id": "currency-4",
+          "kind": "currency",
+          "text": "Rp. 46.016.781.970.41"
+        },
+        {
+          "id": "budget_row-5",
+          "kind": "budget_row",
+          "row_label": "BAB I : PENDAPATAN",
+          "row_value": "Rp. 1.138.624.347.246.41"
+        },
+        {
+          "id": "budget_row-6",
+          "kind": "budget_row",
+          "row_label": "BAB II : BELANJA",
+          "row_value": "Rp. 1.092.607.565.276.00"
+        },
+        {
+          "id": "budget_row-7",
+          "kind": "budget_row",
+          "row_label": "DAERAH BERLEBIH SEJUMLAH",
+          "row_value": "Rp. 46.016.781.970.41"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "temanggung",
+      "file_id": "perda-kab-temanggung_17_1994",
+      "bpk_id": 274707,
+      "year": 1994,
+      "mapping": "perda/1994/perda-kab-temanggung_17_1994.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-1994/perda-kab-temanggung_17_1994.pdf",
+      "sha256": "78416fd881ecee3842b27b38e176a62720e8716bc1162003dba22c0713171d81",
+      "page": 14,
+      "stratum": "degraded_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Strong mirrored bleed-through behind the front-side article explanations.",
+      "reference_text": "yang meliputi pengaturan, pelaksanaan, pengorganisasian, pen-\ngawasan dan pengoperasian terminal.\nPada hakekatnya terminal adalah merupakan simpul dalam sistem jaringan transportasi jalan yang berfungsi pokok sebagai pelaya-\nnan umum antara lain berupa tempat untuk naik dan atau turun penumpang dan atau bongkar muat barang, untuk pengendalian lalu lintas dan angkutan kendaraan umum, serta sebagai tempat perpindahan intra dan antar moda transportasi.\nPasal 32 : Dalam penunjukan lokasi parkir harus diperhatikan situasi dan kondisi lingkungan serta lalu lintas, parkir yang menggangu arus lalu lintas di larang.\nPenunjukan tempat penyeberangan bagi pejalan kaki adalah untuk keselamatan pejalan kaki dan memelihara kelancaran arus lalu lintas kendaraan.\nPasal 33 s/d Pasal 44 : Cukup jelas.\n746",
+      "critical_fields": [
+        {
+          "id": "article-1",
+          "kind": "article",
+          "text": "Pasal 32"
+        },
+        {
+          "id": "article_range-2",
+          "kind": "article_range",
+          "text": "Pasal 33 s/d Pasal 44"
+        }
+      ],
+      "illegible_spans": []
+    },
+    {
+      "id": "semarang",
+      "file_id": "perda-kab-semarang_3_1984",
+      "bpk_id": 303850,
+      "year": 1984,
+      "mapping": "perda/1984/perda-kab-semarang_3_1984.yaml",
+      "archive_url": "https://archive.org/download/peraturan-indonesia-perda-1984/perda-kab-semarang_3_1984.pdf",
+      "sha256": "ff4850278593f411469d5092280996881140cabcff14951ebdb444f489ab59e1",
+      "page": 7,
+      "stratum": "degraded_scan",
+      "triage_class": "scanned_with_clean_text",
+      "notes": "Typewritten article explanations and an inconsistent baseline.",
+      "reference_text": "7\nAyat (1) : Cukup jelas.\nAyat (2) : Sistimatika Pola Dasar Pembangun-\nan Daerah Kabupaten Daerah Ting -\nkat II Semarang disusun berdasar-\nkan Surat Menteri Dalam Negeri\nNomor 050/2104/Bangda tanggal 15\nNopember 1983.\nPasal 2 : Cukup jelas.\nPasal 3 : Cukup jelas.\nPasal 4 : Rencana Pembangunan Lima Tahun\nKeempat Daerah yang berisikan pro\ngram-program pembangunan yang\nakan dilaksanakan di Kabupaten Da\nerah Tingkat II Semarang dituang-\nkan dalam bentuk Surat Keputusan\nBupati Kepala Daerah Tingkat II\nSemarang yang disusun dengan mem-\nperhatikan secara sungguh-sungguh\nsaran-saran dari Dewan Perwakilan\nRakyat Daerah Kabupaten Daerah\nTingkat II Semarang.\nPasal 5 : Cukup jelas.\n17",
+      "critical_fields": [
+        {
+          "id": "article-1",
+          "kind": "article",
+          "text": "Pasal 2"
+        },
+        {
+          "id": "article-2",
+          "kind": "article",
+          "text": "Pasal 3"
+        },
+        {
+          "id": "article-3",
+          "kind": "article",
+          "text": "Pasal 4"
+        },
+        {
+          "id": "article-4",
+          "kind": "article",
+          "text": "Pasal 5"
+        }
+      ],
+      "illegible_spans": []
+    }
+  ]
+}

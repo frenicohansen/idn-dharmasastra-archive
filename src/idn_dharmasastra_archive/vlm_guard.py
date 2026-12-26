@@ -1,0 +1,189 @@
+"""Read-only cross-check of a VLM page transcription against a CPU OCR reading.
+
+A flag means the two readings disagree, or the VLM text shows a known failure
+shape. It does not say which engine is right, and no flag does not prove the VLM
+text is correct. Neither input is ever rewritten.
+
+    python -m idn_dharmasastra_archive.vlm_guard --ocr ocr.json --vlm vlm.json
+
+Both files map page IDs to raw page text. --timing takes a benchmark timing JSON
+with measurements[].token_cap_reached.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from difflib import SequenceMatcher
+from html import unescape
+import json
+from pathlib import Path
+import re
+
+REJECT = {"vlm_repetition_loop", "vlm_meta_commentary_or_placeholder", "vlm_length_divergence"}
+
+IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+META = (
+    IMAGE,
+    re.compile(r"(?im)^[\s>*_]*note[\s*_]*:"),
+    re.compile(r"(?i)\b(?:this|the) (?:image|document|page) (?:is|shows|contains|appears|provided)\b"),
+    re.compile(r"(?i)\b(?:i am|i'm) (?:unable|sorry|not able)\b|\bunable to\b|\bcannot be (?:extracted|read|determined)\b"),
+    re.compile(r"(?i)\b(?:placeholders?|in a real implementation)\b"),
+)
+ENGLISH = frozenset("the this are is of to and be with from they would that which in as".split())
+MONTHS = {
+    "januari": "januari", "djanuari": "januari", "februari": "februari", "pebruari": "februari",
+    "maret": "maret", "april": "april", "mei": "mei", "juni": "juni", "djuni": "juni",
+    "juli": "juli", "djuli": "juli", "agustus": "agustus", "augustus": "agustus",
+    "september": "september", "oktober": "oktober", "november": "november",
+    "nopember": "november", "desember": "desember",
+}
+AMOUNT = re.compile(r"(?i)\brp\.?\s*\d[\d.,]*|\b\d{1,3}(?:\.\d{3})+(?:,\d+|\.\d{2})?")
+YEAR = re.compile(r"\b(?:19|20)\d\d\b")
+HEADING = re.compile(r"\b(?:pasal|bab) (?:\d+|[ivxl]+)\b(?: (?:s d|sampai dengan) pasal \d+\b)?")
+
+
+def plain(text: str) -> str:
+    """Drop Markdown, HTML and LaTeX markup from a copy used only for comparison."""
+    text = IMAGE.sub(" ", text)
+    # One table row is one line, so identical cells are not read as repeated lines.
+    text = re.sub(r"(?is)<tr\b.*?</tr>", lambda row: " ".join(row[0].split()), text)
+    text = re.sub(r"(?i)</(?:tr|p|div|li|h[1-6])>|<br\s*/?>", "\n", text)
+    text = re.sub(r"</?[a-zA-Z][^<>]*>", " ", text)
+    text = re.sub(r"\\[a-zA-Z]+|[$*`{}|]|(?m:^\s*(?:#{1,6}|>)\s+)", " ", text)
+    return unescape(text)
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def month_of(word: str) -> str | None:
+    """Canonical month, tolerating one wrong letter in long names (Jopember)."""
+    if word in MONTHS:
+        return MONTHS[word]
+    if len(word) >= 7:
+        for name, month in MONTHS.items():
+            if len(name) == len(word) and sum(a != b for a, b in zip(word, name)) == 1:
+                return month
+    return None
+
+
+def repetition(vlm: str, ocr: str) -> list[str]:
+    """Lines or a word tail that repeat far more often than the OCR shows."""
+    lines = [" ".join(words(line)) for line in plain(vlm).splitlines()]
+    seen = Counter(" ".join(words(line)) for line in plain(ocr).splitlines())
+    found = [line for line, count in Counter(lines).items()
+             if len(line.split()) >= 2 and re.search(r"[^\W\d_]{2}", line) and count >= 4 and count - seen[line] >= 3]
+    tokens, reference = words(plain(vlm)), " ".join(words(plain(ocr)))
+    for period in range(1, 31):
+        repeats = max(5, -(-20 // period))  # at least 5 copies covering 20 words
+        tail = tokens[-period * repeats:]
+        if len(tail) == period * repeats and tail[period:] == tail[:-period] \
+                and re.search(r"[^\W\d_]{2}", " ".join(tail)) and " ".join(tail) not in reference:
+            found.append("tail: " + " ".join(tail[:period]))
+            break
+    return found
+
+
+def meta_commentary(vlm: str, ocr: str) -> list[str]:
+    found = [match[0].strip() for pattern in META for match in pattern.finditer(vlm)
+             if match[0].strip().casefold() not in ocr.casefold()]
+    known = set(words(ocr))
+    for line in plain(vlm).splitlines():
+        tokens = words(line)
+        if len(ENGLISH & set(tokens)) >= 4 and len(set(tokens) - known) > len(set(tokens)) / 2:
+            found.append(line.strip())
+    return found
+
+
+def displaced_headings(vlm: list[str], ocr: list[str]) -> list[dict]:
+    """Headings the VLM kept but no longer places before the text they introduce."""
+    vlm_text, ocr_text = f" {' '.join(vlm)} ", f" {' '.join(ocr)} "
+    found = []
+    for match in HEADING.finditer(ocr_text):
+        following = HEADING.split(ocr_text[match.end():])[0].split()[:4]
+        # Shorten past trailing OCR noise until the phrase locates one VLM position.
+        anchor = next((phrase for size in range(len(following), 1, -1)
+                       if vlm_text.count(f" {(phrase := ' '.join(following[:size]))} ") == 1), None)
+        if anchor is None:
+            continue
+        before = vlm_text[:vlm_text.index(f" {anchor} ") + 1]
+        places = [m for m in HEADING.finditer(vlm_text) if m[0] == match[0]]
+        # A few words may sit between, for instance a misread colon or number.
+        if places and not any(m.end() <= len(before) and len(before[m.end():].split()) <= 3
+                              for m in places):
+            found.append({"heading": match[0], "text_after_in_ocr": anchor})
+    return found
+
+
+def difference(flag: str, vlm: Counter, ocr: Counter) -> dict | None:
+    added, missing = vlm - ocr, ocr - vlm
+    if not added and not missing:
+        return None
+    return {"type": flag, "vlm_only": sorted(added.elements()), "ocr_only": sorted(missing.elements())}
+
+
+def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False) -> dict:
+    """Return status, flag names, metrics and the evidence behind each flag."""
+    vlm_words, ocr_words = words(plain(vlm)), words(plain(ocr))
+    ratio = len(vlm_words) / len(ocr_words) if ocr_words else None
+    diffs = []
+
+    loops = repetition(vlm, ocr)
+    if loops or token_cap_reached:
+        diffs.append({"type": "vlm_repetition_loop", "repeated": loops,
+                      "token_cap_reached": token_cap_reached})
+    if meta := meta_commentary(vlm, ocr):
+        diffs.append({"type": "vlm_meta_commentary_or_placeholder", "vlm_only": meta})
+    # Ratios are unstable on a handful of words; an empty side is always a mismatch.
+    if (not vlm_words) != (not ocr_words) or (
+            max(len(vlm_words), len(ocr_words)) >= 20 and not 0.5 <= (ratio or 0) <= 1.6):
+        diffs.append({"type": "vlm_length_divergence", "vlm_words": len(vlm_words),
+                      "ocr_words": len(ocr_words)})
+
+    for flag, read in (
+        ("vlm_date_or_month_mismatch", lambda text, tokens: Counter(
+            [m for token in tokens if (m := month_of(token))] + YEAR.findall(text))),
+        ("vlm_numeric_or_currency_mismatch", lambda text, tokens: Counter(
+            [re.sub(r"(?i)rp\.?|\s", "", m).rstrip(".,") for m in AMOUNT.findall(text)]
+            + re.findall(r"\bpasal \d+\b", " ".join(tokens)))),
+    ):
+        if diff := difference(flag, read(plain(vlm), vlm_words), read(plain(ocr), ocr_words)):
+            diffs.append(diff)
+
+    if moved := displaced_headings(vlm_words, ocr_words):
+        diffs.append({"type": "vlm_heading_order_mismatch", "headings": moved})
+
+    flags = [diff["type"] for diff in diffs]
+    # A bare image marker (usually a crest) needs a look; commentary rejects the page.
+    marker_only = bool(meta) and all(IMAGE.fullmatch(item) for item in meta)
+    rejecting = REJECT - ({"vlm_meta_commentary_or_placeholder"} if marker_only else set())
+    status = ("reject_fallback_to_ocr" if rejecting & set(flags)
+              else "needs_review" if flags else "agree")
+    return {"status": status, "flags": flags, "diffs": diffs, "metrics": {
+        "vlm_words": len(vlm_words), "ocr_words": len(ocr_words), "length_ratio": ratio,
+        "word_similarity": SequenceMatcher(None, ocr_words, vlm_words, autojunk=False).ratio()}}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--ocr", type=Path, required=True)
+    parser.add_argument("--vlm", type=Path, required=True)
+    parser.add_argument("--timing", type=Path)
+    args = parser.parse_args()
+    ocr, vlm = (json.loads(path.read_text(encoding="utf-8")) for path in (args.ocr, args.vlm))
+    if set(ocr) != set(vlm):
+        parser.error("OCR and VLM files must cover the same page IDs")
+    capped = set()
+    if args.timing:
+        report = json.loads(args.timing.read_text(encoding="utf-8"))
+        capped = {item["case_id"] for item in report.get("measurements", [])
+                  if item.get("token_cap_reached")}
+        capped |= set(report.get("passes", {}).get("full", {}).get("token_caps", []))
+    print(json.dumps({page: check_page(vlm[page], ocr[page], token_cap_reached=page in capped)
+                      for page in ocr}, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

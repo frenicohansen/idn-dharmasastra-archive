@@ -1,0 +1,230 @@
+{
+  "dpi": 300,
+  "cases": [
+    {
+      "id": "banyumas-4",
+      "file_id": "perda-kab-banyumas_26_2000",
+      "page": 5,
+      "box": [
+        1130,
+        276,
+        1332,
+        341
+      ],
+      "text": "Pasal 4",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-2000/perda-kab-banyumas_26_2000.pdf",
+      "sha256": "e1fd8d560b1a04d45039bb5caf29d8e19c14877201620872c0ac6dca2f481293"
+    },
+    {
+      "id": "banyumas-5",
+      "file_id": "perda-kab-banyumas_26_2000",
+      "page": 5,
+      "box": [
+        1137,
+        2253,
+        1346,
+        2325
+      ],
+      "text": "Pasal 5",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-2000/perda-kab-banyumas_26_2000.pdf",
+      "sha256": "e1fd8d560b1a04d45039bb5caf29d8e19c14877201620872c0ac6dca2f481293"
+    },
+    {
+      "id": "banyumas-6",
+      "file_id": "perda-kab-banyumas_26_2000",
+      "page": 6,
+      "box": [
+        1149,
+        994,
+        1352,
+        1065
+      ],
+      "text": "Pasal 6",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-2000/perda-kab-banyumas_26_2000.pdf",
+      "sha256": "e1fd8d560b1a04d45039bb5caf29d8e19c14877201620872c0ac6dca2f481293"
+    },
+    {
+      "id": "banyumas-7",
+      "file_id": "perda-kab-banyumas_26_2000",
+      "page": 7,
+      "box": [
+        1130,
+        908,
+        1338,
+        974
+      ],
+      "text": "Pasal 7",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-2000/perda-kab-banyumas_26_2000.pdf",
+      "sha256": "e1fd8d560b1a04d45039bb5caf29d8e19c14877201620872c0ac6dca2f481293"
+    },
+    {
+      "id": "magelang-4",
+      "file_id": "perda-kab-magelang_3_1992",
+      "page": 6,
+      "box": [
+        1066,
+        2288,
+        1518,
+        2367
+      ],
+      "text": "Pasal 4",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1992/perda-kab-magelang_3_1992.pdf",
+      "sha256": "d76fcd9c2f247782bea25640ed8c507b3ce344b2e86cfb90aa078bf68e4e7ac3"
+    },
+    {
+      "id": "jawatengah-1",
+      "file_id": "perda-prov-jawa-tengah_24_1988",
+      "page": 3,
+      "box": [
+        707,
+        838,
+        857,
+        882
+      ],
+      "text": "Pasal 1",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1988/perda-prov-jawa-tengah_24_1988.pdf",
+      "sha256": "76bb5a822fcd2a0a4193dd4c2728d13db7b7b1fac5165441a6e449a3b1a98141"
+    },
+    {
+      "id": "nias-20",
+      "file_id": "perda-kab-nias_21_1998",
+      "page": 9,
+      "box": [
+        747,
+        199,
+        907,
+        237
+      ],
+      "text": "Pasal 20",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1998/perda-kab-nias_21_1998.pdf",
+      "sha256": "1e3006d65399f99f06340dd54bb3fb0fc0a8ba67cf86d0c7eea050c94ecd44a8"
+    },
+    {
+      "id": "nias-21",
+      "file_id": "perda-kab-nias_21_1998",
+      "page": 10,
+      "box": [
+        760,
+        147,
+        951,
+        196
+      ],
+      "text": "Pasal 21",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1998/perda-kab-nias_21_1998.pdf",
+      "sha256": "1e3006d65399f99f06340dd54bb3fb0fc0a8ba67cf86d0c7eea050c94ecd44a8"
+    },
+    {
+      "id": "sumut-20",
+      "file_id": "perda-prov-sumatera-utara_9_1999",
+      "page": 9,
+      "box": [
+        1301,
+        395,
+        1480,
+        441
+      ],
+      "text": "Pasal 20",
+      "kind": "heading",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1999/perda-prov-sumatera-utara_9_1999.pdf",
+      "sha256": "ee18cac74257be90611233a215376d5baf8542d247f282c0910962bb062be6e2"
+    },
+    {
+      "id": "magelang-total",
+      "file_id": "perda-kab-magelang_3_1992",
+      "page": 6,
+      "box": [
+        1417,
+        1246,
+        2081,
+        1328
+      ],
+      "text": "Rp. 1.253.646.000,-",
+      "kind": "amount",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1992/perda-kab-magelang_3_1992.pdf",
+      "sha256": "d76fcd9c2f247782bea25640ed8c507b3ce344b2e86cfb90aa078bf68e4e7ac3"
+    },
+    {
+      "id": "sragen-4",
+      "file_id": "perda-kab-sragen_4_1968",
+      "page": 6,
+      "box": [
+        2315,
+        686,
+        2510,
+        751
+      ],
+      "text": "20 3/4",
+      "kind": "fraction",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1968/perda-kab-sragen_4_1968.pdf",
+      "sha256": "dad005036d621fbe951e17fafe55638cc0b3b871c67ccaa9bb81e61f0b16ed0c"
+    },
+    {
+      "id": "sragen-5",
+      "file_id": "perda-kab-sragen_4_1968",
+      "page": 6,
+      "box": [
+        2315,
+        760,
+        2510,
+        826
+      ],
+      "text": "16 1/4",
+      "kind": "fraction",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1968/perda-kab-sragen_4_1968.pdf",
+      "sha256": "dad005036d621fbe951e17fafe55638cc0b3b871c67ccaa9bb81e61f0b16ed0c"
+    },
+    {
+      "id": "sragen-21",
+      "file_id": "perda-kab-sragen_4_1968",
+      "page": 6,
+      "box": [
+        2348,
+        2035,
+        2440,
+        2100
+      ],
+      "text": "9 1/2",
+      "kind": "fraction",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1968/perda-kab-sragen_4_1968.pdf",
+      "sha256": "dad005036d621fbe951e17fafe55638cc0b3b871c67ccaa9bb81e61f0b16ed0c"
+    },
+    {
+      "id": "sragen-24",
+      "file_id": "perda-kab-sragen_4_1968",
+      "page": 6,
+      "box": [
+        2348,
+        2250,
+        2440,
+        2326
+      ],
+      "text": "3 1/2",
+      "kind": "fraction",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1968/perda-kab-sragen_4_1968.pdf",
+      "sha256": "dad005036d621fbe951e17fafe55638cc0b3b871c67ccaa9bb81e61f0b16ed0c"
+    },
+    {
+      "id": "sragen-25",
+      "file_id": "perda-kab-sragen_4_1968",
+      "page": 6,
+      "box": [
+        2348,
+        2332,
+        2440,
+        2402
+      ],
+      "text": "2 1/2",
+      "kind": "fraction",
+      "url": "https://archive.org/download/peraturan-indonesia-perda-1968/perda-kab-sragen_4_1968.pdf",
+      "sha256": "dad005036d621fbe951e17fafe55638cc0b3b871c67ccaa9bb81e61f0b16ed0c"
+    }
+  ]
+}
