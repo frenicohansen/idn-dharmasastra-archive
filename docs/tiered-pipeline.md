@@ -7,7 +7,7 @@
 | Tier | Pages | Engine | Result |
 | --- | --- | --- | --- |
 | 1 | No raster covers 72% of a page axis pair, and the Poppler text passes `assess_page` | Poppler | `auto_accepted`; Indra never runs |
-| 2 | Scanned or suspect pages whose OCR passes `assess_page` | Indra 1.3.1 tiny on 300 DPI renders of those pages only | `auto_accepted` |
+| 2 | Scanned or suspect pages accepted by the OCR router | Indra 1.3.1 tiny on 300 DPI renders of those pages only | `auto_accepted` |
 | 3 | Pages the router rejects | queued, then LightOnOCR-2-1B | cross-checked by [`vlm_guard`](ocr-accuracy.md#cross-check-guard) |
 
 Each page keeps every raw reading under `candidates`. `selected_engine` names the reading that `markdown` and `blocks` were built from. A VLM reading never overwrites the OCR one. Records use `schema_version: 2`.
@@ -24,7 +24,9 @@ uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fet
 
 This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. Office files get status `unsupported`. The bundle takes rejected pages first (`escalate_hard_page` before `retry_contrast`), in turn across regulations. `--resume` reuses a record whose inputs are unchanged and that had no errors, including merged VLM pages. A nonzero exit means some file or page is missing, unsupported or failed.
 
-Reapply the current router to saved candidates with `uv run tiered-laws reroute /tmp/run`. Use `--dry-run` to preview changes without writing and `--json` for machine-readable counts. Rerouting keeps merged VLM and failed pages as saved and rebuilds the Tier 3 queue. `needs_ocr_pages` counts pages whose saved Poppler text now fails and which lack an Indra reading. Run reroute after the local conversion finishes.
+Both `local` and `reroute` accept `--router {ml,rules}`. The default, `ml`, uses the packaged [distilled model](ocr-accuracy.md#distill-an-ml-router) on Indra readings. Use `--router rules` for the rules router. The Tier 1 Poppler check uses the same rules in both modes.
+
+Run `uv run tiered-laws reroute /tmp/run` to score saved candidates without re-running Indra. Use `--dry-run` to preview changes and `--json` for machine-readable counts. Rerouting preserves merged VLM and failed pages and rebuilds the Tier 3 queue. `needs_ocr_pages` counts pages whose saved Poppler text now fails and which lack an Indra reading. Run reroute after the local conversion finishes. Use reroute to apply a router change to records reused by `local --resume`.
 
 ### State ledger
 

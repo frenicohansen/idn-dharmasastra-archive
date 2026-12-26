@@ -34,7 +34,7 @@ LightOnOCR is the best reader of degraded scans and tables. It ran on a Colab T4
 
 PaddleOCR-VL repeated one line on the Temanggung page until the token cap and flattens tables, so it lost every row association. Twelve pages is a small sample.
 
-## Page router
+## Rules router
 
 `quality.py` routes each page to `accept_native`, `accept_local_ocr`, `retry_contrast` or `escalate_hard_page`. A flag is either of the last two. The lexicon (`ocr/data/id_legal_lexicon.txt`, 3,752 words) was mined from words in at least three regulations outside this evaluation set, and its generator script has been removed.
 
@@ -76,6 +76,13 @@ uv run --with scikit-learn python scripts/distill_router.py train \
   --timing "$work/vlm_timing.json" --lm "$work/lm.json" --out-model "$work/router.json"
 ```
 
-Training omits pages rejected by the VLM guard. The JSON report gives out-of-fold ROC AUC, precision, and recall for both classifiers. Folds keep each regulation together. The exported threshold comes from the out-of-fold predictions at a minimum of 95% recall. That recall describes the training sample's cross-validation results.
+The Colab distillation set has 250 pages. The VLM guard rejected 11, leaving 239 labels across 155 regulations. Of those labels, 68 were positive. A label is positive if Indra differs from LightOnOCR by at least 8% CER, LightOnOCR finds a numeric table missing from Indra, or the material numbers differ. The numeric comparison counts normalized tokens with four or more digits, a decimal separator, or a percent sign. It ignores bare one- to three-digit page numbers and changes in column order.
 
-All three commands exclude held-out regulations by both `file_id` and `bpk_id`. After training, freeze the language model, classifier and threshold. Use `router_ml.load_router` and `extract_page_features` on the saved Indra tiny readings for the [12-page evaluation](examples/unseen-full-page-eval.json). Compute furniture indices from the full PDF's saved pages when available. With a single cached page, use its labeled furniture blocks. Compare the resulting routes with the reference-based failure labels from `scripts/full_page_benchmark.py`.
+| Five-fold cross-validation | Precision | Recall | ROC AUC |
+| --- | ---: | ---: | ---: |
+| Logistic regression | 37.42% | 85.29% | 0.7763 |
+| Gradient-boosted trees | 46.77% | 85.29% | 0.8038 |
+
+Each fold keeps regulations together by `bpk_id`. The training command chooses the model with the highest out-of-fold precision at or above `--min-recall`, which defaults to 0.85. ROC AUC breaks model ties. The packaged tree model uses the cross-validation threshold of 0.12206032298901842.
+
+All three distillation commands exclude held-out regulations by both `file_id` and `bpk_id`. One read-only run with the frozen model on the [12-page evaluation](examples/unseen-full-page-eval.json) gave 71.43% precision, 100% recall, and 1.0 ROC AUC against the reference-based failure labels. The router flagged all five Indra failures, plus Kampar and Wakatobi. The run scored every cached Indra tiny reading, including the three native cases. It used measured raster coverage and labeled furniture from each cached page. The cache has one page per PDF, so the run could not detect repeated margins across pages.

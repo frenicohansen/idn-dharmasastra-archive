@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -7,6 +9,7 @@ import zipfile
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import tiered as pipeline
+from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
 
 NATIVE = "Pasal 1\nDalam peraturan ini yang dimaksud dengan daerah adalah daerah kabupaten."
 SCAN_TEXT = "Pasal 2\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah kabupaten sesuai dengan peraturan yang berlaku."
@@ -68,6 +71,47 @@ class TieredPipelineTests(unittest.TestCase):
         queue = pipeline.queue_entries([record])
         self.assertEqual([(e["page_key"], e["route"]) for e in queue],
                          [("perda-kab-contoh_1_1990:p3", "escalate_hard_page")])
+
+    def test_local_defaults_to_ml_and_scores_furniture_per_pdf(self):
+        long_pdf, short_pdf = entry(), entry("perda-kab-contoh_1_1990_2")
+        sizes = {long_pdf["id"]: 5, short_pdf["id"]: 2}
+        scan = reading(SCAN_TEXT)
+        scan["lines"][0]["box"] = [10, 5, 25, 15]
+        scan["lines"][1]["box"] = [5, 45, 80, 55]
+        lm, _ = pipeline.load_packaged_router()
+        model = LinearRouter(["furniture_line_frac"], [0], [1], [4], -1, 0.6)
+
+        def native_only(text, *, source, year):
+            self.assertEqual(source, "native")
+            return assess_page(text, source=source, year=year)
+
+        assess_page = pipeline.assess_page
+        args = ["local", "input.yaml", "--out", str(self.out), "--indra", "indra-ocr"]
+        with patch.multiple(
+            pipeline, select_mappings=lambda paths: {7: [long_pdf, short_pdf]},
+            capture=lambda *a, **k: "indra-ocr 1.3.1", source_file=lambda item, *a: Path(item["id"]),
+            pdf_page_count=lambda path: sizes[path.name],
+            poppler_pages=lambda path, count: [NATIVE, *([""] * (count - 1))],
+            raster_coverage=lambda path, count: {n: float(n > 1) for n in range(1, count + 1)},
+            run_indra=lambda path, numbers, args: ({n: scan for n in numbers}, []), assess_page=native_only,
+        ), patch.object(pipeline.shutil, "which", return_value="/usr/bin/tool"), \
+                patch.object(pipeline, "load_packaged_router", return_value=(lm, model)) as load, \
+                patch.object(pipeline, "furniture_line_indices", wraps=pipeline.furniture_line_indices) as furniture, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(pipeline.main(args), 0)
+        load.assert_called_once_with()
+        self.assertEqual(sorted(len(call.args[0]) for call in furniture.call_args_list), [1, 4])
+        first, second = next(pipeline.iter_records(self.out))["files"]
+        self.assertEqual([item["tier"] for item in first["pages"]], [1, 3, 3, 3, 3])
+        self.assertEqual([item["tier"] for item in second["pages"]], [1, 2])
+        self.assertEqual(first["pages"][1]["quality"], {
+            "router": "ml", "route": "escalate_hard_page", "score": 0.73106,
+            "threshold": 0.6, "reasons": ["ml_router_flagged"],
+        })
+        self.assertEqual(second["pages"][1]["quality"], {
+            "router": "ml", "route": "accept_local_ocr", "score": 0.26894, "threshold": 0.6, "reasons": [],
+        })
+        self.assertEqual(first["pages"][1]["candidates"]["indra_tiny"], scan)
 
     def test_unread_page_fails_and_office_file_is_recorded(self):
         file, _ = self.convert([""], [1.0], {})
@@ -172,7 +216,7 @@ class TieredPipelineTests(unittest.TestCase):
         file["pages"][2].update(tier=3, status="tier3_queued",
                                 quality={"route": "retry_contrast", "reasons": ["high_oov"], "metrics": {}})
         self.record(file)
-        summary = pipeline.reroute(self.out)
+        summary = pipeline.reroute(self.out, router="rules")
         page = self.saved_page(3)
         self.assertEqual((page["tier"], page["selected_engine"], page["status"]), (2, "indra_tiny", "auto_accepted"))
         self.assertEqual(page["quality"]["route"], "accept_local_ocr")
@@ -187,7 +231,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.record(file)
         rejecting = {"route": "escalate_hard_page", "reasons": ["table_candidate"], "metrics": {}}
         with patch.object(pipeline, "assess_page", return_value=rejecting):
-            summary = pipeline.reroute(self.out)
+            summary = pipeline.reroute(self.out, router="rules")
         self.assertEqual((summary["newly_queued_pages"], summary["dequeued_pages"]), (1, 0))
         self.assertEqual(self.saved_page(1)["status"], "tier3_queued")
         self.assertEqual([item["page_key"] for item in json.loads((self.out / "tier3_queue.json").read_text())],
@@ -198,7 +242,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.assertEqual((file["pages"][0]["tier"], file["pages"][0]["selected_engine"]), (2, "indra_tiny"))
         self.record(file)
         with patch.object(pipeline, "RASTER_THRESHOLD", 0.9):
-            summary = pipeline.reroute(self.out)
+            summary = pipeline.reroute(self.out, router="rules")
         page = self.saved_page(1)
         self.assertEqual((page["tier"], page["selected_engine"], page["status"]), (1, "poppler", "auto_accepted"))
         self.assertIn("indra_tiny", page["candidates"])
@@ -213,7 +257,7 @@ class TieredPipelineTests(unittest.TestCase):
         saved = json.loads((self.out / "regulations" / "7.json").read_text())
         self.assertEqual(saved["files"][0]["pages"][2]["status"], "failed")
         with patch.object(pipeline, "RASTER_THRESHOLD", 0.9):
-            summary = pipeline.reroute(self.out)
+            summary = pipeline.reroute(self.out, router="rules")
         self.assertEqual((summary["updated_regulations"], summary["preserved_vlm_pages"]), (1, 1))
         pages = json.loads((self.out / "regulations" / "7.json").read_text())["files"][0]["pages"]
         self.assertEqual(pages[0]["selected_engine"], "poppler")
@@ -224,7 +268,7 @@ class TieredPipelineTests(unittest.TestCase):
         file, _ = self.convert([NATIVE], [0.0], {})
         self.record(file)
         with patch.object(pipeline, "RASTER_THRESHOLD", 0.0):
-            summary = pipeline.reroute(self.out)
+            summary = pipeline.reroute(self.out, router="rules")
         self.assertEqual((summary["updated_regulations"], summary["needs_ocr_pages"]), (0, 1))
         self.assertEqual(self.saved_page(1)["tier"], 1)
 

@@ -8,7 +8,9 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Set
 from dataclasses import dataclass
-from pathlib import Path
+from functools import cache
+from importlib.resources import files
+from importlib.resources.abc import Traversable
 from statistics import mean
 
 START = "\x02"
@@ -256,7 +258,7 @@ class TreeEnsembleRouter(Router):
         return sigmoid(score)
 
 
-def load_router(path: Path) -> LinearRouter | TreeEnsembleRouter:
+def load_router(path: Traversable) -> LinearRouter | TreeEnsembleRouter:
     data = json.loads(path.read_text(encoding="utf-8"))
     kind = data.pop("kind")
     if kind == "linear":
@@ -264,3 +266,25 @@ def load_router(path: Path) -> LinearRouter | TreeEnsembleRouter:
     if kind == "tree_ensemble":
         return TreeEnsembleRouter(**data)
     raise ValueError(f"Unknown router kind: {kind}")
+
+
+@cache
+def load_packaged_router() -> tuple[DualCharLM, LinearRouter | TreeEnsembleRouter]:
+    data = files(__package__).joinpath("data")
+    lm = DualCharLM.from_dict(json.loads(data.joinpath("char_lm.json").read_text(encoding="utf-8")))
+    return lm, load_router(data.joinpath("router_model.json"))
+
+
+def assess_ocr_page(
+    page: dict, *, lm: DualCharLM, router: Router, furniture_lines: Set[int], year: int | None,
+) -> dict:
+    features = extract_page_features(page, lm=lm, furniture_lines=furniture_lines, year=year)
+    probability = router.predict_proba(features)
+    flagged = probability >= router.threshold
+    return {
+        "router": "ml",
+        "route": "escalate_hard_page" if flagged else "accept_local_ocr",
+        "score": round(probability, 5),
+        "threshold": router.threshold,
+        "reasons": ["ml_router_flagged"] if flagged else [],
+    }

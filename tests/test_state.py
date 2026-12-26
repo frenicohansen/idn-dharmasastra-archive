@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import tiered as pipeline
+from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
 from idn_dharmasastra_archive.ocr.sources import write_record
 from idn_dharmasastra_archive.ocr.state import StateStore, base_jenis
 
@@ -130,7 +131,7 @@ class StateTests(unittest.TestCase):
         groups = {1: entries_of({"files": [source]})}
         converted = []
 
-        def convert(item, year, args):
+        def convert(item, year, args, *, model):
             converted.append(item["id"])
             return file(item["id"], [page(1, HARD)], item["bpk_id"])
 
@@ -143,7 +144,7 @@ class StateTests(unittest.TestCase):
                 code = pipeline.main(["local", "x.yaml", "--out", str(self.out), "--workers", "1", *extra])
             return code, pool.call_count
 
-        self.assertEqual(run(), (0, 1))
+        self.assertEqual(run("--router", "rules"), (0, 1))
         self.assertEqual(run("--resume"), (0, 0))
         self.assertEqual(converted, ["perda-kab-a_1_1990"])
         (self.out / "regulations" / "1.json").unlink()
@@ -243,7 +244,7 @@ class StateTests(unittest.TestCase):
         self.corpus()
         queued = len(pipeline.write_queue(self.out))
         self.assertEqual(queued, 7)
-        summary = pipeline.reroute(self.out)
+        summary = pipeline.reroute(self.out, router="rules")
         self.assertEqual((summary["regulations"], summary["updated_regulations"], summary["dequeued_pages"],
                           summary["preserved_vlm_pages"]), (4, 4, queued, 1))
         self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), [])
@@ -251,28 +252,65 @@ class StateTests(unittest.TestCase):
         self.assertEqual(store.summary()["queue"]["total"], 0)
         self.assertEqual(store.summary()["pages"]["tier3_queued"], summary["after"]["tier3_queued"])
         self.assertEqual(set(store.summary()["by_status"]), {"auto_accepted"})
-        again = pipeline.reroute(self.out)
+        again = pipeline.reroute(self.out, router="rules")
         self.assertEqual((again["updated_regulations"], again["dequeued_pages"]), (0, 0))
 
     def test_dry_run_reports_the_same_changes_and_writes_nothing(self):
         self.corpus()
         before = self.snapshot()
-        dry = pipeline.reroute(self.out, dry_run=True)
+        dry = pipeline.reroute(self.out, dry_run=True, router="rules")
         self.assertEqual(self.snapshot(), before)
         self.assertFalse((self.out / "state.sqlite").exists())
-        self.assertEqual(pipeline.reroute(self.out), dry)
+        self.assertEqual(pipeline.reroute(self.out, router="rules"), dry)
 
     def test_reroute_command_prints_json_and_refuses_a_directory_without_records(self):
         self.corpus()
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            self.assertEqual(pipeline.main(["reroute", str(self.out), "--dry-run", "--json"]), 0)
+            self.assertEqual(pipeline.main(["reroute", str(self.out), "--router", "rules", "--dry-run", "--json"]), 0)
         self.assertEqual(json.loads(output.getvalue())["updated_regulations"], 4)
         empty = tempfile.TemporaryDirectory()
         self.addCleanup(empty.cleanup)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
             pipeline.main(["reroute", empty.name])
         self.assertEqual(raised.exception.code, 2)
+
+    def test_reroute_defaults_to_ml_and_rebuilds_saved_queue_idempotently(self):
+        pending = page(1)
+        pending["candidates"]["indra_tiny"]["blocks"].append(
+            {"label": "Page-Header", "text": "Pasal 1", "bbox": [0, 0, 20, 10]})
+        merged = page(2, merged=True)
+        value = self.save(record(1, file("perda-kab-a_1_1990", [pending, merged], 1),
+                                 file("perda-kab-a_1_1990_2", [page(1)], 1)))
+        lm, _ = pipeline.load_packaged_router()
+        model = LinearRouter(["furniture_line_frac"], [0], [1], [4], -1, 0.6)
+        args = ["reroute", str(self.out), "--json"]
+
+        def run():
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(pipeline.main(args), 0)
+            return json.loads(output.getvalue())
+
+        with patch.object(pipeline, "load_packaged_router", return_value=(lm, model)) as load, \
+                patch.object(pipeline, "assess_page", side_effect=AssertionError("rules router used")), \
+                patch.object(pipeline, "run_indra", side_effect=AssertionError("Indra called")):
+            self.assertEqual(run()["newly_queued_pages"], 1)
+            load.assert_called_once_with()
+            path = self.out / "regulations" / "1.json"
+            saved = path.read_bytes()
+            self.assertEqual(run()["updated_regulations"], 0)
+            self.assertEqual(load.call_count, 2)
+            self.assertEqual(path.read_bytes(), saved)
+        first, second = json.loads(saved)["files"]
+        self.assertEqual(first["pages"][0]["quality"], {
+            "router": "ml", "route": HARD, "score": 0.73106, "threshold": 0.6, "reasons": ["ml_router_flagged"],
+        })
+        self.assertEqual(first["pages"][1], value["files"][0]["pages"][1])
+        self.assertEqual(second["pages"][0]["quality"]["score"], 0.26894)
+        self.assertEqual([item["page_key"] for item in json.loads((self.out / "tier3_queue.json").read_text())],
+                         ["perda-kab-a_1_1990:p1"])
+        self.assertEqual(self.store().summary()["queue"]["total"], 1)
 
 
 if __name__ == "__main__":

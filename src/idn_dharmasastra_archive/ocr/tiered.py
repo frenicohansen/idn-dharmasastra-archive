@@ -31,6 +31,7 @@ import yaml
 from . import indra_worker
 from .indra_worker import IndraPool, WorkerError
 from .quality import CLAUSE, assess_page
+from .router_ml import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
 from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, iter_records, pdf_page_count,
                       poppler_pages, raster_coverage, read_pages, select_mappings, source_file, write_record,
                       year_of)
@@ -220,7 +221,31 @@ def run_indra_cli(path: Path, numbers: list[int], args: argparse.Namespace) -> t
     return readings, errors
 
 
-def route_file(file: dict, path: Path, year: int, args: argparse.Namespace) -> None:
+def ocr_furniture(pages: list[dict], model: tuple[DualCharLM, Router] | None) -> dict[int, set[int]]:
+    if model is None:
+        return {}
+    scanned = [page for page in pages if "indra_tiny" in page["candidates"]]
+    return {page["page"]: lines for page, lines in zip(scanned, furniture_line_indices(scanned), strict=True)}
+
+
+def route_ocr(page: dict, year: int, previous_article: int | None,
+              model: tuple[DualCharLM, Router] | None, furniture: dict[int, set[int]]) -> None:
+    if model is None:
+        reading = page["candidates"]["indra_tiny"]
+        quality = assess_page(
+            cpu_text(reading), source="ocr", year=year,
+            line_confidences=[line.get("conf") for line in reading["lines"]],
+            blocks=reading["blocks"], layout=reading["markdown"], previous_article=previous_article)
+    else:
+        lm, router = model
+        quality = assess_ocr_page(page, lm=lm, router=router, furniture_lines=furniture[page["page"]], year=year)
+    queued = quality["route"] != "accept_local_ocr"
+    page.update(tier=3 if queued else 2, selected_engine="indra_tiny", quality=quality,
+                status="tier3_queued" if queued else "auto_accepted")
+
+
+def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
+               model: tuple[DualCharLM, Router] | None) -> None:
     count = pdf_page_count(path)
     native = poppler_pages(path, count)
     rasters = raster_coverage(path, count)
@@ -238,37 +263,34 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace) -> N
             ocr.append(number)
         pages.append(page)
     readings, errors = run_indra(path, ocr, args) if ocr else ({}, [])
+    for number, reading in readings.items():
+        pages[number - 1]["candidates"]["indra_tiny"] = reading
+    furniture = ocr_furniture(pages, model)
     previous_article = None
     for page in pages:
         if page["page"] in ocr:
-            reading = readings.get(page["page"])
-            if reading is None:
+            if "indra_tiny" not in page["candidates"]:
                 page.update(tier=2, selected_engine=None, status="failed", quality=None)
                 previous_article = None
                 continue
-            page["candidates"]["indra_tiny"] = reading
-            quality = assess_page(
-                cpu_text(reading), source="ocr", year=year,
-                line_confidences=[line.get("conf") for line in reading["lines"]],
-                blocks=reading["blocks"], layout=reading["markdown"], previous_article=previous_article)
-            queued = quality["route"] != "accept_local_ocr"
-            page.update(tier=3 if queued else 2, selected_engine="indra_tiny", quality=quality,
-                        status="tier3_queued" if queued else "auto_accepted")
-        selected = page["candidates"][page["selected_engine"]]
-        articles = CLAUSE.findall(selected.get("text") or cpu_text(selected))
-        previous_article = int(articles[-1]) if articles else previous_article
+            route_ocr(page, year, previous_article, model, furniture)
+        if model is None:
+            selected = page["candidates"][page["selected_engine"]]
+            articles = CLAUSE.findall(selected.get("text") or cpu_text(selected))
+            previous_article = int(articles[-1]) if articles else previous_article
     file.update(page_count=count, pages=pages, status="processed")
     if errors:
         file["errors"] = errors
 
 
-def convert_file(entry: dict, year: int, args: argparse.Namespace) -> dict:
+def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
+                 model: tuple[DualCharLM, Router] | None = None) -> dict:
     file = {**entry, "page_count": None, "pages": [], "outline": [], "table_links": []}
     if entry["format"] != "pdf":
         return {**file, "status": "unsupported"}
     try:
         path = source_file(entry, args.local_dir, args.out / ".source-cache", args.fetch)
-        route_file(file, path, year, args)
+        route_file(file, path, year, args, model)
     except FileNotFoundError as exc:
         return {**file, "status": "missing", "error": str(exc)}
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -371,10 +393,11 @@ def reuse(store: StateStore, header: dict, entries: list[dict], path: Path) -> t
     return record["status"], record["tier_summary"]
 
 
-def convert_group(header: dict, entries: list[dict], args: argparse.Namespace) -> tuple[Path, dict]:
+def convert_group(header: dict, entries: list[dict], args: argparse.Namespace,
+                  model: tuple[DualCharLM, Router] | None) -> tuple[Path, dict]:
     """Convert one regulation and write its record. Returns the path and the record."""
     path = args.out / "regulations" / f"{header['bpk_id']}.json"
-    record = {**header, "files": [convert_file(entry, year_of(entry["id"]), args) for entry in entries]}
+    record = {**header, "files": [convert_file(entry, year_of(entry["id"]), args, model=model) for entry in entries]}
     summarize(record)
     write_record(path, record)
     return path, record
@@ -395,6 +418,7 @@ def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
             parser.error("supply mapping YAMLs or --mapping-list")
         groups = select_mappings(paths)
         version = capture([*args.indra_command, "--version"], timeout=120).strip()
+        model = load_packaged_router() if args.router == "ml" else None
     except (OSError, ValueError, subprocess.SubprocessError, yaml.YAMLError) as exc:
         parser.error(str(exc))
     if version != f"indra-ocr {INDRA_VERSION}":
@@ -423,7 +447,7 @@ def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                  str(Path(indra_worker.__file__)), "--threads", str(args.cores)], args.workers, args.timeout)
         try:
             with ThreadPoolExecutor(args.workers) as pool:
-                futures = [pool.submit(convert_group, header, entries, args) for header, entries in todo]
+                futures = [pool.submit(convert_group, header, entries, args, model) for header, entries in todo]
                 for future in as_completed(futures):
                     path, record = future.result()
                     store.upsert_regulation(record)
@@ -492,7 +516,8 @@ def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
     return merged
 
 
-def reroute_page(page: dict, year: int, previous_article: int | None) -> bool:
+def reroute_page(page: dict, year: int, previous_article: int | None,
+                 model: tuple[DualCharLM, Router] | None, furniture: dict[int, set[int]]) -> bool:
     """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
     candidates = page["candidates"]
     if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD:
@@ -502,20 +527,14 @@ def reroute_page(page: dict, year: int, previous_article: int | None) -> bool:
             return True
     if "indra_tiny" not in candidates:
         return False
-    reading = candidates["indra_tiny"]
-    quality = assess_page(
-        cpu_text(reading), source="ocr", year=year,
-        line_confidences=[line.get("conf") for line in reading["lines"]],
-        blocks=reading["blocks"], layout=reading["markdown"], previous_article=previous_article)
-    queued = quality["route"] != "accept_local_ocr"
-    page.update(tier=3 if queued else 2, selected_engine="indra_tiny", quality=quality,
-                status="tier3_queued" if queued else "auto_accepted")
+    route_ocr(page, year, previous_article, model, furniture)
     return True
 
 
-def reroute_file(file: dict) -> Counter:
+def reroute_file(file: dict, model: tuple[DualCharLM, Router] | None = None) -> Counter:
     """Re-route every page of one file in place. Merged VLM readings and failed pages stay as saved."""
     year, previous_article, stats = year_of(file["id"]), None, Counter()
+    furniture = ocr_furniture(file["pages"], model)
     for page in file["pages"]:
         if page["status"] == "failed":
             previous_article = None
@@ -525,26 +544,28 @@ def reroute_file(file: dict) -> Counter:
         else:
             keys = ("tier", "selected_engine", "status", "quality")
             before = {key: page[key] for key in keys}
-            if not reroute_page(page, year, previous_article):
+            if not reroute_page(page, year, previous_article, model, furniture):
                 stats["needs_ocr_pages"] += 1
             was_queued, is_queued = before["status"] == "tier3_queued", page["status"] == "tier3_queued"
             stats["engine_changes"] += before["selected_engine"] != page["selected_engine"]
             stats["changed_pages"] += before != {key: page[key] for key in keys}
             stats["dequeued_pages"] += was_queued and not is_queued
             stats["newly_queued_pages"] += is_queued and not was_queued
-        # The router saw only CPU readings, so a merged VLM page carries on from its Indra reading.
-        engine = "indra_tiny" if VLM in page["candidates"] else page["selected_engine"]
-        selected = page["candidates"][engine]
-        articles = CLAUSE.findall(selected["text"] if "text" in selected else cpu_text(selected))
-        previous_article = int(articles[-1]) if articles else previous_article
+        if model is None:
+            # The rules router carries article numbers forward from CPU readings.
+            engine = "indra_tiny" if VLM in page["candidates"] else page["selected_engine"]
+            selected = page["candidates"][engine]
+            articles = CLAUSE.findall(selected["text"] if "text" in selected else cpu_text(selected))
+            previous_article = int(articles[-1]) if articles else previous_article
     return stats
 
 
-def reroute(out: Path, dry_run: bool = False) -> dict:
+def reroute(out: Path, dry_run: bool = False, *, router: str = "ml") -> dict:
     """Re-assess every saved page without Poppler or Indra, so a router change shows in seconds.
 
     Pages with a merged VLM reading and failed pages stay as saved. A dry run writes nothing.
     """
+    model = load_packaged_router() if router == "ml" else None
     store = None if dry_run else StateStore(out)
     tiers = ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")
     counted = ("dequeued_pages", "newly_queued_pages", "preserved_vlm_pages", "needs_ocr_pages")
@@ -558,7 +579,7 @@ def reroute(out: Path, dry_run: bool = False) -> dict:
             stats = Counter()
             for file in record["files"]:
                 if file["status"] == "processed":
-                    file_stats = reroute_file(file)
+                    file_stats = reroute_file(file, model)
                     if file_stats["engine_changes"]:
                         preserved = {i: copy.deepcopy(page) for i, page in enumerate(file["pages"])
                                      if page["status"] == "failed" or VLM in page["candidates"]}
@@ -635,6 +656,9 @@ def main(argv: list[str] | None = None) -> int:
     again.add_argument("out", type=Path, help="directory passed to 'local --out'")
     again.add_argument("--dry-run", action="store_true", help="report the changes and write nothing")
     again.add_argument("--json", action="store_true")
+    for command in (run, again):
+        command.add_argument("--router", choices=("ml", "rules"), default="ml",
+                             help="router for Indra pages (default: ml)")
     report = commands.add_parser("status", help="corpus counts and Tier 3 queue from state.sqlite")
     report.add_argument("out", type=Path, help="directory passed to 'local --out'")
     report.add_argument("--json", action="store_true")
@@ -654,7 +678,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "reroute":
         if not any((args.out / "regulations").glob("*.json")):
             parser.error(f"{args.out / 'regulations'} has no .json files")
-        summary = reroute(args.out, args.dry_run)
+        summary = reroute(args.out, args.dry_run, router=args.router)
         if args.json:
             print(json.dumps(summary, ensure_ascii=False, indent=2))
         else:
