@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -202,6 +203,16 @@ def write_record(path: Path, record: dict) -> None:
         candidate = Path(temp) / path.name
         candidate.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         candidate.replace(path)
+
+
+def iter_records(out: Path) -> Iterator[dict]:
+    """Regulation records in BPK id order, one in memory at a time."""
+    for path in sorted((out / "regulations").glob("*.json"), key=lambda p: int(p.stem)):
+        yield json.loads(path.read_text(encoding="utf-8"))
+
+
+def year_of(file_id: str) -> int:
+    return int(re.search(r"_(\d{4})(?:_\d+){0,2}$", file_id)[1])
 
 
 def poppler_pages(path: Path, count: int) -> list[str]:

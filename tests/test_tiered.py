@@ -140,7 +140,8 @@ class TieredPipelineTests(unittest.TestCase):
     def test_the_queue_is_built_from_a_stream_of_records(self):
         table = "Rp. 100\nRp. 200\nRp. 300"
         for bpk_id in (3, 4):
-            file, _ = self.convert([NATIVE, "", ""], [0.0, 1.0, 1.0], {2: SCAN_TEXT, 3: table})
+            item = entry(f"perda-kab-contoh_{bpk_id}_1990", bpk_id=bpk_id)
+            file, _ = self.convert([NATIVE, "", ""], [0.0, 1.0, 1.0], {2: SCAN_TEXT, 3: table}, item)
             self.record(file, bpk_id=bpk_id)
         queue = pipeline.write_queue(self.out)
         self.assertEqual([(entry["bpk_id"], entry["page"]) for entry in queue], [(3, 3), (4, 3)])

@@ -30,7 +30,7 @@ class RepositoryInvariantTests(unittest.TestCase):
     def test_no_accidental_directories_or_archives_are_tracked(self):
         names = [path.as_posix() for path in tracked()]
         self.assertEqual([name for name in names if name.startswith("--")], [])
-        self.assertEqual([name for name in names if re.search(r"\.(jsonl\.gz|gz|zip|pdf|png|ppm)$", name)], [])
+        self.assertEqual([name for name in names if re.search(r"\.(jsonl\.gz|gz|zip|pdf|png|ppm|sqlite3?|db)$", name)], [])
         self.assertFalse(any(path.name.startswith("--") for path in ROOT.iterdir()))
 
     def test_no_personal_paths_usernames_or_removed_services_in_code_or_docs(self):

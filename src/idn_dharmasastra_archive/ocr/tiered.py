@@ -22,8 +22,8 @@ import sys
 import tempfile
 import zipfile
 from collections import Counter
-from collections.abc import Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import yaml
@@ -31,8 +31,10 @@ import yaml
 from . import indra_worker
 from .indra_worker import IndraPool, WorkerError
 from .quality import CLAUSE, assess_page
-from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, pdf_page_count,
-                      poppler_pages, raster_coverage, read_pages, select_mappings, source_file, write_record)
+from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, iter_records, pdf_page_count,
+                      poppler_pages, raster_coverage, read_pages, select_mappings, source_file, write_record,
+                      year_of)
+from .state import StateStore
 from .structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
                         attach_legal_structure, possible_unmapped_annex)
 from .tables import attach_tables, parse_table
@@ -275,10 +277,6 @@ def convert_file(entry: dict, year: int, args: argparse.Namespace) -> dict:
     return file
 
 
-def year_of(file_id: str) -> int:
-    return int(re.search(r"_(\d{4})(?:_\d+){0,2}$", file_id)[1])
-
-
 def reusable(path: Path, header: dict, entries: list[dict]) -> dict | None:
     """A complete earlier record with identical inputs, including any merged VLM pages."""
     try:
@@ -339,29 +337,46 @@ def export_bundle(target: Path, queue: list[dict], args: argparse.Namespace) -> 
     return len(chosen)
 
 
-def iter_records(out: Path) -> Iterator[dict]:
-    """Regulation records in BPK id order, one in memory at a time."""
-    for path in sorted((out / "regulations").glob("*.json"), key=lambda p: int(p.stem)):
-        yield json.loads(path.read_text(encoding="utf-8"))
-
-
-def write_queue(out: Path) -> list[dict]:
-    queue = queue_entries(iter_records(out))
-    (out / "tier3_queue.json").write_text(json.dumps(queue, ensure_ascii=False, indent=2) + "\n",
-                                          encoding="utf-8")
+def write_queue(out: Path, store: StateStore | None = None) -> list[dict]:
+    """Write ``tier3_queue.json`` from the ledger, which is built from the records on first use."""
+    own = store is None
+    store = store or StateStore(out)
+    try:
+        store.ensure_bootstrapped()
+        queue = store.queued_entries()
+    finally:
+        if own:
+            store.close()
+    target = out / "tier3_queue.json"
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=out, prefix=".tier3_queue.", delete=False) as temp:
+        temp.write(json.dumps(queue, ensure_ascii=False, indent=2) + "\n")
+    Path(temp.name).replace(target)
     return queue
 
 
-def convert_group(bpk_id: int, entries: list[dict], version: str, args: argparse.Namespace) -> tuple[Path, dict]:
-    """Convert or reuse one regulation and write its record. Returns the path and the record."""
-    header = {"schema_version": 2, "pipeline_version": PIPELINE_VERSION, "bpk_id": bpk_id,
-              "engine": {"indra": version, "variant": "tiny", "dpi": DPI}}
-    path = args.out / "regulations" / f"{bpk_id}.json"
-    record = reusable(path, header, entries) if args.resume else None
+def conversion_header(bpk_id: int, version: str) -> dict:
+    return {"schema_version": 2, "pipeline_version": PIPELINE_VERSION, "bpk_id": bpk_id,
+            "engine": {"indra": version, "variant": "tiny", "dpi": DPI}}
+
+
+def reuse(store: StateStore, header: dict, entries: list[dict], path: Path) -> tuple[str, dict] | None:
+    """Status and summary of an earlier complete record. The ledger answers without opening the file."""
+    hit, status, summary = store.check_reusable(header["bpk_id"], header, entries, path)
+    if hit:
+        return status, summary
+    record = reusable(path, header, entries) if path.is_file() else None
     if record is None:
-        record = {**header, "files": [convert_file(entry, year_of(entry["id"]), args) for entry in entries]}
-        summarize(record)
-        write_record(path, record)
+        return None
+    store.upsert_regulation(record)
+    return record["status"], record["tier_summary"]
+
+
+def convert_group(header: dict, entries: list[dict], args: argparse.Namespace) -> tuple[Path, dict]:
+    """Convert one regulation and write its record. Returns the path and the record."""
+    path = args.out / "regulations" / f"{header['bpk_id']}.json"
+    record = {**header, "files": [convert_file(entry, year_of(entry["id"]), args) for entry in entries]}
+    summarize(record)
+    write_record(path, record)
     return path, record
 
 
@@ -386,28 +401,48 @@ def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         parser.error(f"Indra {INDRA_VERSION} is required, found {version!r}")
     (args.out / "regulations").mkdir(parents=True, exist_ok=True)
 
-    # Warm workers need uv to supply Indra. A custom --indra executable or a missing uv keeps the CLI.
-    args.indra_pool = None
-    if not args.indra and shutil.which("uv"):
-        args.indra_pool = IndraPool(
-            ["uv", "run", "--no-project", "--with", f"indra-ocr=={INDRA_VERSION}", "python",
-             str(Path(indra_worker.__file__)), "--threads", str(args.cores)], args.workers, args.timeout)
-    incomplete = False
+    store = StateStore(args.out)
     try:
-        with ThreadPoolExecutor(args.workers) as pool:
-            results = pool.map(lambda item: convert_group(item[0], item[1], version, args), sorted(groups.items()))
-            for path, record in results:
-                print(f"{path}  {record['status']}  {record['tier_summary']}", file=sys.stderr)
-                incomplete |= record["status"] == "incomplete"
-    finally:
-        if args.indra_pool:
-            args.indra_pool.close()
+        store.ensure_bootstrapped()
+        incomplete, todo = False, []
+        for bpk_id, entries in sorted(groups.items()):
+            header = conversion_header(bpk_id, version)
+            path = args.out / "regulations" / f"{bpk_id}.json"
+            hit = reuse(store, header, entries, path) if args.resume else None
+            if hit is None:
+                todo.append((header, entries))
+                continue
+            print(f"{path}  {hit[0]}  {hit[1]}", file=sys.stderr)
+            incomplete |= hit[0] == "incomplete"
 
-    queue = write_queue(args.out)
-    print(f"Tier 3 queue: {len(queue)} pages", file=sys.stderr)
-    if args.export_tier3_bundle:
-        count = export_bundle(args.export_tier3_bundle, queue, args)
-        print(f"{args.export_tier3_bundle}  {count} pages", file=sys.stderr)
+        # Warm workers need uv to supply Indra. A custom --indra executable or a missing uv keeps the CLI.
+        args.indra_pool = None
+        if todo and not args.indra and shutil.which("uv"):
+            args.indra_pool = IndraPool(
+                ["uv", "run", "--no-project", "--with", f"indra-ocr=={INDRA_VERSION}", "python",
+                 str(Path(indra_worker.__file__)), "--threads", str(args.cores)], args.workers, args.timeout)
+        try:
+            with ThreadPoolExecutor(args.workers) as pool:
+                futures = [pool.submit(convert_group, header, entries, args) for header, entries in todo]
+                for future in as_completed(futures):
+                    path, record = future.result()
+                    store.upsert_regulation(record)
+                    print(f"{path}  {record['status']}  {record['tier_summary']}", file=sys.stderr)
+                    incomplete |= record["status"] == "incomplete"
+        finally:
+            if args.indra_pool:
+                args.indra_pool.close()
+
+        queue = write_queue(args.out, store)
+        print(f"Tier 3 queue: {len(queue)} pages", file=sys.stderr)
+        if args.export_tier3_bundle:
+            chosen = queue
+            if args.jenis or args.max_year is not None:
+                chosen = store.queued_entries(jenis=args.jenis, max_year=args.max_year)
+            count = export_bundle(args.export_tier3_bundle, chosen, args)
+            print(f"{args.export_tier3_bundle}  {count} pages", file=sys.stderr)
+    finally:
+        store.close()
     return int(incomplete)
 
 
@@ -419,10 +454,13 @@ def merge_page(page: dict, text: str, token_cap_reached: bool) -> None:
     page["status"] = "auto_accepted" if guard["status"] == "agree" else "needs_review"
 
 
-def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
+def merge_records(out: Path, store: StateStore, predictions: dict[str, str], capped: set[str],
+                  done: set[int]) -> int:
+    """Merge into the regulations the ledger names, skipping ones already handled."""
     merged = 0
-    for record in iter_records(out):
-        changed = False
+    for bpk_id in sorted(store.bpk_ids_for_page_keys(predictions) - done):
+        path = out / "regulations" / f"{bpk_id}.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
         for file in record["files"]:
             hits = 0
             for page in file["pages"]:
@@ -432,12 +470,50 @@ def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
                     hits += 1
             if hits:
                 annotate(file)
-                merged, changed = merged + hits, True
-        if changed:
-            summarize(record)
-            write_record(out / "regulations" / f"{record['bpk_id']}.json", record)
-    write_queue(out)
+                merged += hits
+        summarize(record)
+        write_record(path, record)
+        store.upsert_regulation(record)
+        done.add(bpk_id)
     return merged
+
+
+def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
+    store = StateStore(out)
+    try:
+        store.ensure_bootstrapped()
+        done: set[int] = set()
+        merged = merge_records(out, store, predictions, capped, done)
+        if merged < len(predictions) and store.sync_untracked():
+            merged += merge_records(out, store, predictions, capped, done)
+        write_queue(out, store)
+    finally:
+        store.close()
+    return merged
+
+
+def status(out: Path, as_json: bool, parser: argparse.ArgumentParser) -> int:
+    if not (out / "state.sqlite").exists() and not any((out / "regulations").glob("*.json")):
+        parser.error(f"{out} has no state.sqlite and no regulations/*.json")
+    store = StateStore(out)
+    try:
+        store.ensure_bootstrapped()
+        summary = store.summary()
+    finally:
+        store.close()
+    if as_json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+    pages, queue = summary["pages"], summary["queue"]
+    print(f"{summary['regulations']} regulations: " + ", ".join(f"{n} {k}" for k, n in summary["by_status"].items()))
+    print(f"{pages['total']} pages: " + ", ".join(f"{pages[k]} {k}" for k in
+                                                    ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")))
+    print("engines: " + ", ".join(f"{k} {n}" for k, n in summary["engines"].items()))
+    print("vlm guard: " + (", ".join(f"{k} {n}" for k, n in summary["vlm_guard"].items()) or "none"))
+    print(f"tier 3 queue: {queue['total']} pages")
+    print("  by route: " + ", ".join(f"{k} {n}" for k, n in queue["by_route"].items()))
+    print("  by jenis: " + ", ".join(f"{k} {n}" for k, n in queue["by_base_jenis"].items()))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -457,17 +533,28 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--indra", help="Indra executable, defaults to indra-ocr or pinned uvx")
     run.add_argument("--export-tier3-bundle", type=Path)
     run.add_argument("--max-tier3-bundle-pages", type=int)
+    run.add_argument("--jenis", action="append", help="bundle only this jenis or regional base, repeatable")
+    run.add_argument("--max-year", type=int, help="bundle only pages of laws up to this year")
     merge = commands.add_parser("merge-vlm", help="cross-check and merge Tier 3 readings")
     merge.add_argument("out", type=Path, help="directory passed to 'local --out'")
     merge.add_argument("--predictions", type=Path, required=True, help="vlm_predictions.json")
     merge.add_argument("--timing", type=Path, help="vlm_timing.json")
+    report = commands.add_parser("status", help="corpus counts and Tier 3 queue from state.sqlite")
+    report.add_argument("out", type=Path, help="directory passed to 'local --out'")
+    report.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "local":
         if min(args.cores, args.workers, args.timeout) < 1:
             parser.error("--cores, --workers and --timeout must be positive")
         if args.max_tier3_bundle_pages is not None and args.max_tier3_bundle_pages < 1:
             parser.error("--max-tier3-bundle-pages must be positive")
+        if (args.jenis or args.max_year is not None) and not args.export_tier3_bundle:
+            parser.error("--jenis and --max-year need --export-tier3-bundle")
+        if args.max_year is not None and args.max_year < 1:
+            parser.error("--max-year must be positive")
         return local(args, parser)
+    if args.command == "status":
+        return status(args.out, args.json, parser)
     predictions = json.loads(args.predictions.read_text(encoding="utf-8"))
     if not isinstance(predictions, dict) or not all(isinstance(v, str) for v in predictions.values()):
         parser.error("predictions must map page keys to text")

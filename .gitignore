@@ -5,3 +5,6 @@ dist/
 *.pyc
 .pytest_cache/
 *.egg-info/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
