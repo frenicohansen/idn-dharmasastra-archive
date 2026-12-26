@@ -268,4 +268,16 @@
 /Details/124908/perbup-kab-gresik-no-4-tahun-2019
 /Details/124904/perbup-kab-gresik-no-3-tahun-2019
 /Details/114025/perbup-kab-gresik-no-2-tahun-2019
+/Details/114001/perbup-kab-gresik-no-1-tahun-2019
+/Details/345785/perbup-kab-gresik-no-26-tahun-2018
+/Details/85884/perbup-kab-gresik-no-5-tahun-2018
+/Details/85883/perbup-kab-gresik-no-4-tahun-2018
+/Details/85882/perbup-kab-gresik-no-3-tahun-2018
+/Details/85881/perbup-kab-gresik-no-2-tahun-2018
+/Details/85702/perbup-kab-gresik-no-35-tahun-2017
+/Details/85701/perbup-kab-gresik-no-34-tahun-2017
+/Details/85700/perbup-kab-gresik-no-33-tahun-2017
+/Details/85699/perbup-kab-gresik-no-32-tahun-2017
+/Details/85698/perbup-kab-gresik-no-30-tahun-2017
+#complete
 #checked 2026-12-26
