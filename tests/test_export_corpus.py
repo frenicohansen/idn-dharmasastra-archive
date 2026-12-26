@@ -1,0 +1,123 @@
+import gzip
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from idn_dharmasastra_archive import export_corpus as exporter
+from idn_dharmasastra_archive import tiered_pipeline as pipeline
+from idn_dharmasastra_archive.semantic_tables import parse_table
+
+URL = "https://archive.org/download/item/pp_40_1950.pdf"
+HEADER = "<table><tr><th>URAIAN</th><th>TARIF (Rp)</th></tr><tr><td>Sewa</td><td>50.000,00</td></tr></table>"
+CONTINUED = "<table><tr><td>1</td><td>2</td></tr><tr><td>Parkir</td><td>10.000,00</td></tr></table>"
+
+
+def table_block(markdown):
+    table = parse_table(markdown)
+    text = " ".join(cell["text"] for row in table["rows"] for cell in row)
+    return {"label": "Table", "text": text, "table": table, "bbox": [0, 0, 100, 100]}
+
+
+def page(number, blocks):
+    text = "\n\n".join(block["text"] for block in blocks)
+    return {"page": number, "source_url": f"{URL}#page={number}", "tier": 2, "status": "auto_accepted",
+            "selected_engine": "indra_tiny", "quality": {"reasons": []},
+            "candidates": {"indra_tiny": {"markdown": text, "lines": [], "blocks": blocks}}}
+
+
+def record():
+    file = {"id": "pp_40_1950", "sha256": "b" * 64, "archive_url": URL, "status": "processed",
+            "part": 1, "inner": None,
+            "pages": [
+                page(1, [{"label": "Section-Header", "text": "BAB I"},
+                         {"label": "Section-Header", "text": "Pasal 1"},
+                         {"label": "Text", "text": "Orang jang <berhak> menerima pensiun."}]),
+                page(2, [{"label": "Text", "text": "Sambungan pasal."}, table_block(HEADER)]),
+                page(3, [table_block(CONTINUED), {"label": "Picture", "text": "Bagan", "bbox": [1, 2, 3, 4]}]),
+                page(4, []),
+            ]}
+    pipeline.annotate(file)
+    file["table_links"] = [{"from": "pp_40_1950:p2:b2", "to": "pp_40_1950:p3:b1"}]
+    result = {"schema_version": 2, "bpk_id": 77289, "files": [file]}
+    pipeline.summarize(result)
+    return result
+
+
+class Balanced(HTMLParser):
+    VOID = {"meta", "input", "br"}
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in self.VOID:
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        assert self.stack.pop() == tag, tag
+
+
+class ExportCorpusTests(unittest.TestCase):
+    def setUp(self):
+        self.items = exporter.regulation_records(record())
+
+    def test_article_chunk_spans_pages_and_keeps_old_spelling(self):
+        clause = next(i for i in self.items if i["kind"] == "clause" and "jang" in i["text"])
+        self.assertEqual(clause["breadcrumb"], ["PP 40/1950", "BAB I", "Pasal 1"])
+        self.assertEqual([s["page"] for s in clause["sources"]], [1, 2, 3])
+        self.assertTrue(clause["text"].startswith("BAB I\nPasal 1"))
+        self.assertNotIn("yang", clause["text"])
+        self.assertIn("yang", clause["search_text"].split())
+        self.assertIn("jang", clause["search_text"].split())
+        self.assertNotIn("yang", exporter.search_text("jang", 1980).split())
+
+    def test_table_rows_carry_headers_and_inherit_across_linked_pages(self):
+        rows = [i for i in self.items if i["kind"] == "table_row"]
+        self.assertEqual(rows[0]["fields"], [{"label": "URAIAN", "value": "Sewa"},
+                                             {"label": "TARIF (Rp)", "value": "50.000,00"}])
+        self.assertEqual(rows[1]["fields"][1], {"label": "TARIF (Rp)", "value": "10.000,00"})
+        self.assertEqual([s["url"] for s in rows[1]["sources"]], [f"{URL}#page=2", f"{URL}#page=3"])
+        self.assertEqual(len(rows), 2)
+
+    def test_every_page_is_cited_and_visuals_need_a_crop(self):
+        self.assertEqual({s["page"] for i in self.items for s in i["sources"]}, {1, 2, 3, 4})
+        figures = [i for i in self.items if i["kind"] == "figure"]
+        self.assertEqual([(f["sources"][0]["page"], f["quality_status"]) for f in figures],
+                         [(3, "visual_crop_required"), (4, "visual_crop_required")])
+        self.assertEqual(len({i["id"] for i in self.items}), len(self.items))
+
+    def test_chart_title_flags_a_crop_and_annex_heading_is_recognised(self):
+        data = record()
+        data["files"][0]["pages"][3]["candidates"]["indra_tiny"]["blocks"] = [
+            {"label": "Text", "text": "STRUKTUR ORGANISASI KECAMATAN", "bbox": [0, 0, 9, 9]}]
+        pipeline.annotate(data["files"][0])
+        figures = [i for i in exporter.regulation_records(data) if i["kind"] == "figure"]
+        self.assertEqual(figures[-1]["bbox"], [0, 0, 9, 9])
+        self.assertTrue(pipeline.is_heading("LAMPIRAN : PERATURAN DAERAH KABUPATEN MAJALENGKA"))
+        self.assertFalse(pipeline.is_heading("lampiran yang merupakan bagian tidak terpisahkan dari ini"))
+
+    def test_export_writes_escaped_balanced_html_and_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp = Path(temp)
+            (temp / "in").mkdir()
+            (temp / "in" / "77289.json").write_text(json.dumps(record()))
+            manifest = exporter.export(temp / "in", temp / "out", compress=True)
+            self.assertEqual((manifest["pages"], manifest["unresolved"]), (4, []))
+            self.assertEqual(manifest["chunks"]["table_row"], 2)
+            with gzip.open(temp / "out" / "records.jsonl.gz", "rt") as stream:
+                self.assertEqual(stream.read(), (temp / "out" / "records.jsonl").read_text())
+            for name in ("index.html", "77289.html"):
+                text = (temp / "out" / "html" / name).read_text()
+                parser = Balanced()
+                parser.feed(text)
+                self.assertEqual(parser.stack, [], name)
+            self.assertIn("&lt;berhak&gt;", text)
+            self.assertIn('<th scope="col">TARIF (Rp)</th>', text)
+            self.assertIn(f'href="{URL}#page=3"', text)
+
+
+if __name__ == "__main__":
+    unittest.main()

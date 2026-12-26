@@ -1,0 +1,130 @@
+import argparse
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from idn_dharmasastra_archive import tiered_pipeline as pipeline
+
+NATIVE = "Pasal 1\nDalam peraturan ini yang dimaksud dengan daerah adalah daerah kabupaten."
+SCAN_TEXT = "Pasal 2\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah kabupaten sesuai dengan peraturan yang berlaku."
+
+
+def reading(text):
+    return {"markdown": text, "lines": [{"text": line, "conf": 0.99} for line in text.splitlines()],
+            "blocks": [{"label": "Text", "text": text, "bbox": [0, 0, 100, 100]}]}
+
+
+def entry(file_id="perda-kab-contoh_1_1990", fmt="pdf", bpk_id=7):
+    return {"id": file_id, "bpk_id": bpk_id, "format": fmt, "sha256": "a" * 64, "part": 1, "inner": None,
+            "archive_url": f"https://archive.org/download/item/{file_id}.{fmt}"}
+
+
+class TieredPipelineTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.out = Path(temp.name)
+        (self.out / "regulations").mkdir()
+        self.args = argparse.Namespace(local_dir=self.out, out=self.out, fetch=False)
+
+    def convert(self, pages, rasters, readings, item=None):
+        calls = []
+
+        def indra(path, numbers, args):
+            calls.append(numbers)
+            return {n: reading(readings[n]) for n in numbers if n in readings}, []
+
+        with patch.multiple(pipeline, source_file=lambda *a: self.out / "x.pdf",
+                            pdf_page_count=lambda path: len(pages),
+                            poppler_pages=lambda path, count: pages,
+                            raster_coverage=lambda path, count: dict(enumerate(rasters, 1)),
+                            run_indra=indra):
+            return pipeline.convert_file(item or entry(), 1990, self.args), calls
+
+    def record(self, file, bpk_id=7):
+        record = {"schema_version": 2, "bpk_id": bpk_id, "files": [file]}
+        pipeline.summarize(record)
+        (self.out / "regulations" / f"{bpk_id}.json").write_text(json.dumps(record))
+        return record
+
+    def test_born_digital_pages_never_reach_indra(self):
+        file, calls = self.convert([NATIVE, NATIVE], [0.0, 0.1], {})
+        self.assertEqual(calls, [])
+        self.assertEqual([(p["tier"], p["selected_engine"], p["status"]) for p in file["pages"]],
+                         [(1, "poppler", "auto_accepted")] * 2)
+        self.assertEqual([node["label"] for node in file["outline"]], ["Pasal 1", "Pasal 1"])
+
+    def test_only_scanned_pages_are_read_and_rejects_are_queued(self):
+        table = "Rp. 100\nRp. 200\nRp. 300"
+        file, calls = self.convert([NATIVE, "", ""], [0.0, 1.0, 1.0], {2: SCAN_TEXT, 3: table})
+        self.assertEqual(calls, [[2, 3]])
+        self.assertEqual([p["tier"] for p in file["pages"]], [1, 2, 3])
+        self.assertEqual(file["pages"][2]["status"], "tier3_queued")
+        record = self.record(file)
+        self.assertEqual(record["status"], "tier3_queued")
+        queue = pipeline.queue_entries([record])
+        self.assertEqual([(e["page_key"], e["route"]) for e in queue],
+                         [("perda-kab-contoh_1_1990:p3", "escalate_hard_page")])
+
+    def test_unread_page_fails_and_office_file_is_recorded(self):
+        file, _ = self.convert([""], [1.0], {})
+        self.assertEqual(file["pages"][0]["status"], "failed")
+        office = pipeline.convert_file(entry(fmt="docx"), 1990, self.args)
+        self.assertEqual((office["status"], office["pages"]), ("unsupported", []))
+        self.assertEqual(self.record(office)["status"], "incomplete")
+
+    def test_queue_puts_hard_pages_first_and_alternates_regulations(self):
+        def record(bpk_id, routes):
+            pages = [{"page": n, "status": "tier3_queued", "quality": {"route": r, "reasons": []}}
+                     for n, r in enumerate(routes, 1)]
+            return {"bpk_id": bpk_id, "files": [{**entry(f"perda_{bpk_id}_1990"), "pages": pages}]}
+
+        hard, retry = "escalate_hard_page", "retry_contrast"
+        queue = pipeline.queue_entries([record(1, [retry, hard, hard]), record(2, [hard])])
+        self.assertEqual([e["page_key"] for e in queue],
+                         ["perda_1_1990:p2", "perda_2_1990:p1", "perda_1_1990:p3", "perda_1_1990:p1"])
+
+    def test_merge_keeps_cpu_reading_and_follows_the_guard(self):
+        ocr = "retribusi daerah kabupaten\nRp. 100\nretribusi daerah kabupaten\nRp. 200\npasar\nRp. 300"
+        table = ("<table><tr><th>Jenis</th><th>Tarif</th></tr>"
+                 "<tr><td>retribusi daerah kabupaten</td><td>Rp. 100</td></tr>"
+                 "<tr><td>retribusi daerah kabupaten</td><td>Rp. 200</td></tr>"
+                 "<tr><td>pasar</td><td>Rp. 900</td></tr></table>")
+        cases = {"needs_review": table, "reject_fallback_to_ocr": "> **Note**: I am unable to read this."}
+        for status, vlm in cases.items():
+            with self.subTest(status=status):
+                file, _ = self.convert([""], [1.0], {1: ocr})
+                self.record(file)
+                key = "perda-kab-contoh_1_1990:p1"
+                self.assertEqual(pipeline.merge_vlm(self.out, {key: vlm}, set()), 1)
+                record = pipeline.load_records(self.out)[0]
+                page = record["files"][0]["pages"][0]
+                self.assertEqual(page["vlm_guard"]["status"], status)
+                self.assertEqual(page["candidates"]["indra_tiny"]["markdown"], ocr)
+                self.assertEqual(page["candidates"]["lightonocr_2_1b"]["text"], vlm)
+                rejected = status == "reject_fallback_to_ocr"
+                self.assertEqual(page["selected_engine"], "indra_tiny" if rejected else "lightonocr_2_1b")
+                self.assertEqual(page["status"], "needs_review")
+                self.assertEqual(any("table" in b for b in page["blocks"]), not rejected)
+                self.assertEqual(record["tier_summary"]["tier3_merged"], 1)
+                self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), [])
+
+    def test_prose_wrapping_before_an_amount_is_not_a_detached_value(self):
+        prose = ("Realisasi pendapatan negara tahun anggaran sebesar\n"
+                 "Rp1.000.000 (satu juta rupiah);\nbelanja negara sebesar\nRp2.000.000 (dua juta rupiah).")
+        wrapped = pipeline.assess_page(prose, source="native", year=2017)
+        self.assertNotIn("detached_currency_values", wrapped["reasons"])
+        self.assertNotEqual(wrapped["route"], "escalate_hard_page")
+        detached = prose + "\nRp. 100.000,-\nRp. 200.000"
+        self.assertIn("detached_currency_values",
+                      pipeline.assess_page(detached, source="native", year=2017)["reasons"])
+
+    def test_vlm_blocks_drop_markup_and_keep_words(self):
+        blocks = pipeline.vlm_blocks("![image](a.png)\n# BAB I\n**Pasal 1**\njang berhak")
+        self.assertEqual([b["text"] for b in blocks], ["BAB I", "Pasal 1", "jang berhak"])
+
+
+if __name__ == "__main__":
+    unittest.main()

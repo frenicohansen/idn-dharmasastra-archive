@@ -22,6 +22,8 @@ verify-mapping = "idn_dharmasastra_archive.verify_mapping:main"
 build-release = "idn_dharmasastra_archive.build_release:main"
 convert-laws = "idn_dharmasastra_archive.convert_laws:main"
 export-law-review = "idn_dharmasastra_archive.reviewed_records:main"
+tiered-laws = "idn_dharmasastra_archive.tiered_pipeline:main"
+export-laws = "idn_dharmasastra_archive.export_corpus:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

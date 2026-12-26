@@ -108,6 +108,10 @@ Use the reviewed export for fragments whose meaning has been checked against the
 uv run export-law-review dist/transcripts/217153.json docs/examples/denpasar-review.json
 ```
 
+## Tiered conversion and export
+
+`tiered-laws` reads born-digital pages with Poppler, scanned pages with Indra tiny, and queues the hard ones for a vision-language model whose reading is cross-checked before use. `export-laws` turns the result into search/RAG JSONL and static HTML. See [the tiered pipeline](docs/tiered-pipeline.md).
+
 ## License
 
 See [LICENSE](LICENSE).
