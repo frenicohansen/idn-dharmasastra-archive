@@ -13,6 +13,7 @@ import zipfile
 from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
+from inspect import signature
 from itertools import groupby
 from pathlib import Path
 
@@ -321,6 +322,14 @@ def numeric_tokens(text: str) -> list[str]:
     return tokens
 
 
+def material_numeric_mismatch(local: str, predicted: str) -> bool:
+    def material_tokens(text: str) -> Counter[str]:
+        return Counter(token for token in numeric_tokens(text)
+                       if len(token) >= 4 or any(mark in token for mark in ".,%"))
+
+    return material_tokens(local) != material_tokens(predicted)
+
+
 def page_label(entry: dict, vlm: str, *, cer_threshold: float, token_cap_reached: bool = False) -> dict:
     indra = entry["indra_tiny"]
     guard = check_page(vlm, cpu_text(indra), token_cap_reached=token_cap_reached)
@@ -330,7 +339,7 @@ def page_label(entry: dict, vlm: str, *, cer_threshold: float, token_cap_reached
     cer = edit_distance(predicted, local) / max(1, len(predicted))
     new_table = (not any(block["label"] == "Table" for block in indra["blocks"])
                  and any(NUMBERS.search(plain(table)) for table in VLM_TABLE.findall(vlm)))
-    numeric_mismatch = numeric_tokens(local) != numeric_tokens(predicted)
+    numeric_mismatch = material_numeric_mismatch(local, predicted)
     return {
         "needs_tier3": int(cer >= cer_threshold or new_table or numeric_mismatch),
         "guard_status": guard["status"], "cer": cer, "new_numeric_table": new_table,
@@ -398,21 +407,19 @@ def train(args: argparse.Namespace) -> dict:
     names = list(features[0])
     rows = [[feature[key] for key in names] for feature in features]
     doc_count = len(set(groups))
-    for n_splits in range(min(5, doc_count), 1, -1):
-        folds = list(GroupKFold(n_splits=n_splits).split(rows, labels, groups))
-        if all(len({labels[i] for i in fit}) == 2 for fit, _ in folds):
-            break
-    else:
-        raise ValueError("GroupKFold needs both classes in every training split")
+    folds = list(GroupKFold(n_splits=5).split(rows, labels, groups))
+    if any(len({labels[i] for i in fit}) != 2 for fit, _ in folds):
+        raise ValueError("Five-fold GroupKFold needs both classes in every training split")
+    regularization = {"alpha": 5.0} if "alpha" in signature(LogisticRegression).parameters else {"C": 0.2}
     models = {
-        "linear": make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
+        "linear": make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, **regularization)),
         "tree_ensemble": GradientBoostingClassifier(max_depth=2, n_estimators=50, random_state=42),
     }
     metrics = {}
     for kind, model in models.items():
         probabilities = cross_val_predict(model, rows, labels, cv=folds, method="predict_proba")[:, 1]
         precision, recall, thresholds = precision_recall_curve(labels, probabilities)
-        best = max((i for i in range(len(thresholds)) if recall[i] >= 0.95),
+        best = max((i for i in range(len(thresholds)) if recall[i] >= args.min_recall),
                    key=lambda i: (precision[i], thresholds[i]))
         metrics[kind] = {"roc_auc": float(roc_auc_score(labels, probabilities)),
                          "precision": float(precision[best]), "recall": float(recall[best]),
@@ -426,7 +433,8 @@ def train(args: argparse.Namespace) -> dict:
     write_json(args.out_model, {"kind": winner, **asdict(router)})
     return {"manifest_pages": len(entries), "paired_pages": sum(statuses.values()), "guard_status": dict(statuses),
             "labeled_pages": len(labels), "positive_pages": sum(labels), "regulations": doc_count,
-            "folds": len(folds), "cer_threshold": args.cer_threshold, "cv": metrics, "winner": winner}
+            "folds": len(folds), "cer_threshold": args.cer_threshold, "min_recall": args.min_recall,
+            "cv": metrics, "winner": winner}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -449,12 +457,16 @@ def main(argv: list[str] | None = None) -> int:
     training.add_argument("--timing", type=Path)
     training.add_argument("--lm", type=Path, required=True)
     training.add_argument("--out-model", type=Path, required=True)
-    training.add_argument("--cer-threshold", type=float, default=0.05)
+    training.add_argument("--cer-threshold", type=float, default=0.08)
+    training.add_argument("--min-recall", type=float, default=0.85)
     args = parser.parse_args(argv)
     if getattr(args, "max_pages", 1) < 1 or getattr(args, "pages", 1) < 1:
         parser.error("page counts must be positive")
-    if not 0 < getattr(args, "cer_threshold", 0.05) <= 1:
-        parser.error("--cer-threshold must be in (0, 1]")
+    if args.command == "train":
+        if not 0 < args.cer_threshold <= 1:
+            parser.error("--cer-threshold must be in (0, 1]")
+        if not 0 < args.min_recall <= 1:
+            parser.error("--min-recall must be in (0, 1]")
     action = {"fit-lm": fit_lm, "sample": sample, "train": train}[args.command]
     try:
         report = action(args)

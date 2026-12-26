@@ -49,6 +49,15 @@ class RepositoryInvariantTests(unittest.TestCase):
         for name in ("id_legal_lexicon.txt", "id_legal_roots.txt"):
             self.assertGreater(len(data.joinpath(name).read_text(encoding="utf-8").split()), 100, name)
 
+    def test_router_ml_data_ships_with_the_package(self):
+        from idn_dharmasastra_archive.ocr.router_ml import DualCharLM, load_router
+
+        data = files("idn_dharmasastra_archive.ocr").joinpath("data")
+        lm = DualCharLM.from_dict(json.loads(data.joinpath("char_lm.json").read_text(encoding="utf-8")))
+        router = load_router(data.joinpath("router_model.json"))
+        self.assertGreater(lm.bits_per_char("Peraturan daerah")["min_bpc"], 0)
+        self.assertTrue(0 < router.threshold <= 1)
+
     def test_relative_markdown_links_resolve(self):
         broken = []
         for document in markdown_files():

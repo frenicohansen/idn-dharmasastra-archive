@@ -212,6 +212,18 @@ class DistillTests(unittest.TestCase):
         self.assertGreaterEqual(different_prose["cer"], 0.05)
         self.assertEqual(different_prose["needs_tier3"], 1)
 
+    def test_material_numeric_mismatch_ignores_page_numbers_and_order(self):
+        self.assertFalse(distill.material_numeric_mismatch("Page 12. Rp 50.000 in 2023", "2023 Rp 50000 page 13"))
+        for local, predicted in [
+            ("Rp 50.000", "Rp 50.800"),
+            ("2023", "2024"),
+            ("5%", "6%"),
+            ("2,5", "2,6"),
+            ("5000 5000", "5000"),
+        ]:
+            with self.subTest(local=local, predicted=predicted):
+                self.assertTrue(distill.material_numeric_mismatch(local, predicted))
+
     def test_rejected_vlm_reading_supplies_no_label(self):
         verdict = distill.page_label(scan_row(ID_TEXT), ID_TEXT + "\nNote: this image contains a law",
                                      cer_threshold=0.05)
