@@ -1,3 +1,5 @@
+/Details/361018/perda-kab-pringsewu-no-1-tahun-2026-pertanggungjawaban-pelaksanaan-anggaran-pend
+/Details/361019/perda-kab-pringsewu-no-2-tahun-2026-perubahan-anggaran-pendapatan-dan-belanja-da
 /Details/328311/perda-kab-pringsewu-no-3-tahun-2025
 /Details/328305/perda-kab-pringsewu-no-2-tahun-2025
 /Details/328278/perda-kab-pringsewu-no-1-tahun-2025
@@ -95,4 +97,4 @@
 /Details/76746/perda-kab-pringsewu-no-01-tahun-2015
 /Details/76659/perda-kab-pringsewu-no-09-tahun-2014
 #complete
-#checked 2026-12-23
+#checked 2026-12-27

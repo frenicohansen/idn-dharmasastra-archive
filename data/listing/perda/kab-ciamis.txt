@@ -373,4 +373,4 @@
 /Details/299758/perda-kab-ciamis-no-2-tahun-2000
 /Details/299753/perda-kab-ciamis-no-1-tahun-2000
 #complete
-#checked 2026-12-23
+#checked 2026-12-27

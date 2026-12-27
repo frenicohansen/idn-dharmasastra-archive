@@ -1,3 +1,9 @@
+/Details/361863/permentrans-no-9-tahun-2025-kriteria-dan-tata-cara-penilaian-serta-tata-cara-pen
+/Details/361864/permentrans-no-10-tahun-2025-pakaian-dinas-dan-atribut-pegawai-di-lingkungan-kem
+/Details/361865/permentrans-no-11-tahun-2025-rencana-strategis-kementerian-transmigrasi-tahun-20
+/Details/361868/permentrans-no-12-tahun-2025-pedoman-umum-penyaluran-bantuan-pemerintah-di-lingk
+/Details/361870/permentrans-no-13-tahun-2025-perubahan-atas-peraturan-menteri-transmigrasi-nomor
+/Details/361872/permentrans-no-14-tahun-2025-jaringan-dokumentasi-dan-informasi-hukum-kementeria
 /Details/361622/permentrans-no-2-tahun-2025-penyelenggaraan-tugas-pembantuan-bidang-transmigrasi
 /Details/361623/permentrans-no-3-tahun-2025-bentuk-pelaksanaan-penanaman-modal-dan-tata-cara-pem
 /Details/361624/permentrans-no-4-tahun-2025-organisasi-dan-tata-kerja-unit-pelaksana-teknis-di-l
@@ -16,4 +22,4 @@
 /Details/361617/permentrans-no-3-tahun-2024-tata-naskah-dinas-di-lingkungan-kementerian-transmig
 /Details/361618/permentrans-no-4-tahun-2024-klasifikasi-arsip-di-lingkungan-kementerian-transmig
 #complete
-#checked 2026-12-23
+#checked 2026-12-27

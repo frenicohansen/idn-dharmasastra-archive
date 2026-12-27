@@ -204,4 +204,4 @@
 /Details/226776/pergub-prov-bangka-belitung-no-2-tahun-2019
 /Details/226773/pergub-prov-bangka-belitung-no-1-tahun-2019
 #complete
-#checked 2026-12-23
+#checked 2026-12-27
