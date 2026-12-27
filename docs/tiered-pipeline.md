@@ -10,7 +10,7 @@
 | 2 | Scanned or suspect pages accepted by the OCR router | Indra 1.3.1 tiny on 300 DPI renders of those pages only | `auto_accepted` |
 | 3 | Pages the router rejects | queued, then LightOnOCR-2-1B | cross-checked by [`vlm_guard`](ocr-accuracy.md#cross-check-guard) |
 
-Each page keeps every raw reading under `candidates`. `selected_engine` names the reading that `markdown` and `blocks` were built from. A VLM reading never overwrites the OCR one. Records use `schema_version: 2`.
+Each page keeps every raw reading under `candidates`. `selected_engine` names the reading that `markdown` and `blocks` were built from. Views are rebuilt from the candidates at export, so a fix to how a view is built reaches old records without new OCR. A VLM reading never overwrites the OCR one. Records use `schema_version: 2`.
 The guard decides the page. `agree` selects LightOnOCR and auto-accepts. `needs_review` selects LightOnOCR and marks the page for review. `reject_fallback_to_ocr` keeps Indra tiny and marks the page for review.
 
 ## Commands
