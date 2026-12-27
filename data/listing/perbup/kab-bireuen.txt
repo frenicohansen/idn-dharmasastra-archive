@@ -188,4 +188,16 @@
 /Details/93402/perbup-kab-bireuen-no-5-tahun-2018
 /Details/107915/perbup-kab-bireuen-no-39-tahun-2018
 /Details/93396/perbup-kab-bireuen-no-56-tahun-2017
+/Details/93395/perbup-kab-bireuen-no-55-tahun-2017
+/Details/101078/perbup-kab-bireuen-no-12-tahun-2016
+/Details/101077/perbup-kab-bireuen-no-11-tahun-2016
+/Details/101072/perbup-kab-bireuen-no-9-tahun-2016
+/Details/100884/perbup-kab-bireuen-no-7-tahun-2016
+/Details/100874/perbup-kab-bireuen-no-6-tahun-2016
+/Details/100622/perbup-kab-bireuen-no-5-tahun-2016
+/Details/100620/perbup-kab-bireuen-no-1-tahun-2016
+/Details/100505/perbup-kab-bireuen-no-27-tahun-2015
+/Details/100496/perbup-kab-bireuen-no-12-tahun-2015
+/Details/100485/perbup-kab-bireuen-no-10-tahun-2015
+#complete
 #checked 2026-12-27
