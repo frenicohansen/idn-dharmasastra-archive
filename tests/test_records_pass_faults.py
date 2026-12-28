@@ -108,6 +108,8 @@ class Faults(base.Setup):
                                         base.scanned(4, queued=True)]),
                    base.make_record(2, [base.native(1), base.scanned(2)]),
                    base.make_record(3, [base.stale(1), base.scanned(2, queued=True)])]
+        done = records[1]["files"][0]["pages"][1]   # read by the second reader already: it is left alone
+        done["second_reading"] = base.second(done["candidates"]["indra_tiny"]["lines"])
         other = base.make_record(4, [base.stale(1), base.scanned(2, base.TABLE, "Table")], file_id="uu_4_2001")
         for record in (*records, other):
             record["files"][0]["sha256"] = SHA
@@ -133,7 +135,7 @@ class Faults(base.Setup):
 
     def main(self, *arguments, scan=None, work=None, colab=None):
         with patch.object(Path, "cwd", return_value=self.repo), patch.object(rp.signal, "signal"):
-            return rp.main(["--gpu-pages", str(self.gpu), "--scan", str(scan or self.scan),
+            return rp.main(["--second-model", str(self.model), "--gpu-pages", str(self.gpu), "--scan", str(scan or self.scan),
                             "--work", str(work or self.work), *map(str, arguments)], colab=colab or self.colab())
 
     def records(self, scan: Path) -> dict:
@@ -289,6 +291,75 @@ class Faults(base.Setup):
         self.assertEqual(self.main("--plan"), 0)   # a plan only reads: the repair waits for a real run
         self.assertEqual(self.state(self.scan), stale)
         self.restart()
+
+    # --- the second reading
+
+    def dying_second_reader(self, nth):
+        """A reader that is killed at its ``nth`` second reading, after it has made some and before any outcome is written."""
+        count = itertools.count(1)
+
+        def during(number):
+            if next(count) == nth:
+                die()
+        return lambda: patch.object(self, "reader", lambda spec: base.fake_reader(spec, during_second=during))
+
+    def test_killed_during_the_second_reading(self):
+        self.assertGreaterEqual(sum(len(page.get("second_reading", {}).get("lines", {}))
+                                    for record in self.expected["records"].values()
+                                    for page in record["files"][0]["pages"]), 3, "the cases below need second readings")
+        for lanes in ((), ("--lanes", 1)):
+            for nth in (1, 2, 3):
+                with self.subTest(lanes=lanes, nth=nth):
+                    self.reset()
+                    self.kill(self.dying_second_reader(nth), *lanes)
+                    self.assertEqual(self.records(self.scan), self.old)   # an outcome is applied whole or not at all
+                    self.assertTrue(self.leftovers() or lanes, "the kill left no scratch, so the case proves nothing")
+                    self.restart(*lanes)
+
+    def test_the_second_readings_of_the_undisturbed_run_are_beside_the_readings_and_are_not_repeated(self):
+        for key, record in self.expected["records"].items():
+            for old, new in zip(self.old[key]["files"][0]["pages"], record["files"][0]["pages"]):
+                if new["status"] == "auto_accepted" and new["selected_engine"] == "indra_tiny":
+                    self.assertIn("second_reading", new, f"{key} page {new['page']}")
+                if "second_reading" in old:
+                    self.assertEqual(new["second_reading"], old["second_reading"])
+        self.assertEqual(self.main(), 0)
+        self.assertEqual(self.state(self.scan), self.expected)
+        self.fetches.clear()
+        self.assertEqual(self.main(), 0)
+        self.assertEqual(self.fetches, [])
+
+    def test_a_missing_or_wrong_model_file_stops_the_run_before_it_fetches_or_changes_anything(self):
+        wrong = self.base / "wrong.onnx"
+        wrong.write_bytes(b"not the model")
+        for name, path in (("missing", self.base / "nothing.onnx"), ("wrong", wrong)):
+            for lanes in ((), ("--lanes", 1)):
+                with self.subTest(name, lanes=lanes):
+                    with self.assertRaises(SystemExit) as stop:
+                        self.main("--second-model", path, *lanes)
+                    self.assertEqual(stop.exception.code, rp.EXIT_MODEL)
+                    self.assertEqual(self.records(self.scan), self.old)
+                    self.assertEqual(self.fetches, [])
+                    self.assertEqual(self.leftovers(), [])
+                    self.assertEqual(self.colab().sessions, set())
+        self.restart()   # and with the model it does the whole job
+
+    def test_a_model_that_is_damaged_after_the_start_leaves_the_records_alone_and_the_next_run_finishes(self):
+        """The model is checked again where it is read, so a file that changes under the run is not used."""
+        real = rp.second_reader.verify_model
+
+        def damaged(model, sha256=None):
+            if "remote" in str(model):
+                raise ValueError(f"{model} is not the pinned model: sha256 0")
+            return real(model, sha256)
+        with patch.object(rp.second_reader, "verify_model", damaged):
+            self.main("--lanes", 1)
+        self.assertEqual(self.records(self.scan), self.old)
+        self.assertTrue(self.failures(), "the lane's refusal must be on the ledger of failures")
+        self.assertEqual(self.colab().sessions, set())
+        self.assertEqual(self.leftovers(), [])
+        self.main("--retry", "--lanes", 1)
+        self.assertEqual(self.state(self.scan), self.expected)
 
     # --- the Colab driver is killed
 

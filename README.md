@@ -168,4 +168,7 @@ Before you rely on it:
 
 ## License
 
-See [LICENSE](LICENSE).
+- **Code** (everything outside `data/`): [Apache-2.0](LICENSE).
+- **Data** (`data/`, such as the mapping files): [CC0 1.0](data/LICENSE).
+
+The regulations themselves are not covered by copyright (Law 28/2014 on Copyright, Article 42).

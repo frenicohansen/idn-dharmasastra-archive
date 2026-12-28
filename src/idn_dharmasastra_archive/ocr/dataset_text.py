@@ -975,7 +975,9 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
         if page["status"] in ("needs_review", "tier3_queued"):
             why.append("reader_check")
         second = page.get("second_reading") or {}
-        differing = disagreements(page["lines"], second.get("lines", {})) if second else []
+        indra = page["candidates"].get("indra_tiny") or {}   # its line indexes are those of the raw reading
+        differing = (disagreements(indra["lines"], second["lines"])
+                     if second and page["selected_engine"] == "indra_tiny" and indra.get("lines") else [])
         if differing:   # two readers read other numbers on a line; neither reading is changed
             why.append("two_readers_disagree_on_a_number")
         quality = QUALITY.get(page["status"]) if source[n] else None

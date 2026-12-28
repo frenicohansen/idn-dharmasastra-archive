@@ -1,10 +1,13 @@
 import copy
 import fcntl
+import hashlib
 import io
 import json
 import shutil
+import sys
 import tarfile
 import tempfile
+import types
 import unittest
 import zipfile
 from pathlib import Path
@@ -14,6 +17,7 @@ from idn_dharmasastra_archive.ocr import archive_run as archive
 from idn_dharmasastra_archive.ocr import colab_run as colab
 from idn_dharmasastra_archive.ocr import page_facts
 from idn_dharmasastra_archive.ocr import records_pass as rp
+from idn_dharmasastra_archive.ocr import second_reader
 from idn_dharmasastra_archive.ocr import tiered
 from idn_dharmasastra_archive.ocr.router_ml import load_packaged_router
 from idn_dharmasastra_archive.ocr.state import StateStore
@@ -32,7 +36,9 @@ RULED = {"status": "needs_review", "dpi": 300, "tables": [{"box": [0, 0, 9, 9], 
 
 
 def reading(text, label="Text"):
-    return {"markdown": text, "lines": [{"text": line, "conf": 0.99} for line in text.splitlines()],
+    return {"markdown": text,
+            "lines": [{"text": line, "conf": 0.99, "box": [10, 50 * n, 500, 50 * n + 40]}
+                      for n, line in enumerate(text.splitlines())],
             "blocks": [{"label": label, "text": text, "bbox": [0, 0, 100, 100]}]}
 
 
@@ -77,7 +83,19 @@ def make_record(bpk_id, pages, file_id=None, with_facts=True):
     return record
 
 
-def fake_reader(spec_file, *, fail=(), abstain=(), image_body=()):
+MODEL = b"a stand-in for the second reader's model"
+SECOND_MODEL = hashlib.sha256(MODEL).hexdigest()
+
+
+def second(lines, text=lambda line: line["text"]):
+    """What the second reader gives for ``lines`` (the stored lines of an Indra reading): the lines with numbers."""
+    return {"engine": second_reader.ENGINE, "model_sha256": second_reader.MODEL_SHA256,
+            "lines": {str(n): {"text": text(line), "conf": 0.9} for n, line in enumerate(lines)
+                      if second_reader.wants_second_reading(line["text"])}}
+
+
+def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=lambda line: line["text"],
+                during_second=lambda number: None, second_fail=()):
     """Stand in for the reader: a plausible result for every job the spec asks for."""
     spec = json.loads(Path(spec_file).read_text())
     out = Path(spec["out"])
@@ -95,6 +113,12 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=()):
                     continue
                 if job["indra"] or (job["flag"] and number in image_body):
                     got["indra"][number] = reading(TABLE if number == 4 else SCAN, "Table" if number == 4 else "Text")
+                if spec.get("second_model") and number in second_fail and (job["second"] or number in got["indra"]):
+                    got["errors"].append(f"{file_id} page {number}: second reading failed: boom")
+                elif spec.get("second_model") and (job["second"] or number in got["indra"]):
+                    during_second(number)
+                    got["second"][number] = second(got["indra"][number]["lines"] if number in got["indra"]
+                                                   else job["lines"], second_text)
                 if job["facts"]:
                     got["facts"][number] = facts(ink_layer=0.5 if number in image_body else 0.0)
                 if job["saved"] is not None:
@@ -121,9 +145,13 @@ class Setup(unittest.TestCase):
         self.fetches = []
         self.pdf = self.base / "original.pdf"
         self.pdf.write_bytes(b"%PDF")
+        self.model = self.base / "models" / second_reader.MODEL_NAME
+        self.model.parent.mkdir()
+        self.model.write_bytes(MODEL)
         self.missing = set()
         self.reader = fake_reader
-        for patcher in (patch.object(archive, "source_file", self.fetch), patch.object(archive, "SCRATCH_BYTES", 1),
+        for patcher in (patch.object(archive, "source_file", self.fetch),
+                        patch.object(second_reader, "MODEL_SHA256", SECOND_MODEL), patch.object(archive, "SCRATCH_BYTES", 1),
                         patch.object(archive, "MIN_FREE_BYTES", 0), patch.object(archive, "OUTAGE_WAITS", ()),
                         patch.object(archive.Run, "reachable", return_value=True),
                         patch.object(archive.Run, "execute", self.execute),
@@ -222,18 +250,20 @@ class PlanTests(Setup):
         self.assertEqual(set(work["pp_1_2001_2"]["entry"]), {"id", "format", "sha256", "archive_url"})
 
     def test_what_is_left_after_an_outcome(self):
-        work = {"f": {"entry": {}, "facts": [1, 7], "indra": [1, 2], "tables": [3, 4], "gpu": [5, 6]}}
-        got = {"f": {**rp.empty_outcome(), "indra": {1: {}}, "ruled": {3: None}, "png": {6}, "facts": {1: {}}}}
+        work = {"f": {"entry": {}, "facts": [1, 7], "indra": [1, 2], "tables": [3, 4], "gpu": [5, 6],
+                      "second": [8, 9]}}
+        got = {"f": {**rp.empty_outcome(), "indra": {1: {}}, "ruled": {3: None}, "png": {6}, "facts": {1: {}},
+                     "second": {8: {}}}}
         self.assertEqual(rp.remaining(work, got),
-                         {"f": {"entry": {}, "facts": [7], "indra": [2], "tables": [4], "gpu": [5]}})
+                         {"f": {"entry": {}, "facts": [7], "indra": [2], "tables": [4], "gpu": [5], "second": [9]}})
         full = {"f": {**rp.empty_outcome(), "indra": {1: {}, 2: {}}, "ruled": {3: None, 4: None}, "png": {5, 6},
-                      "facts": {1: {}, 7: {}}}}
+                      "facts": {1: {}, 7: {}}, "second": {8: {}, 9: {}}}}
         self.assertIsNone(rp.remaining(work, full))
 
 
 class OutcomeTests(unittest.TestCase):
     def work(self):
-        return {"f": {"entry": {}, "facts": [1, 4], "indra": [1], "tables": [2], "gpu": [3]}}
+        return {"f": {"entry": {}, "facts": [1, 4], "indra": [1], "tables": [2], "gpu": [3], "second": [5]}}
 
     def outcome(self, **changes):
         got = {**rp.empty_outcome(), "indra": {1: reading(SCAN)}, "ruled": {2: RULED}, "png": {3},
@@ -465,6 +495,10 @@ class LaneTests(Setup):
             with tarfile.open(remote / "unit.tgz") as tar:
                 tar.extractall(remote / "r", filter="data")
                 self.unit_members = tar.getnames()
+            model = self.base / "models" / second_reader.MODEL_NAME   # what the code bundle brings
+            if model.is_file():
+                (remote / "r/models").mkdir(exist_ok=True)
+                shutil.copy(model, remote / "r/models" / model.name)
             code = rp.remote(remote / "r/unit.json", remote / "result.tgz", remote / "scratch")
             if self.garble:
                 (remote / "result.tgz").write_bytes(self.garble)
@@ -476,7 +510,7 @@ class LaneTests(Setup):
 
     def lane_run(self, directory, gpu):
         fake = self.FakePassColab(self.base)
-        run = self.runner(gpu=gpu)
+        run = self.runner(gpu=gpu, second_model=self.model)
         batches = list(run.plan({}, set()))
         plan = iter(batches)
         run.plan = lambda index, held: plan
@@ -496,7 +530,7 @@ class LaneTests(Setup):
         self.write("lane", *self.records())
         shutil.copytree(self.scan / "lane", self.base / "lane-input")
         shutil.rmtree(self.scan / "lane")
-        self.go(self.runner(gpu=gpu))
+        self.go(self.runner(gpu=gpu, second_model=self.model))
         local = {n: self.read("local", n) for n in (1, 2)}
         local_bundles = sorted(path.name for path in (self.scan / "records-pass/gpu-bundles").glob("*.zip"))
         shutil.rmtree(self.scan / "local")
@@ -541,7 +575,7 @@ class LaneTests(Setup):
         return path
 
     def test_a_result_with_anything_unexpected_is_refused_whole(self):
-        wanted = {1: {"f": {"entry": {}, "facts": [1], "indra": [1], "tables": [], "gpu": [3]}}}
+        wanted = {1: {"f": {"entry": {}, "facts": [1], "indra": [1], "tables": [], "gpu": [3], "second": []}}}
         good = json.dumps(rp.outcome_to_json({"f": {**rp.empty_outcome(), "indra": {1: reading(SCAN)},
                                                     "facts": {1: facts()}, "png": {3}}})).encode()
         failures = b"[]"
@@ -562,6 +596,171 @@ class LaneTests(Setup):
             rp.read_pass_result(self.base / "missing.tgz", wanted, self.base / "other")
 
 
+class SecondTests(Setup):
+    """The second reading of the lines that hold numbers, beside the Indra readings."""
+
+    def setUp(self):
+        super().setUp()
+        self.record = make_record(1, [native(1), stale(2), scanned(3, TABLE, "Table"), scanned(4, queued=True)])
+        self.quiet = make_record(2, [native(1), scanned(2)])
+        self.write("pp", self.record, self.quiet)
+
+    def sha(self):
+        return second_reader.verify_model(self.model)
+
+    def pages(self, bpk_id=1):
+        return self.read("pp", bpk_id)["files"][0]["pages"]
+
+    def test_pages_whose_text_is_an_indra_reading_without_a_second_reading_by_this_model_are_planned(self):
+        done, other, nobox = scanned(2), scanned(3), scanned(4)
+        done["second_reading"] = second(done["candidates"]["indra_tiny"]["lines"])
+        other["second_reading"] = {**second(other["candidates"]["indra_tiny"]["lines"]), "model_sha256": "0" * 64}
+        for line in nobox["candidates"]["indra_tiny"]["lines"]:
+            del line["box"]
+        record = make_record(1, [native(1), done, other, nobox, scanned(5, queued=True), scanned(6)])
+        record["files"][0]["pages"][5]["status"] = "needs_review"
+        work = rp.plan_record(record, set(), set(), self.sha())
+        self.assertEqual(work["pp_1_2001"]["second"], [3, 6])
+        self.assertNotIn("second", json.dumps(rp.plan_record(record, set(), set()) or {}).replace('"second": []', ""))
+        record["files"][0]["pages"][2]["second_reading"]["model_sha256"] = self.sha()
+        self.assertEqual(rp.plan_record(record, set(), set(), self.sha())["pp_1_2001"]["second"], [6])
+
+    def test_the_jobs_of_a_page_carry_its_lines(self):
+        work = rp.plan_record(self.record, set(), set(), self.sha())
+        run = self.runner(second_model=self.model)
+        info = run.page_info(rp.Regulation(1, "pp/regulations/1.json", "pp", 2001, None), work)
+        jobs = rp.page_jobs(work["pp_1_2001"], info["pp_1_2001"])
+        self.assertTrue(jobs["3"]["second"])
+        self.assertEqual([line["text"] for line in jobs["3"]["lines"]],
+                         [line["text"] for line in self.record["files"][0]["pages"][2]["candidates"]["indra_tiny"]["lines"]])
+        self.assertTrue(all(set(line) == {"text", "box"} for line in jobs["3"]["lines"]))
+        self.assertFalse(jobs["2"]["second"])
+        self.assertIsNone(jobs["2"]["lines"])
+
+    def test_an_outcome_may_hold_second_readings_for_planned_pages_and_pages_read_in_the_same_visit(self):
+        work = {"f": {"entry": {}, "facts": [], "indra": [1], "tables": [], "gpu": [], "second": [5]}}
+        lines = reading(SCAN)["lines"]
+        got = {"f": {**rp.empty_outcome(), "indra": {1: reading(SCAN)}, "second": {1: second(lines), 5: second(lines)}}}
+        rp.check_outcome(work, got)
+        for bad in ({9: second(lines)}, {5: {**second(lines), "model_sha256": "0" * 64}}, {5: {**second(lines), "engine": "x"}},
+                    {5: {"engine": second_reader.ENGINE, "model_sha256": second_reader.MODEL_SHA256,
+                         "lines": {"x": {"text": "1", "conf": 1}}}}, {5: None}):
+            with self.assertRaises(ValueError, msg=bad):
+                rp.check_outcome(work, {"f": {**got["f"], "second": bad}})
+        self.assertEqual(rp.outcome_from_json(json.loads(json.dumps(rp.outcome_to_json(got)))), got)
+
+    def test_a_second_reading_is_added_beside_every_reading_and_changes_none(self):
+        before = self.read("pp", 1)
+        self.go(self.runner(gpu=["pp_1_2001:p4"], second_model=self.model))
+        after = self.read("pp", 1)
+        for old, new in zip(before["files"][0]["pages"], after["files"][0]["pages"]):
+            for engine, saved in old["candidates"].items():
+                self.assertEqual(new["candidates"][engine], saved)
+            self.assertEqual({k: v for k, v in new.items() if k not in ("second_reading", "candidates", "markdown", "lines",
+                                                                       "blocks", "status", "tier", "selected_engine",
+                                                                       "quality", "ruled_tables")},
+                             {k: v for k, v in old.items() if k not in ("second_reading", "candidates", "markdown", "lines",
+                                                                       "blocks", "status", "tier", "selected_engine",
+                                                                       "quality", "ruled_tables")})
+        pages = {page["page"]: page for page in after["files"][0]["pages"]}
+        for number in (2, 3):   # 2 was read by Indra in this pass, 3 had its reading
+            reading_of = pages[number]["second_reading"]
+            self.assertEqual((reading_of["engine"], reading_of["model_sha256"]), (second_reader.ENGINE, self.sha()))
+            self.assertEqual(set(reading_of["lines"]), {"0"})
+        self.assertNotIn("second_reading", pages[1])
+        self.assertNotIn("second_reading", pages[4])   # queued for Tier 3: its text will come from the VLM
+        self.assertEqual(pages[2]["candidates"]["indra_tiny"]["lines"][0]["text"], "Pasal 2")
+        self.assertEqual(self.read("pp", 2)["files"][0]["pages"][1]["second_reading"]["lines"], {"0": {"text": "Pasal 2", "conf": 0.9}})
+
+    def test_a_second_run_reads_nothing_and_another_model_is_read_again(self):
+        self.go(self.runner(second_model=self.model))
+        self.fetches.clear()
+        self.go(self.runner(second_model=self.model))
+        self.assertEqual(self.fetches, [])
+        record = self.read("pp", 2)
+        record["files"][0]["pages"][1]["second_reading"]["model_sha256"] = "0" * 64
+        (self.scan / "pp/regulations/2.json").write_text(json.dumps(record))
+        self.go(self.runner(second_model=self.model))
+        self.assertEqual(self.fetches, ["pp_2_2001"])
+        self.assertEqual(self.pages(2)[1]["second_reading"]["model_sha256"], self.sha())
+
+    def test_the_job_is_left_out_without_a_model(self):
+        self.go(self.runner())
+        self.assertTrue(all("second_reading" not in page for page in self.pages()))
+        self.assertEqual(self.fetches, ["pp_1_2001"])
+
+    def test_a_second_reading_that_fails_costs_nothing_else_and_is_tried_again(self):
+        self.reader = lambda spec: fake_reader(spec, second_fail=(3,))
+        run = self.runner(second_model=self.model)
+        self.go(run)
+        pages = {page["page"]: page for page in self.pages()}
+        self.assertIn("pdf_facts_v1", pages[3])
+        self.assertNotIn("second_reading", pages[3])   # planned, failed: the regulation stays on the list
+        self.assertIn("indra_tiny", pages[2]["candidates"])   # the Indra page read in the same visit is kept
+        self.assertEqual(set(run.attempts()), {1})
+        self.assertIn("second_reading", self.pages(2)[1])
+        self.reader = fake_reader
+        self.fetches.clear()
+        again = self.runner(second_model=self.model)
+        again.db.execute("DELETE FROM failures")   # what --retry does
+        self.go(again)
+        self.assertIn("second_reading", {page["page"]: page for page in self.pages()}[3])
+        self.assertEqual(self.fetches, ["pp_1_2001"])
+
+    def test_the_text_a_second_reader_gives_never_replaces_the_stored_text(self):
+        self.reader = lambda spec: fake_reader(spec, second_text=lambda line: line["text"].replace("2", "7"))
+        self.go(self.runner(second_model=self.model))
+        page = self.pages(2)[1]
+        self.assertEqual(page["second_reading"]["lines"]["0"]["text"], "Pasal 7")
+        self.assertEqual(page["candidates"]["indra_tiny"]["lines"][0]["text"], "Pasal 2")
+        self.assertEqual(page["lines"][0]["text"], "Pasal 2")
+        self.assertIn("Pasal 2", page["markdown"])
+
+    def test_loading_the_second_reader_first_does_not_hide_the_other_engines(self):
+        """Found by a real run: a reader process that made a second reading before an Indra reading had no Indra."""
+        class Loaded:
+            ocr = "ruled"
+
+        fakes = types.SimpleNamespace(__version__=rp.INDRA_VERSION, load=lambda **options: Loaded(),
+                                      setNumThreads=lambda n: None)
+        with patch.dict(rp._engines, clear=True), patch.dict(sys.modules, {"cv2": fakes, "indra_ocr": fakes}), \
+                patch.object(second_reader, "SecondReader", lambda path, threads: ("second", str(path), threads)):
+            self.assertEqual(rp.second_engine("m.onnx"), ("second", "m.onnx", 2))
+            self.assertEqual(set(rp.engines()), {"second", "read", "ruled"})
+
+    def unit(self, directory):
+        run = self.runner(second_model=self.model)
+        batches = list(run.plan({}, set()))
+        members = [reg for _, _, group in batches for reg in group]
+        items = [{"reg": rp.asdict(reg), "work": run.works[reg.bpk_id], "info": run.page_info(reg, run.works[reg.bpk_id])}
+                 for reg in members]
+        directory.mkdir(parents=True)
+        (directory / "unit.json").write_text(json.dumps(items))
+        return directory / "unit.json"
+
+    def test_a_session_without_the_pinned_model_does_nothing_and_says_so(self):
+        for name, put in (("missing", None), ("other file", b"another model")):
+            with self.subTest(name):
+                shutil.rmtree(self.base / "lane", ignore_errors=True)
+                unit = self.unit(self.base / "lane")
+                if put:
+                    (unit.parent / "models").mkdir()
+                    (unit.parent / "models" / second_reader.MODEL_NAME).write_bytes(put)
+                self.fetches.clear()
+                self.assertEqual(rp.remote(unit, self.base / "lane-result.tgz", self.base / "lane-scratch"), rp.EXIT_MODEL)
+                self.assertFalse((self.base / "lane-result.tgz").exists())
+                self.assertEqual(self.fetches, [])
+
+    def test_the_session_reads_with_the_model_that_came_with_the_code(self):
+        unit = self.unit(self.base / "lane")
+        (unit.parent / "models").mkdir()
+        shutil.copy(self.model, unit.parent / "models" / second_reader.MODEL_NAME)
+        self.assertEqual(rp.remote(unit, self.base / "lane-result.tgz", self.base / "lane-scratch"), 0)
+        with tarfile.open(self.base / "lane-result.tgz") as tar:
+            outcome = json.loads(tar.extractfile("results/1.json").read())
+        self.assertEqual(sorted(outcome["pp_1_2001"]["second"]), ["2", "3"])   # one read now, one read before
+
+
 class CommandTests(Setup):
     def test_lanes_do_the_whole_job_from_the_command(self):
         self.write("pp", make_record(1, [native(1), stale(2), scanned(3, queued=True)]))
@@ -569,12 +768,56 @@ class CommandTests(Setup):
         listing.write_text(json.dumps(["pp_1_2001:p3"]))
         fake = LaneTests.FakePassColab(self.base)
         with patch.object(Path, "cwd", return_value=self.repo), patch.object(rp.signal, "signal"):
-            code = rp.main(["--lanes", "1", "--gpu-pages", str(listing), "--scan", str(self.scan),
+            code = rp.main(["--second-model", str(self.model), "--lanes", "1", "--gpu-pages", str(listing), "--scan", str(self.scan),
                             "--work", str(self.work)], colab=fake)
         self.assertEqual(code, 0)
         self.assertIn("indra_tiny", self.read("pp", 1)["files"][0]["pages"][1]["candidates"])
         self.assertEqual(len(list((self.scan / "records-pass/gpu-bundles").glob("*.zip"))), 1)
         self.assertEqual(fake.sessions, set())
+
+    def run_main(self, *arguments):
+        with patch.object(Path, "cwd", return_value=self.repo), patch.object(rp.signal, "signal"):
+            return rp.main(["--scan", str(self.scan), "--work", str(self.work), *map(str, arguments)],
+                           colab=LaneTests.FakePassColab(self.base))
+
+    def test_a_missing_or_other_model_stops_the_run_before_anything_is_fetched(self):
+        self.write("pp", make_record(1, [native(1), stale(2), scanned(3)]))
+        before = (self.scan / "pp/regulations/1.json").read_bytes()
+        other = self.base / "other.onnx"
+        other.write_bytes(b"not the model")
+        for name, arguments in (("missing", ["--second-model", self.base / "nothing.onnx"]),
+                                ("other file", ["--second-model", other]), ("default place", [])):
+            for extra in ((), ("--plan",), ("--lanes", 1)):
+                with self.subTest(name, extra=extra), self.assertRaises(SystemExit) as stop:
+                    self.run_main(*arguments, *extra)
+                self.assertEqual(stop.exception.code, rp.EXIT_MODEL)
+                self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)
+                self.assertEqual(self.fetches, [])
+        self.assertEqual(self.run_main("--no-second-reading"), 0)
+        self.assertNotIn("second_reading", json.dumps(self.read("pp", 1)))
+
+    def test_the_default_place_of_the_model_is_beside_the_records(self):
+        self.write("pp", make_record(1, [native(1), scanned(2)]))
+        (self.scan / "models").mkdir()
+        shutil.copy(self.model, self.scan / "models" / second_reader.MODEL_NAME)
+        self.assertEqual(self.run_main(), 0)
+        self.assertIn("second_reading", self.read("pp", 1)["files"][0]["pages"][1])
+
+    def test_the_model_goes_to_the_lane_with_the_code_and_only_when_it_is_used(self):
+        self.write("pp", make_record(1, [native(1), stale(2), scanned(3)]))
+        bundles = []
+        real = colab.build_code_bundle
+
+        def spy(repo, target, extra=None):
+            real(repo, target, extra)
+            with tarfile.open(target) as tar:
+                bundles.append({name: tar.extractfile(name).read() for name in tar.getnames() if name.startswith("models/")})
+        with patch.object(colab, "build_code_bundle", spy):
+            self.assertEqual(self.run_main("--second-model", self.model, "--lanes", 1), 0)
+            self.write("uu", make_record(3, [stale(1)], file_id="uu_3_2001"))
+            self.assertEqual(self.run_main("--no-second-reading", "--lanes", 1), 0)
+        self.assertEqual(bundles, [{f"models/{second_reader.MODEL_NAME}": MODEL}, {}])
+        self.assertIn("second_reading", self.read("pp", 1)["files"][0]["pages"][2])
 
     def test_a_regulation_too_big_for_a_lane_is_left_for_a_local_run(self):
         (self.repo / "data/mapping/pp/2001").mkdir(parents=True)
@@ -585,7 +828,7 @@ class CommandTests(Setup):
         before = (self.scan / "pp/regulations/1.json").read_bytes()
         fake = LaneTests.FakePassColab(self.base)
         with patch.object(Path, "cwd", return_value=self.repo), patch.object(rp.signal, "signal"):
-            rp.main(["--lanes", "1", "--scan", str(self.scan), "--work", str(self.work)], colab=fake)
+            rp.main(["--second-model", str(self.model), "--lanes", "1", "--scan", str(self.scan), "--work", str(self.work)], colab=fake)
         self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)
         self.assertEqual(self.fetches, [])
 
@@ -595,15 +838,15 @@ class CommandTests(Setup):
             with (self.scan / "archive" / name).open("a") as held:
                 fcntl.flock(held, fcntl.LOCK_EX)
                 with self.assertRaises(SystemExit), patch.object(Path, "cwd", return_value=self.repo):
-                    rp.main(["--scan", str(self.scan), "--work", str(self.work)])
+                    rp.main(["--second-model", str(self.model), "--scan", str(self.scan), "--work", str(self.work)])
 
     def test_plan_prints_the_work_and_writes_nothing(self):
         self.write("pp", make_record(1, [native(1), stale(2)]))
         before = (self.scan / "pp/regulations/1.json").read_bytes()
         with patch.object(Path, "cwd", return_value=self.repo), patch("builtins.print"), \
                 patch.object(rp, "log") as log:
-            self.assertEqual(rp.main(["--plan", "--scan", str(self.scan), "--work", str(self.work)]), 0)
-        self.assertIn("1 regulations, 1 PDFs, 0 pages for facts, 1 Indra pages, 0 table pages, 0 GPU renders",
+            self.assertEqual(rp.main(["--plan", "--second-model", str(self.model), "--scan", str(self.scan), "--work", str(self.work)]), 0)
+        self.assertIn("1 regulations, 1 PDFs, 0 pages for facts, 1 Indra pages, 0 table pages, 0 second readings, 0 GPU renders",
                       log.call_args_list[0][0][0])
         self.assertEqual(self.fetches, [])
         self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)

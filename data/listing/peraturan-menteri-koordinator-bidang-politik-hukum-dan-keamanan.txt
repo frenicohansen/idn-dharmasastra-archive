@@ -56,17 +56,17 @@
 /Details/169867/permenko-polhukam-no-10-tahun-2013
 /Details/169866/permenko-polhukam-no-9-tahun-2013
 /Details/169865/permenko-polhukam-no-7-tahun-2013
-/Details/169888/permenko-polhukam-no-per-15menkopolhukam12201 invalid-id
-/Details/169885/permenko-polhukam-no-per-03menkopolhukam72012 invalid-id
-/Details/169886/permenko-polhukam-no-per-04menkopolhukam72012 invalid-id
-/Details/169887/permenko-polhukam-no-per-05menkopolhukam72012 invalid-id
-/Details/169734/permenko-polhukam-no-per---02menkopolhukam082 invalid-id
-/Details/169736/permenko-polhukam-no-per-04menkopolhukam10201 invalid-id
-/Details/169735/permenko-polhukam-no-per-03menkopolhukam08201 invalid-id
-/Details/169737/permenko-polhukam-no-per-6menkopolhukam112011 invalid-id
-/Details/169738/permenko-polhukam-no-per-07menkopolhukam12201 invalid-id
-/Details/169728/permenko-polhukam-no-per-401menkopolhukam1220 invalid-id
-/Details/169727/permenko-polhukam-no-per-400menkopolhukam1220 invalid-id
-/Details/169726/permenko-polhukam-no-per-53menkopolhukam22010 invalid-id
+/Details/169888/permenko-polhukam-no-per-15menkopolhukam12201
+/Details/169885/permenko-polhukam-no-per-03menkopolhukam72012
+/Details/169886/permenko-polhukam-no-per-04menkopolhukam72012
+/Details/169887/permenko-polhukam-no-per-05menkopolhukam72012
+/Details/169734/permenko-polhukam-no-per---02menkopolhukam082
+/Details/169736/permenko-polhukam-no-per-04menkopolhukam10201
+/Details/169735/permenko-polhukam-no-per-03menkopolhukam08201
+/Details/169737/permenko-polhukam-no-per-6menkopolhukam112011
+/Details/169738/permenko-polhukam-no-per-07menkopolhukam12201
+/Details/169728/permenko-polhukam-no-per-401menkopolhukam1220
+/Details/169727/permenko-polhukam-no-per-400menkopolhukam1220
+/Details/169726/permenko-polhukam-no-per-53menkopolhukam22010
 #complete
 #checked 2026-12-28
