@@ -11,7 +11,7 @@
 | 3 | Pages the router rejects | queued, then LightOnOCR-2-1B | cross-checked by [`vlm_guard`](ocr-accuracy.md#cross-check-guard) |
 
 Each page keeps every raw reading under `candidates`. `selected_engine` names the reading that `markdown` and `blocks` were built from. Views are rebuilt from the candidates at export, so a fix to how a view is built reaches old records without new OCR. A VLM reading never overwrites the OCR one. Records use `schema_version: 2`.
-The guard decides the page. `agree` selects LightOnOCR and auto-accepts. `needs_review` selects LightOnOCR and marks the page for review. `reject_fallback_to_ocr` keeps Indra tiny and marks the page for review.
+The guard decides the page. `agree` selects LightOnOCR and auto-accepts. A page cut by the runner's loop stop is always rejected. `needs_review` selects LightOnOCR and marks the page for review. `reject_fallback_to_ocr` keeps Indra tiny and marks the page for review.
 
 ## Commands
 
@@ -41,17 +41,22 @@ uv run tiered-laws local ... --export-tier3-bundle /tmp/bundle.zip --jenis perda
 
 `--workers N` converts N regulations at once (default 2 on 4 or more cores, else 1). Each worker owns one warm Indra tiny process with `--cores` threads (default 2). Page reads, Poppler calls, `--fetch` downloads and bundle renders all run N wide. If a warm worker cannot start or dies, its pages go through one cold `indra-ocr` process, which returns the same readings. A custom `--indra` executable always takes the cold path.
 
-Read the bundle on a Colab T4. Use your own session name and stop only that session.
+Read the bundle on a Colab T4 with vLLM. Use your own session name and stop only that session.
 
 ```bash
 colab new --gpu T4 -s ocr-pilot-t3
 colab upload /tmp/bundle.zip /content/tier3_bundle.zip -s ocr-pilot-t3
-colab exec -s ocr-pilot-t3 --timeout 900 -f scripts/colab_tier3_runner.py
+colab upload scripts/colab_tier3_runner.py /content/colab_tier3_runner.py -s ocr-pilot-t3
+colab exec -s ocr-pilot-t3 --timeout 900 -f scripts/colab_tier3_runner.py   # repeat until it prints DONE
 colab download /content/tier3_vlm_predictions.zip /tmp/predictions.zip -s ocr-pilot-t3
 colab stop -s ocr-pilot-t3
 ```
 
-The runner pins the LightOnOCR-2-1B checkpoint and uses float32 (float16 decodes every token to `!` on a T4), batch size 1 (batch 2 was 21% slower per page and batch 4 ran out of memory), a 1540 px longest side and greedy decoding. It checkpoints every 5 pages and skips finished pages on rerun. Pass `--timeout 900` because the 30 second default is too short for installs and weight downloads. Do not wrap `colab exec` in a shorter shell timeout: it stops the client, not the work.
+The first `exec` starts the reader as a detached process and waits up to 14 minutes. Run the same command again while it prints `PENDING`; each call only waits and reports, so a dropped client does not stop the work. The runner installs `vllm==0.36.0`, pins the LightOnOCR-2-1B checkpoint, uses float32 (float16 decodes every token to `!` on a T4), a 1540 px longest side, greedy decoding, 4096 tokens and no repetition penalty (it would change legal text). vLLM batches the pages of a chunk itself. It reads 20 pages per chunk and checkpoints after each one, and a rerun skips finished pages. A rerun never mixes dtypes. To try bfloat16 on an L4, write `bfloat16` into `/content/tier3_dtype` before the first call; that is not measured, and an L4 was never granted in 10 probes. Always pass `--timeout 900`: the 30 second default is too short for the install and the weight download. Do not wrap `colab exec` in a shorter shell timeout: it stops the client, not the work.
+
+On a T4 this measured 13.5 s per page after a start-up of about 4.8 minutes (install 42 s, model load 189 s, image preparation 43 s), against 45.6 s per page for transformers at batch size 1. That is about 50 compute units per 10,000 pages at 1.32 CU/h, against 167. The text matched the transformers reading on 32 of 35 pages and the table cells were identical (325 of 396). See [OCR accuracy](ocr-accuracy.md#lightonocr-on-vllm).
+
+A looping read is cut. A page that did not end on its own (token cap, or vLLM's repeat stop) is checked for one unit repeated 8 times with digits ignored, outside tables, and cut 40 tokens after the first copy completes. `vlm_timing.json` records it as `loop_stopped` beside `token_cap_reached`, and `merge-vlm --timing` passes it to the guard, which rejects the page. A page vLLM cut that this check does not confirm is read again without the stop. A page that ended on its own is never cut, so a column of identical lines is safe.
 
 ```bash
 unzip /tmp/predictions.zip -d /tmp/predictions
