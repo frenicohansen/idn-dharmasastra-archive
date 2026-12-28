@@ -177,6 +177,11 @@ class TieredPipelineTests(unittest.TestCase):
             self.assertNotRegex(block["text"], r"</?(?:strong|small|br|div)")
         self.assertIn("Pasal 1 (1) jang berhak", [" ".join(b["text"].split()) for b in pipeline.vlm_blocks(raw)])
 
+    def test_vlm_blocks_unwrap_latex_boxes_the_model_writes_around_stamps(self):
+        raw = "$\\boxed{6}$\n$\\boxed{\\text{CS}}$ Dipindai dengan CamScanner\nPasal 1"
+        text = " ".join(b["text"] for b in pipeline.vlm_blocks(raw))
+        self.assertEqual("6 CS Dipindai dengan CamScanner Pasal 1", " ".join(text.split()))
+
     def test_merged_vlm_table_with_spans_and_line_breaks_exports_one_chunk_per_row(self):
         ocr = "Kelas\nTarif\nRp. 100\nRp. 200"
         vlm = ('<div style="text-align: center;">\n  ![image](image_1.png)\n</div>\n\n'

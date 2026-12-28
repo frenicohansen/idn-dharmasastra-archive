@@ -81,6 +81,8 @@ def vlm_blocks(raw: str) -> list[dict]:
     def prose(text):
         text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
         text = re.sub(r"</?(?:strong|b|em|i|u|small|sub|sup)\b[^>]*>", "", text)
+        text = re.sub(r"\$\\boxed\{((?:[^{}]|\{[^{}]*\})*)\}\$", r"\1", text)
+        text = re.sub(r"\\text\{([^{}]*)\}", r"\1", text)
         text = re.sub(r"</?(?:div|span|p|br|center)\b[^>]*>", "\n", text)
         text = re.sub(r"(?m)^[ \t]*(?:#{1,6}|>)[ \t]+|^[ \t]*-{3,}[ \t]*$|\*\*", "", text)
         return text_blocks(text)
