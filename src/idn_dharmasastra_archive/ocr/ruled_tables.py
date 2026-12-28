@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from contextlib import closing
+from difflib import SequenceMatcher
 import fcntl
 import json
 from pathlib import Path
@@ -16,8 +17,10 @@ from .indra_worker import gray_like_png
 from .sources import DPI, INDRA_VERSION, capture, file_hash, source_file, write_record
 from .tables import TABLE_HTML, parse_table
 
-ENGINE = "indra_tiny_ruled_v1"
+ENGINE = "indra_tiny_ruled_v2"
 MIN_AGREEMENT_CONFIDENCE = 0.85
+MIN_SPATIAL_SUPPORT_CONFIDENCE = 0.995
+MIN_LINE_COVERAGE = 0.86
 
 
 def _components(mask):
@@ -163,8 +166,74 @@ def read_tables(gray, engine):
     return tables
 
 
-def review_candidate(tables, indra_markdown):
-    """Store explicit doubts and the evidence for same-slot agreement."""
+def _saved_fragments(cells, lines):
+    """Assign a saved line only when one cell contains nearly all its box."""
+    fragments = defaultdict(list)
+    for line in lines:
+        box = line.get("box")
+        text = line.get("text", "").strip()
+        if not box or len(box) != 4 or not text:
+            continue
+        left, top, right, bottom = box
+        area = (right - left) * (bottom - top)
+        if area <= 0:
+            continue
+        overlaps = []
+        for index, cell in enumerate(cells):
+            x1, y1, x2, y2 = cell["box"]
+            width = max(0, min(right, x2) - max(left, x1))
+            height = max(0, min(bottom, y2) - max(top, y1))
+            overlaps.append((index, width * height / area))
+        index, fraction = max(overlaps, key=lambda match: match[1], default=(0, 0))
+        if (fraction < MIN_LINE_COVERAGE
+                or sum(other > 1 - MIN_LINE_COVERAGE for _, other in overlaps) != 1):
+            continue
+        fragments[index].append((top, left, text, float(line.get("conf") or 0)))
+    return {index: (" ".join(text for _, _, text, _ in sorted(pieces)),
+                    min(confidence for _, _, _, confidence in pieces))
+            for index, pieces in fragments.items()}
+
+
+def _text_key(text):
+    return " ".join(text.split())
+
+
+def _may_reuse(saved, split, confidence):
+    return (len(split) >= 4 and len(saved) >= 0.82 * len(split) and confidence >= 0.72
+            and "".join(filter(str.isdigit, saved)) == "".join(filter(str.isdigit, split))
+            and SequenceMatcher(None, saved, split, autojunk=False).ratio() >= 0.55)
+
+
+def _review_cell(cell, existing, spatial):
+    split = _text_key(cell["text"])
+    confidence = cell["confidence"] or 0
+    agreement = bool(split) and split == existing and confidence >= MIN_AGREEMENT_CONFIDENCE
+    text, source, supported = cell["text"], "split", False
+    if agreement:
+        text, source, supported = existing, "saved_cell", True
+    if spatial is not None:
+        saved_text, saved_confidence = spatial
+        saved = _text_key(saved_text)
+        if saved == split:
+            text, source = saved_text, "saved_lines"
+            supported = agreement or min(confidence, saved_confidence) >= MIN_SPATIAL_SUPPORT_CONFIDENCE
+        elif _may_reuse(saved, split, saved_confidence):
+            text, source, supported = saved_text, "saved_lines", False
+        if source == "saved_lines":
+            cell["saved_confidence"] = saved_confidence
+
+    if text != cell["text"]:
+        cell["split_text"] = cell["text"]
+    cell["text"] = text
+    cell["text_source"] = source
+    cell["agrees_with_indra"] = bool(text) and _text_key(text) == existing
+    cell["review_status"] = "supported" if supported else "doubtful"
+
+
+def review_candidate(tables, indra_markdown, saved_lines=()):
+    """Combine saved text with ruled geometry and preserve explicit doubts."""
+    if not tables:
+        return None
     current = []
     for match in TABLE_HTML.finditer(indra_markdown):
         try:
@@ -175,15 +244,12 @@ def review_candidate(tables, indra_markdown):
     for index, table in enumerate(tables):
         existing = {(row, cell["column"]): cell["text"]
                     for row, cells in enumerate(current[index]) for cell in cells} if index < len(current) else {}
-        for cell in table["cells"]:
-            text = " ".join(cell["text"].split())
-            confidence = cell["confidence"]
-            agrees = bool(text) and text == existing.get((cell["row"], cell["column"]))
-            cell["agrees_with_indra"] = agrees
-            cell["review_status"] = ("supported" if agrees and confidence is not None
-                                     and confidence >= MIN_AGREEMENT_CONFIDENCE else "doubtful")
+        cells = table["cells"]
+        spatial = _saved_fragments(cells, saved_lines)
+        for position, cell in enumerate(cells):
+            _review_cell(cell, existing.get((cell["row"], cell["column"]), ""), spatial.get(position))
 
-    return {"status": "needs_review", "dpi": DPI, "tables": tables} if tables else None
+    return {"status": "needs_review", "dpi": DPI, "tables": tables}
 
 
 def add_candidate(page, reading):
@@ -211,7 +277,8 @@ def _reader(temp):
         capture(["pdftoppm", "-f", number, "-l", number, "-r", str(DPI), "-singlefile",
                  str(pdf.resolve()), str(stem)], timeout=120)
         gray = gray_like_png(str(image))
-        return review_candidate(read_tables(gray, engine), page["candidates"]["indra_tiny"]["markdown"])
+        indra = page["candidates"]["indra_tiny"]
+        return review_candidate(read_tables(gray, engine), indra["markdown"], indra.get("lines", ()))
 
     return read
 
@@ -265,7 +332,7 @@ def repair_records(records, local_dir, outputs, read):
     outputs.mkdir(parents=True, exist_ok=True)
     with (outputs / ".ruled-table-repair.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with closing(sqlite3.connect(outputs / ".ruled-table-repair.sqlite")) as db:
+        with closing(sqlite3.connect(outputs / f".{ENGINE}.sqlite")) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS inputs (name TEXT PRIMARY KEY, digest TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS pages (

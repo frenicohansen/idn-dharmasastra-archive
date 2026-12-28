@@ -80,7 +80,7 @@ nice -n 10 uv run --with indra-ocr==1.3.1 python -m idn_dharmasastra_archive.ocr
   run/regulations --local-dir originals --out review/regulations
 ```
 
-The command writes copies to the output directory and checks each PDF against its record's SHA-256. Rerun the same command after interruption to reuse the page checkpoints. Pages with a detected grid get an `indra_tiny_ruled_v1` candidate with 300 DPI boxes, row and column spans, verbatim OCR, and per-cell review status. Same-slot agreement with the stored Indra table and sufficient fragment confidence marks a cell as `supported`. The table candidate still needs review. Export continues to use the page's selected engine.
+The command writes copies to the output directory and checks each PDF against its record's SHA-256. Rerun the same command after interruption to reuse the page checkpoints. Pages with a detected grid get an `indra_tiny_ruled_v2` candidate with 300 DPI boxes, cell spans, raw OCR and review status. The pass reuses saved Indra text when its line boxes fit the cell and its text agrees sufficiently with the split reading. It retains the split text where the chosen text differs and keeps replacements marked `doubtful`. Exact agreement with sufficient confidence marks some cells as `supported`. Use a fresh output directory when rerunning copies from an earlier candidate version. The table candidate still needs review. Export continues to use the page's selected engine.
 
 ## Export
 
