@@ -130,11 +130,11 @@ def set_view(file_id: str, page: dict) -> None:
                       for number, block in enumerate(page["blocks"], 1)]
 
 
-def annotate(file: dict, *, model=None) -> None:
+def annotate(file: dict, *, model=None, amends: bool | None = None) -> None:
     """Rebuild reading views, outline and table links from the candidates."""
     for page in file["pages"]:
         set_view(file["id"], page)
-    file["outline"] = attach_legal_structure(file["pages"], model=model)
+    file["outline"] = attach_legal_structure(file["pages"], model=model, amends=amends)
     file["table_links"] = attach_tables(file["pages"])
 
 

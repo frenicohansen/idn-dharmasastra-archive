@@ -260,6 +260,14 @@ class TextLayer(unittest.TestCase):
                          [regulation["text"][page["start"]:page["end"]].strip() for page in regulation["pages"]])
 
 
+class Amends(unittest.TestCase):
+    def test_bpk_relations_say_it_and_unknown_stays_unknown(self):
+        self.assertIs(text.amends({"relations": {"Mengubah": [{"bpk_id": 1}], "Mencabut": []}}), True)
+        self.assertIs(text.amends({"relations": {"Mencabut": [{"bpk_id": 1}]}}), False)
+        self.assertIsNone(text.amends({"relations": None}))
+        self.assertIsNone(text.amends(None))
+
+
 class Scan(unittest.TestCase):
     def test_block_printed_above_another_comes_first(self):
         low = plain([("Kalimat bawah yang panjang sekali untuk satu baris penuh.", 100, 800, 2000)])

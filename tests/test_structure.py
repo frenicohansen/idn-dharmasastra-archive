@@ -33,6 +33,15 @@ class LegalStructureTests(unittest.TestCase):
             block["bbox"] = [25, 30, 55, 40]
         baseline = attach_legal_structure([source])
         self.assertEqual(attach_legal_structure([source], model=FixtureModel()), baseline)
+        # BPK's own list of the regulations it changes settles it either way, whatever the title says
+        self.assertEqual(attach_legal_structure([source], model=FixtureModel(), amends=True), baseline)
+        self.assertEqual(len(attach_legal_structure([source], model=FixtureModel(), amends=False)), 3)
+        plain = page(1, ("Section-Header", "Pasal 1"), ("Text", "Pasa1 9"))
+        plain["selected_engine"] = "indra_tiny"
+        for block in plain["blocks"]:
+            block["bbox"] = [25, 30, 55, 40]
+        self.assertEqual(len(attach_legal_structure([plain], model=FixtureModel())), 2)
+        self.assertEqual(len(attach_legal_structure([plain], model=FixtureModel(), amends=True)), 1)
 
     def test_catchword_at_page_foot_is_not_a_learned_heading(self):
         class FixtureModel(HeadingModel):

@@ -1054,6 +1054,15 @@ def bpk_facts(facts: dict | None) -> dict:
             "read_at": (facts or {}).get("read_at")}
 
 
+AMENDS = "Mengubah"   # how BPK's page names the regulations a regulation changes
+
+
+def amends(facts: dict | None) -> bool | None:
+    """Whether BPK lists regulations this one changes. Unknown stays None: the numbering decides then."""
+    relations = (facts or {}).get("relations")
+    return None if relations is None else AMENDS in relations
+
+
 def scope(record: dict) -> tuple[str, str | None]:
     """The type of a regulation and its region: ("perda", "kab-kudus"), or ("uu", None)."""
     jenis = jenis_of(record["files"][0]["id"])
@@ -1071,7 +1080,7 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
     writer, evidence = Writer(), []
     for file in files:
-        annotate(file, model=model)
+        annotate(file, model=model, amends=amends(facts))
         evidence += read_file(file, writer)
     pages = []
     for row in evidence:

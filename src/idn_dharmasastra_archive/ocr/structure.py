@@ -281,12 +281,14 @@ def is_catchword(row: heading_model.Row, kind: str, body: dict[int, list[heading
     return False
 
 
-def model_headings(pages: list[dict], model: heading_model.HeadingModel) -> dict:
+def model_headings(pages: list[dict], model: heading_model.HeadingModel, amends: bool | None = None) -> dict:
+    """Headings only the model sees. ``amends`` is what the regulation's facts say; unknown reads the title."""
     found = {}
     if not any(page.get("selected_engine") == "indra_tiny" for page in pages):
         return found
-    title = " ".join(block["text"] for block in pages[0].get("blocks", []))
-    amending = AMENDMENT_TITLE.search(title.casefold().partition("menimbang")[0][:1600]) is not None
+    if amends is None:
+        title = " ".join(block["text"] for block in pages[0].get("blocks", []))
+        amends = AMENDMENT_TITLE.search(title.casefold().partition("menimbang")[0][:1600]) is not None
     data = heading_model.rows(pages, exact_model_headings)
     body = defaultdict(list)   # the text lines of each page, without header, footer, page number and stray marks
     for row in data:
@@ -296,12 +298,13 @@ def model_headings(pages: list[dict], model: heading_model.HeadingModel) -> dict
         if row.label != "Page-Header" and (result := model.find(row)):
             kind, review = result
             # Number sequences in amendment quotations belong to the cited law.
-            if not (amending and kind in heading_model.NUMBERED) and not is_catchword(row, kind, body, model):
+            if not (amends and kind in heading_model.NUMBERED) and not is_catchword(row, kind, body, model):
                 found.setdefault((row.page, row.block), []).append((row, kind, review))
     return found
 
 
-def attach_legal_structure(pages: list[dict], *, model: heading_model.HeadingModel | None = None) -> list[dict]:
+def attach_legal_structure(pages: list[dict], *, model: heading_model.HeadingModel | None = None,
+                           amends: bool | None = None) -> list[dict]:
     """Annotate recognized structure without claiming a verified legal parse."""
     outline = []
     active = []
@@ -309,7 +312,7 @@ def attach_legal_structure(pages: list[dict], *, model: heading_model.HeadingMod
     previous_article = None
     check_sequence = True
     last_heading = None
-    predicted = model_headings(pages, model) if model is not None else {}
+    predicted = model_headings(pages, model, amends) if model is not None else {}
     for page in pages:
         if page["page"] != previous_page + 1 or page["status"] == "failed":
             active.clear()
