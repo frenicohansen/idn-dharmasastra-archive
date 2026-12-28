@@ -35,6 +35,9 @@ HEAD = {
 }
 LEVEL = {"lampiran": 1, "penjelasan": 1, "bab": 2, "bagian": 3, "paragraf": 4, "pasal": 5}
 MARK = re.compile(r"(\(\s*(?:\d{1,3}[a-z]?|[a-z])\s*\)|[a-z]\.(?=\s)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,3}\))\s*(?=\S)")
+# "7/Pd/?4", "Pasal é huruf d": a number the reader could not read
+UNREADABLE = re.compile(r"\d\?\d|[/.-]\?\d|\d\?[/-]|\b[Pp]asal (?![ivxlcdmIVXLCDM]\b)[^\W\d_](?=[\s,])")
+DOTTED = re.compile(r"(?:…|\s\.|\.\s?\.)\s*$")   # "Pasal 5 ...", the way a catchword ends
 SMALL = re.compile(r"\W*\w{0,3}\W*")   # a list mark, a colon, a stray sign: not a column of its own
 KIND = {".a": "huruf", ".1": "angka", ")a": "huruf-kurung", ")1": "angka-kurung"}
 WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
@@ -428,7 +431,9 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
 
     def same_place(a, b, side):
         (ya, xa), (yb, xb) = place[id(a), side], place[id(b), side]
-        return abs(ya - yb) <= 2 and abs(xa - xb) <= 0.12
+        # Poppler can shift the columns of a whole page, so the same words may stand further left or right
+        same_words = letters(a.text) == letters(b.text) and len(letters(a.text)) >= 8
+        return abs(ya - yb) <= 2 and (abs(xa - xb) <= 0.12 or same_words)
 
     inner = Counter(letters(l.text) for lines in pages.values() for l in lines[5:-4])
     edge = Counter(letters(l.text) for zone in zones.values() for side in zone for l in side)
@@ -489,18 +494,25 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
         for l, _ in removed[n]:
             pages[n].remove(l)
     order = sorted(pages)
-    for a, b in zip(order, order[1:]):   # a catchword repeats the next page's first words at the foot
-        if len(pages[a]) < 2 or not pages[b]:
+    for a, b in zip(order, [*order[1:], None]):   # a catchword repeats the next page's first words at the foot
+        lines, following = pages[a], pages[b][:6] if b else []
+        for l in lines[1:][::-1]:   # one PDF page can hold the end of one printed page and the start of the next
+            if l.table or l.pre or len(l.text) > 45 or not DOTTED.search(l.text):
+                continue
+            at = next(i for i, x in enumerate(lines) if x is l)
+            words = solid(l.text).rstrip(".…")
+            if words and any(solid(x.text).startswith(words) for x in (lines[at + 1:] + following)[:6]):
+                lines.pop(at)
+                removed[a].append((l, "catchword_of_next_page"))
+        if len(lines) < 2 or not following:
             continue
-        l = pages[a][-1]
-        left, right = min(x.x0 for x in pages[a]), max(x.x1 for x in pages[a])
-        if l.table or len(l.text) > 45 or l.x0 < (left + right) / 2:
+        l, key = lines[-1], letters(lines[-1].text)
+        left, right = min(x.x0 for x in lines), max(x.x1 for x in lines)
+        if not key or l.table or len(l.text) > 45 or l.x0 < (left + right) / 2:
             continue
-        key = letters(l.text)
-        first = letters("".join(x.text for x in pages[b][:2]))
-        dotted = re.search(r"(?:…|\.\s?\.|\.\s?\.\s?\.)\s*$", l.text)
-        if key and alike(first[:len(key)], key) or dotted and key in first[:300]:
-            removed[a].append((pages[a].pop(), "catchword_of_next_page"))
+        first = letters("".join(x.text for x in following[:2]))
+        if alike(first[:len(key)], key) or DOTTED.search(l.text) and key in first[:300]:
+            removed[a].append((lines.pop(), "catchword_of_next_page"))
     return removed
 
 
@@ -544,11 +556,25 @@ def right_margin(body: list[Line]) -> float:
     return ends[int(len(ends) * 0.9)] if len(ends) > 3 else ends[-1]   # a caption in small print may run past it
 
 
+CLAUSE = re.compile(r"\(\s*(\d{1,3})[a-z]?\s*\)\s*(?=\S)")
+
+
+def is_reference(l: Line, p: Line, clause: int) -> bool:
+    """"... pada ayat / (3) dilakukan": a number at the start of a printed line that is no clause of its own.
+
+    The sentence before it is not finished, and it goes on in small letters or the number is one already seen."""
+    mark = CLAUSE.match(l.text)
+    if not mark or p.text[-1:] in ".;:":
+        return False
+    after = l.text[mark.end():].lstrip(" .,;)")
+    return not after or after[0].islower() or int(mark[1]) <= clause
+
+
 def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Joiner) -> list[list]:
     """[kind, [(page, text)], line]: kind is "p", "centred", "table", "pre", or ("h", heading, number).
 
     ``starts`` holds paragraphs to put before a page (a picture hint, an unread page)."""
-    out, previous = [], None
+    out, previous, clause = [], None, 0
     bodies = [[l for l in lines if not l.table and not l.pre] for lines in pages.values()]
     margins = defaultdict(list)   # a text layer is measured in characters, a scan in pixels
     for body in bodies:
@@ -585,7 +611,8 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
             centred = not MARK.match(l.text) and is_centred(l, left, right) and not any(
                 abs(o.x0 - l.x0) <= (1 if by_characters else l.height * 0.6) for o in beside)
             found = heading(l.text) or misread_article(l.text, article + 1)
-            if found and found[0] == "penjelasan" and (at > 5 or not centred):
+            if found and found[0] == "penjelasan" and (at > 5 or not (centred or any(
+                    abs(o.x0 + o.x1 - l.x0 - l.x1) <= 2 * l.height for o in lines[at + 1:at + 2]))):
                 found = None   # only as the title of a page: the word also heads table columns
             if (found and previous and previous[1] and previous[0].page == n and previous[0].text[-1:] not in ".;:"
                     and l.x0 >= previous[0].x0 - (1 if by_characters else l.height * 0.6)
@@ -596,7 +623,8 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
             elif found and found[0] in ("lampiran", "penjelasan"):
                 article = 0
             joined = False
-            if previous and not found and not MARK.match(l.text):
+            reference = bool(previous) and is_reference(l, previous[0], clause)
+            if previous and not found and (reference or not MARK.match(l.text)):
                 p, full, p_centred = previous
                 ended, hyphen = p.text[-1:] in ".;:", re.search(r"[^\W\d_]-$", p.text)
                 if p.page == n:
@@ -618,11 +646,14 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
                 segments.append((n, l.text))
             else:
                 out.append([("h", *found) if found else "centred" if centred else "p", [(n, l.text)], l])
+                mark = CLAUSE.match(l.text)
+                clause = 0 if found else int(mark[1]) if mark else clause
             letter = (l.x1 - l.x0) / max(1, len(l.raw.strip()))
             following = lines[at + 1].text.split() if at + 1 < len(lines) else []
             need = len(following[0]) + 1 if following else 8
             full = l.x1 + need * letter > edge + letter
-            previous = None if found else (l, full, centred)
+            entry = re.search(r"\.{5,}\s*\d[\d.,]{4,}$", l.text)   # "Penerimaan ....... 1.573.069.000,00" is complete
+            previous = None if found or entry else (l, full, centred)
             fresh = False
     return out
 
@@ -674,6 +705,32 @@ def tree(nodes: list[dict], end: int) -> list[dict]:
         node["end"] = end
     keys = ("id", "parent", "type", "label", "number", "title", "file", "page", "start", "end")
     return [{k: node[k] for k in keys if node.get(k) not in (None, "")} for node in nodes]
+
+
+def clause_gaps(nodes: list[dict], text: str) -> set[tuple[str, int]]:
+    """Pages where a mark inside an article does not follow the one before it: "k." and then "m.", or (1) and then (3)."""
+    found, last, article, at_k = set(), {}, set(), set()
+    for node in nodes:
+        parent, kind = node["parent"], node["type"]
+        if kind == "pasal" and node["number"][:1].isdigit():   # Pasal I of an amending law quotes single clauses
+            article.add(node["id"])
+        elif kind in ("ayat", *KIND.values()) and parent in article:
+            article.add(node["id"])
+            core = node["number"].casefold()
+            if core == "1" and kind == "angka" and parent in at_k and text[:node["start"]].rstrip()[-1:] in ";,":
+                found.add((node["file"], node["page"]))   # "k. ...;" and then "1.": the letter l read as a one
+            if core == "k":
+                at_k.add(node["id"])
+            place = ord(core) - 96 if core.isalpha() else int(re.match(r"\d+", core)[0])
+            before, page = last.get((parent, kind), (0 if kind == "ayat" else place, node["page"]))
+            if core in ("i", "v", "x") and place != before + 1:
+                continue   # a small Roman number under a point
+            repeated = place == before and core.isdigit() and (parent, kind) in last
+            # a far jump is the list of an annex without a title, not a clause the reader missed
+            if (repeated or place not in (before, before + 1, 1) and abs(place - before) <= 5) and node["page"] <= page + 2:
+                found |= {(node["file"], n) for n in range(page, node["page"] + 1)}
+            last[parent, kind] = place, node["page"]
+    return found
 
 
 def article_gaps(nodes: list[dict]) -> set[tuple[str, int]]:
@@ -824,7 +881,9 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
     writer.node("file", file["id"], "", 0, 1, file["id"])
     writer.write(file["id"], paragraphs(pages, starts, joiner), urls,
                  {link["to"]: link["from"] for link in file.get("table_links", [])})
-    gaps = article_gaps(writer.nodes[first_node:])
+    nodes = writer.nodes[first_node:]
+    tree(nodes, len(writer.text))   # the checks need the parents; the final tree is made over all files
+    skipped = article_gaps(nodes), clause_gaps(nodes, writer.text)
     out = []
     for page in file["pages"]:
         n, why = page["page"], doubts[page["page"]]
@@ -836,8 +895,11 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
             why.append("likely_picture")
         if used and used[0] != "LATIN":
             why.append("other_script")
-        if (file["id"], n) in gaps:
-            why.append("article_number_skipped")
+        for pages_of_gap, name in zip(skipped, ("article_number_skipped", "clause_number_skipped")):
+            if (file["id"], n) in pages_of_gap:
+                why.append(name)
+        if UNREADABLE.search(" ".join(l.text for l in pages[n])):
+            why.append("unreadable_number")
         if page["status"] in ("needs_review", "tier3_queued"):
             why.append("reader_check")
         quality = QUALITY.get(page["status"]) if source[n] else None

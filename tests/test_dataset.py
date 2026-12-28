@@ -1,0 +1,260 @@
+import contextlib
+import csv
+import gzip
+import io
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from idn_dharmasastra_archive.ocr import dataset
+from idn_dharmasastra_archive.ocr import dataset_text as text
+
+QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
+FILL = "yang diatur menurut ketentuan peraturan ini di seluruh wilayah daerah"   # makes a printed line full
+
+
+def digital(number, body, status="auto_accepted"):
+    return {"page": number, "source_url": f"https://archive.org/x.pdf#page={number}", "raster_axis_coverage": 0.0,
+            "candidates": {"poppler": {"text": body}}, "tier": 1, "selected_engine": "poppler",
+            "status": status, "quality": QUALITY}
+
+
+def scanned(number, blocks, status="auto_accepted"):
+    """``blocks``: (label, markdown, [(line text, x0, y0, x1)]); a line is 40 pixels high."""
+    lines = [{"text": t, "conf": 0.99, "box": [x0, y0, x1, y0 + 40]} for _, _, ls in blocks for t, x0, y0, x1 in ls]
+    made = [{"label": label, "text": "\n".join(l[0] for l in ls),
+             "bbox": [min(l[1] for l in ls), min(l[2] for l in ls), max(l[3] for l in ls), max(l[2] for l in ls) + 40]}
+            for label, _, ls in blocks]
+    page = digital(number, "", status)
+    page.update(tier=2, selected_engine="indra_tiny", raster_axis_coverage=1.0,
+                candidates={"poppler": {"text": ""}, "indra_tiny": {
+                    "markdown": "\n\n".join(body for _, body, _ in blocks), "lines": lines, "blocks": made}})
+    return page
+
+
+def plain(lines, label="Text"):
+    return label, "\n".join(l[0] for l in lines), lines
+
+
+def record(*pages, bpk_id=7, file_id="pp_7_2001"):
+    file = {"id": file_id, "bpk_id": bpk_id, "bpk_detail_url": "d", "bpk_url": "b", "bpk_filename": "n.pdf",
+            "archive_url": "https://archive.org/x.pdf", "sha256": "0", "format": "pdf", "part": 1,
+            "page_count": len(pages), "pages": list(pages), "outline": [], "table_links": [], "status": "complete"}
+    return {"schema_version": 2, "bpk_id": bpk_id, "files": [file]}
+
+
+def build(*pages, facts=None):
+    return text.build(record(*pages), facts)
+
+
+def kinds(regulation):
+    return [(node["type"], node.get("number", "")) for node in regulation["structure"][1:]]
+
+
+def doubts(evidence):
+    return [row["doubts"] for row in evidence]
+
+
+class TextLayer(unittest.TestCase):
+    def test_wide_word_gaps_of_justified_lines_are_not_a_table(self):
+        body = "\n".join((
+            "Pemerintah    daerah menyelenggarakan urusan pemerintahan yang menjadi",
+            "kewenangannya sesuai     dengan peraturan perundang-undangan yang ada",
+            "serta  melaksanakan pembinaan    dan pengawasan atas penyelenggaraan",
+            "pemerintahan daerah    yang dilakukan oleh satuan kerja di wilayahnya",
+            "dengan tetap memperhatikan     ketentuan yang diatur dalam peraturan."))
+        regulation, _ = build(digital(1, body))
+        self.assertEqual([], regulation["tables"])
+        self.assertEqual(" ".join(body.split()), regulation["text"])
+
+    def test_printed_columns_stay_columns(self):
+        body = "\n".join((
+            "No    Uraian tarif retribusi      Satuan       Besaran", "1     Pelayanan pasar             per hari     12.000",
+            "2     Pelayanan parkir            per jam      13.500", "3     Pelayanan terminal          per bulan    14.250",
+            "4     Pelayanan pemakaman         per makam    15.750"))
+        regulation, _ = build(digital(1, body))
+        self.assertEqual(1, len(regulation["tables"]))
+        self.assertIn("2     Pelayanan parkir            per jam      13.500", regulation["text"])
+
+    def test_reference_at_a_line_start_is_not_a_clause(self):
+        regulation, evidence = build(digital(1, "\n".join((
+            "                              Pasal 4", "",
+            "(1) Izin diberikan oleh bupati kepada setiap orang yang memohonnya itu.", "",
+            f"(2) Permohonan {FILL} pada ayat", "    (1) diajukan secara tertulis.", "",
+            "(3) Izin berlaku untuk lima tahun."))))
+        self.assertEqual([("pasal", "4"), ("ayat", "1"), ("ayat", "2"), ("ayat", "3")], kinds(regulation))
+        self.assertIn("pada ayat (1) diajukan secara tertulis.", regulation["text"])
+        self.assertEqual([[]], doubts(evidence))
+
+    def test_skipped_clause_or_article_makes_the_page_doubtful(self):
+        article = "                    Pasal {}\n\n(1) Satu berlaku di sini.\n\n({}) Dua berlaku di sini.\n\n"
+        self.assertEqual([[]], doubts(build(digital(1, article.format(1, 2)))[1]))
+        self.assertEqual([["clause_number_skipped"]], doubts(build(digital(1, article.format(1, 3)))[1]))
+        _, evidence = build(digital(1, article.format(1, 2) + article.format(3, 2)))
+        self.assertEqual([["article_number_skipped"]], doubts(evidence))
+        self.assertEqual("doubtful", evidence[0]["quality"])
+
+    def test_letter_l_read_as_a_one_makes_the_page_doubtful(self):
+        items = "\n".join(f"{mark}. barang {mark}{mark};" for mark in "abcdefghijk1")
+        _, evidence = build(digital(1, "                    Pasal 1\n\nBarang itu adalah:\n" + items))
+        self.assertEqual([["clause_number_skipped"]], doubts(evidence))
+
+    def test_number_with_an_unread_digit_makes_the_page_doubtful(self):
+        _, evidence = build(digital(1, "Peraturan Daerah Nomor 7/Pd/?4 dicabut."))
+        self.assertEqual([["unreadable_number"]], doubts(evidence))
+
+    def test_letterhead_page_number_and_catchword_are_removed_and_kept_as_evidence(self):
+        def page(n, body, foot=""):
+            return digital(n, f"                    PRESIDEN\n               REPUBLIK INDONESIA\n\n"
+                              f"                      - {n} -\n\n{body}\n\n{foot}")
+        regulation, evidence = build(
+            page(1, "Peraturan ini mengatur izin usaha.", " " * 40 + "Bupati …"),
+            page(2, "Bupati memberi izin usaha."), page(3, "Peraturan ini berlaku sejak diundangkan."))
+        self.assertEqual("Peraturan ini mengatur izin usaha.\n\nBupati memberi izin usaha.\n\n"
+                         "Peraturan ini berlaku sejak diundangkan.", regulation["text"])
+        self.assertEqual({"PRESIDEN", "REPUBLIK INDONESIA", "- 1 -", "Bupati …"},
+                         {row["text"] for row in evidence[0]["removed"]})
+
+    def test_penjelasan_is_a_division_with_its_own_articles(self):
+        regulation, _ = build(
+            digital(1, "                    Pasal 1\n\nPeraturan ini berlaku."),
+            digital(2, "                   PENJELASAN\n                      ATAS\n\n                    Pasal 1\n\nCukup jelas."))
+        nodes = regulation["structure"]
+        self.assertEqual(["file", "pasal", "penjelasan", "pasal"], [node["type"] for node in nodes])
+        self.assertEqual("pp_7_2001/penjelasan", nodes[3]["parent"])
+        self.assertEqual("pp_7_2001/penjelasan/pasal-1", nodes[3]["id"])
+        for node in nodes:
+            self.assertLess(node["start"], node["end"])
+        self.assertTrue(regulation["text"][nodes[1]["start"]:nodes[1]["end"]].startswith("##### Pasal 1\n"))
+
+    def test_page_spans_cut_the_text_of_the_page(self):
+        regulation, _ = build(digital(1, "Kalimat pertama."), digital(2, "Kalimat kedua."))
+        self.assertEqual(["Kalimat pertama.", "Kalimat kedua."],
+                         [regulation["text"][page["start"]:page["end"]].strip() for page in regulation["pages"]])
+
+
+class Scan(unittest.TestCase):
+    def test_block_printed_above_another_comes_first(self):
+        low = plain([("Kalimat bawah yang panjang sekali untuk satu baris penuh.", 100, 800, 2000)])
+        high = plain([("Kalimat atas yang panjang sekali untuk satu baris penuh.", 100, 200, 2000)])
+        regulation, _ = build(scanned(1, [low, high]))
+        self.assertLess(regulation["text"].index("atas"), regulation["text"].index("bawah"))
+
+    def test_sentences_in_a_table_block_are_text(self):
+        lines = [("Pemerintah daerah menyelenggarakan urusan pemerintahan yang menjadi", 100, 200, 2000),
+                 ("kewenangannya sesuai dengan peraturan perundang-undangan yang ada", 100, 260, 2000),
+                 ("serta melaksanakan pembinaan atas penyelenggaraan pemerintahan.", 100, 320, 1900)]
+        markup = "<table>" + "".join(f"<tr><td>{l[0]}</td></tr>" for l in lines) + "</table>"
+        regulation, _ = build(scanned(1, [("Table", markup, lines)]))
+        self.assertEqual([], regulation["tables"])
+        self.assertIn("yang menjadi kewenangannya sesuai", regulation["text"])
+
+    def test_real_table_keeps_its_cells(self):
+        cells = [("No", "Uraian", "Tarif"), ("1", "Parkir", "2.000"), ("2", "Pasar", "3.000")]
+        lines = [(cell, 100 + 700 * c, 200 + 100 * r, 400 + 700 * c)
+                 for r, row in enumerate(cells) for c, cell in enumerate(row)]
+        markup = "<table>" + "".join(
+            "<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in cells) + "</table>"
+        regulation, evidence = build(scanned(1, [("Table", markup, lines)]))
+        self.assertIn("| 2 | Pasar | 3.000 |", regulation["text"])
+        self.assertEqual(3, regulation["tables"][0]["columns"])
+        self.assertEqual([[]], doubts(evidence))
+
+    def test_page_the_reader_doubts_stays_doubtful(self):
+        page = scanned(1, [plain([("Kalimat yang diragukan.", 100, 200, 900)])], status="needs_review")
+        regulation, evidence = build(page)
+        self.assertEqual(["reader_check"], evidence[0]["doubts"])
+        self.assertEqual(1, regulation["quality"]["pages_doubtful"])
+
+
+class NoLostCharacters(unittest.TestCase):
+    def test_a_dropped_line_stops_the_build(self):
+        whole = text.page_lines
+        with patch.object(text, "page_lines", lambda page, doubts: whole(page, doubts)[1:]):
+            with self.assertRaises(text.LostCharacters):
+                build(digital(1, "Kalimat pertama.\n\nKalimat kedua."))
+
+
+class Command(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        self.root = Path(folder.name)
+        os.chdir(self.root)   # the facts are read from data/facts of the current directory
+        dataset.facts_of.cache_clear()
+        self.addCleanup(dataset.facts_of.cache_clear)
+        for bpk_id in (7, 8):
+            self.save(bpk_id, record(digital(1, f"Peraturan nomor {bpk_id}."), bpk_id=bpk_id, file_id=f"pp_{bpk_id}_2001"))
+
+    def save(self, bpk_id, content, folder="run/batch-1"):
+        path = self.root / folder / "regulations" / f"{bpk_id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(content))
+        return path
+
+    def run_command(self):
+        dataset.facts_of.cache_clear()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            status = dataset.main(["out", "run"])
+        return status, out.getvalue()
+
+    def lines(self, name):
+        return [json.loads(line) for line in gzip.open(self.root / "out" / name, "rt", encoding="utf-8")]
+
+    def test_three_outputs_and_facts(self):
+        Path("data/facts").mkdir(parents=True)
+        Path("data/facts/pp.jsonl").write_text(json.dumps({
+            "bpk_id": 7, "read_at": "2026-12-28", "meta": {"Judul": "Peraturan tujuh", "Status": "Berlaku", "Sumber": ""},
+            "relations": None, "uji_materi": None}) + "\n")
+        self.assertEqual(0, self.run_command()[0])
+        seven, eight = self.lines("regulations/pp.jsonl.gz")
+        self.assertEqual(("Peraturan tujuh", "Berlaku", None, None),
+                         tuple(seven["bpk"][key] for key in ("title", "status", "gazette", "relations")))
+        self.assertEqual({None}, set(eight["bpk"].values()))
+        self.assertEqual("Peraturan nomor 7.", self.lines("pages/pp.jsonl.gz")[0]["readings"]["text_layer"])
+        rows = list(csv.DictReader(Path("out/index.csv").read_text(encoding="utf-8").splitlines()))
+        self.assertEqual([("pp_7_2001", "Peraturan tujuh", "1"), ("pp_8_2001", "", "1")],
+                         [(row["id"], row["title"], row["pages_no_problem_found"]) for row in rows])
+
+    def test_goes_on_where_it_stopped_and_builds_only_what_changed(self):
+        real = text.build
+
+        def stopped(content, facts):
+            if content["bpk_id"] == 8:
+                raise KeyboardInterrupt
+            return real(content, facts)
+
+        with patch.object(text, "build", stopped), self.assertRaises(KeyboardInterrupt):
+            self.run_command()
+        self.assertIn("1 built now, 1 unchanged", self.run_command()[1])
+        self.assertIn("0 built now, 2 unchanged", self.run_command()[1])
+        Path("data/facts").mkdir(parents=True)
+        Path("data/facts/pp.jsonl").write_text(json.dumps({"bpk_id": 8, "meta": {"Judul": "Baru"}}) + "\n")
+        self.assertIn("1 built now, 1 unchanged", self.run_command()[1])
+        self.assertEqual("Baru", self.lines("regulations/pp.jsonl.gz")[1]["bpk"]["title"])
+
+    def test_failed_regulation_is_left_out_and_reported(self):
+        self.save(8, record(bpk_id=8, file_id="pp_8_2001"))   # a file without pages
+        status, out = self.run_command()
+        self.assertEqual(1, status)
+        self.assertIn("8: no page was read", out)
+        self.assertEqual(["pp_7_2001"], [row["id"] for row in self.lines("regulations/pp.jsonl.gz")])
+
+    def test_removed_record_leaves_the_dataset(self):
+        self.run_command()
+        (self.root / "run/batch-1/regulations/8.json").unlink()
+        self.run_command()
+        self.assertEqual(["pp_7_2001"], [row["id"] for row in self.lines("regulations/pp.jsonl.gz")])
+
+    def test_two_records_of_one_regulation_stop_the_command(self):
+        self.save(8, record(digital(1, "Lain."), bpk_id=8), folder="run/batch-2")
+        with self.assertRaises(SystemExit):
+            self.run_command()
+
+
+if __name__ == "__main__":
+    unittest.main()
