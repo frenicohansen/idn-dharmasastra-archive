@@ -227,7 +227,7 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
         if added:
             year, furniture = year_of(file["id"]), ocr_furniture(file["pages"], model)
             for page in added:
-                route_ocr(page, year, None, model, furniture)
+                route_ocr(page, year, model, furniture)
                 set_view(file["id"], page)
             file["outline"] = attach_legal_structure(file["pages"])
             file["table_links"] = attach_tables(file["pages"])

@@ -42,9 +42,9 @@ On justified scans Indra 1.3.1 cuts a printed line into fragments at wide gaps, 
 
 Check: 330 random justified Tier 1 PP and UU pages were rendered at 300 DPI, read with Indra tiny and compared with the native text, split by regulation. The tuning half had 8 pages improved, 0 worse (sequence error 2.07% to 1.98%). A fresh held-out half had 7 improved, 0 worse and 103 unchanged (4.45% to 4.28%). A first draw of that half found one worse page, a typewriter scan where a fragment jumped a line above it. That led to the rule that a fragment only moves past lines printed below it. Stored scans: 14.8% of auto-accepted Indra prose pages change (PP 16.6%, UU/Perppu 13.0%, Perda 4.7%). Of 15 random changed stored pages checked against the scan, none moved text wrongly. Gaps that no neighbouring row spans stay unfixed, for example PP 13/2019 page 12.
 
-## Rules router
+## Removed rules router
 
-`quality.py` routes each Indra page to `accept_local_ocr`, `retry_contrast` or `escalate_hard_page` under `--router rules`. A flag is either of the last two. The lexicon (`ocr/data/id_legal_lexicon.txt`, 3,752 words) was mined from words in at least three regulations outside this evaluation set, and its generator script has been removed.
+A lexicon and rule router (`quality.py`, `--router rules`, a 3,752-word list mined from regulations outside this evaluation set) was removed because no word list covers all cases. The table is its result on the 12 pages, kept as history. `scripts/full_page_benchmark.py` now routes Indra readings with the packaged OCR router and Poppler text with the native router, and gives other engines no route.
 
 | Engine | Routing precision | Routing recall | True positives / flags |
 | --- | ---: | ---: | ---: |
@@ -56,7 +56,7 @@ Tiny flagged all five failing pages with two false alarms, so it is the engine t
 
 ## Native text-layer router
 
-Tier 1 decides whether a Poppler text layer can be trusted with `ocr/native_ml.py`, not with the lexicon rules. It scores the `pdftotext -layout` text with a character language model fitted on Indra readings (`ocr/data/native_lm.json`), character classes, token length statistics, the layout of the lines, the raster coverage and a join score. The join score is how many bits the language model saves by reading two neighbouring pieces as one word, which finds words a font's spacing has split (`Maj elis`). The features hold no word list, spelling rule or word pattern. A gradient-boosted tree model (`ocr/data/native_router_model.json`) runs in pure Python on top, with the same JSON format as the OCR router. The raster rule (coverage below 0.72) is unchanged and runs first.
+Tier 1 decides whether a Poppler text layer can be trusted with `ocr/native_ml.py`, not with word rules. It scores the `pdftotext -layout` text with a character language model fitted on Indra readings (`ocr/data/native_lm.json`), character classes, token length statistics, the layout of the lines, the raster coverage and a join score. The join score is how many bits the language model saves by reading two neighbouring pieces as one word, which finds words a font's spacing has split (`Maj elis`). The features hold no word list, spelling rule or word pattern. A gradient-boosted tree model (`ocr/data/native_router_model.json`) runs in pure Python on top, with the same JSON format as the OCR router. The raster rule (coverage below 0.72) is unchanged and runs first.
 
 Labels come from the page itself. 3,783 pages with a text layer were rendered at 300 DPI, read with Indra tiny and compared with the layer. A layer is good when the character error rate is at most 12% and the token F1 at least 0.85, and bad when the token F1 is below 0.70 while Indra's own reading looks like text. Same words in another order is left unlabelled, because Indra's order model is the likelier one to be wrong there. The old check's decision is never a label. Pages were drawn across `uu`, `pp`, `perda`, `perpres`, `perppu`, ministry and agency types and decades from 1940, with the pages the old check rejected (up to four per regulation) and 300 pages the language model finds suspect added. The split is by regulation (a hash of `bpk_id`). The tuning half fixed the language model (fitted without the pages it scores), the model and the threshold. The held-out half was scored once.
 
@@ -78,12 +78,12 @@ Refit it from samples (one page per row with `file_id`, `bpk_id`, `year`, `page`
 
 ```bash
 uv run --with scikit-learn python scripts/distill_native.py train --samples samples.jsonl.gz \
-  --out-lm native_lm.json --out-model native_router_model.json
+  --out-lm native_lm.json --out-model native_router_model.json --max-accepted-bad N
 uv run python scripts/distill_native.py evaluate --samples samples.jsonl.gz \
   --lm native_lm.json --model native_router_model.json --errors errors.jsonl
 ```
 
-`train` accepts as much as it can while missing no more than half of the bad layers the old check misses on the tuning half, using out-of-fold scores. Keep the samples under `/tmp/dharmasastra-triage/`. The 12-page evaluation pages are excluded by `file_id` and `bpk_id`.
+`train` accepts as much as it can while missing no more than `--max-accepted-bad` bad layers on the tuning half, using out-of-fold scores. Keep the samples under `/tmp/dharmasastra-triage/`. The 12-page evaluation pages are excluded by `file_id` and `bpk_id`.
 
 ## Cross-check guard
 

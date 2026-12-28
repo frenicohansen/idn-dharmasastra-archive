@@ -17,13 +17,14 @@ from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 
-from .quality import historical_spelling
 from .tables import AMOUNT
 from .tiered import annotate
 
 FURNITURE = {"Page-Header", "Page-Footer"}
 VISUAL = ("picture", "figure", "chart", "diagram", "image")
 CHART_TITLE = re.compile(r"(?m)^\s*(?:BAGAN|STRUKTUR ORGANISASI)\b")
+DIALECT = re.compile("oe|dj|tj|nj|sj|ch|j")
+HISTORICAL = {"oe": "u", "dj": "j", "tj": "c", "nj": "ny", "sj": "sy", "ch": "kh", "j": "y"}
 STATUS_RANK = ("auto_accepted", "needs_review", "tier3_queued", "failed")
 GUARD_RANK = ("agree", "needs_review", "reject_fallback_to_ocr")
 ENGINE_NAMES = {"poppler": "Poppler text layer", "indra_tiny": "Indra tiny OCR",
@@ -45,6 +46,11 @@ def part_role(file: dict) -> str:
     if "lampiran" in name:
         return "annex"
     return "body" if file.get("part", 1) == 1 and not file.get("inner") else "attachment"
+
+
+def historical_spelling(word: str) -> str:
+    """Map old digraphs in one pass so new j from dj is preserved."""
+    return DIALECT.sub(lambda match: HISTORICAL[match[0]], word)
 
 
 def search_text(text: str, year: int) -> str:

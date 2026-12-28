@@ -11,7 +11,7 @@ Verify with `uv run python -m unittest discover -s tests`. Keep downloaded PDFs,
 - `ocr/indra_worker.py` runs inside `uv run --with indra-ocr`. Import only the standard library and `indra_ocr` there.
 - Every engine's raw reading stays under `candidates`. `text` is never spelling-corrected. Old spellings belong in `search_text`.
 - Tier 3 runs on a Colab T4 with the pinned LightOnOCR-2-1B on vLLM in `float32`, because `float16` decodes every token to `!`. Upload the runner, pass `colab exec --timeout 900` and repeat until it prints DONE. Stop only the session you named with `colab stop -s NAME`.
-- The 12 pages in `docs/examples/unseen-full-page-eval.json` stay out of lexicon mining, router tuning and training, by both `file_id` and `bpk_id`.
+- The 12 pages in `docs/examples/unseen-full-page-eval.json` stay out of router tuning and training, by both `file_id` and `bpk_id`.
 - `records-pass` is the one step that rereads PDFs of finished records (page facts, Indra for `needs_ocr_pages` and image-body pages, ruled tables, GPU renders). It only adds readings and facts. Check `records-pass --plan` before a run; failures need `--retry`.
 - Stage explicit paths when committing, so scratch files stay out of the commit.
 

@@ -17,6 +17,12 @@ FRAGMENTED = "\n".join(["Pen yesu aian pen siu n pok ok sebagaim an a dim ak su 
 SCAN_TEXT = "Pasal 2\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah kabupaten sesuai dengan peraturan yang berlaku."
 
 
+LM = pipeline.load_packaged_router()[0]
+# Flags a page whose body is a tenth digits or more, so each test chooses its verdict with its text.
+MODEL = (LM, LinearRouter(["digit_frac"], [0], [1], [20], -2, 0.5))
+FLAG_ALL = (LM, LinearRouter(["n_body_lines"], [0], [1], [5], 0, 0.5))
+
+
 def reading(text):
     return {"markdown": text, "lines": [{"text": line, "conf": 0.99} for line in text.splitlines()],
             "blocks": [{"label": "Text", "text": text, "bbox": [0, 0, 100, 100]}]}
@@ -35,7 +41,7 @@ class TieredPipelineTests(unittest.TestCase):
         (self.out / "regulations").mkdir()
         self.args = argparse.Namespace(local_dir=self.out, out=self.out, fetch=False)
 
-    def convert(self, pages, rasters, readings, item=None):
+    def convert(self, pages, rasters, readings, item=None, model=MODEL):
         calls = []
 
         def indra(path, numbers, args):
@@ -47,7 +53,7 @@ class TieredPipelineTests(unittest.TestCase):
                             poppler_pages=lambda path, count: pages,
                             raster_coverage=lambda path, count: dict(enumerate(rasters, 1)),
                             run_indra=indra):
-            return pipeline.convert_file(item or entry(), 1990, self.args), calls
+            return pipeline.convert_file(item or entry(), 1990, self.args, model=model), calls
 
     def record(self, file, bpk_id=7):
         record = {"schema_version": 2, "bpk_id": bpk_id, "files": [file]}
@@ -122,7 +128,7 @@ class TieredPipelineTests(unittest.TestCase):
     def test_unread_page_fails_and_unknown_format_is_recorded(self):
         file, _ = self.convert([""], [1.0], {})
         self.assertEqual(file["pages"][0]["status"], "failed")
-        office = pipeline.convert_file(entry(fmt="zip"), 1990, self.args)
+        office = pipeline.convert_file(entry(fmt="zip"), 1990, self.args, model=MODEL)
         self.assertEqual((office["status"], office["pages"]), ("unsupported", []))
         self.assertEqual(self.record(office)["status"], "incomplete")
 
@@ -161,16 +167,6 @@ class TieredPipelineTests(unittest.TestCase):
                 self.assertEqual(any("table" in b for b in page["blocks"]), not rejected)
                 self.assertEqual(record["tier_summary"]["tier3_merged"], 1)
                 self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), [])
-
-    def test_prose_wrapping_before_an_amount_is_not_a_detached_value(self):
-        prose = ("Realisasi pendapatan negara tahun anggaran sebesar\n"
-                 "Rp1.000.000 (satu juta rupiah);\nbelanja negara sebesar\nRp2.000.000 (dua juta rupiah).")
-        wrapped = pipeline.assess_page(prose, source="native", year=2017)
-        self.assertNotIn("detached_currency_values", wrapped["reasons"])
-        self.assertNotEqual(wrapped["route"], "escalate_hard_page")
-        detached = prose + "\nRp. 100.000,-\nRp. 200.000"
-        self.assertIn("detached_currency_values",
-                      pipeline.assess_page(detached, source="native", year=2017)["reasons"])
 
     def test_vlm_blocks_drop_markup_and_keep_words(self):
         blocks = pipeline.vlm_blocks("![image](a.png)\n# BAB I\n**Pasal 1**\njang berhak")
@@ -212,7 +208,7 @@ class TieredPipelineTests(unittest.TestCase):
 
     def test_a_read_cut_by_the_loop_stop_falls_back_to_the_cpu_reading(self):
         ocr = "Pasal 1\nretribusi daerah"
-        file, _ = self.convert([""], [1.0], {1: ocr})
+        file, _ = self.convert([""], [1.0], {1: ocr}, model=FLAG_ALL)
         self.record(file)
         key = "perda-kab-contoh_1_1990:p1"
         self.assertEqual(pipeline.merge_vlm(self.out, {key: ocr}, set(), frozenset({key})), 1)
@@ -262,12 +258,16 @@ class TieredPipelineTests(unittest.TestCase):
     def saved_page(self, number):
         return next(pipeline.iter_records(self.out))["files"][0]["pages"][number - 1]
 
+    def reroute(self, model=MODEL, **kwargs):
+        with patch.object(pipeline, "load_packaged_router", return_value=model):
+            return pipeline.reroute(self.out, **kwargs)
+
     def test_reroute_dequeues_a_page_the_router_no_longer_rejects(self):
         file, _ = self.convert([NATIVE, "", ""], [0.0, 1.0, 1.0], {2: SCAN_TEXT, 3: SCAN_TEXT})
         file["pages"][2].update(tier=3, status="tier3_queued",
                                 quality={"route": "retry_contrast", "reasons": ["high_oov"], "metrics": {}})
         self.record(file)
-        summary = pipeline.reroute(self.out, router="rules")
+        summary = self.reroute()
         page = self.saved_page(3)
         self.assertEqual((page["tier"], page["selected_engine"], page["status"]), (2, "indra_tiny", "auto_accepted"))
         self.assertEqual(page["quality"]["route"], "accept_local_ocr")
@@ -280,9 +280,7 @@ class TieredPipelineTests(unittest.TestCase):
     def test_reroute_requeues_a_page_the_router_now_rejects(self):
         file, _ = self.convert([""], [1.0], {1: SCAN_TEXT})
         self.record(file)
-        rejecting = {"route": "escalate_hard_page", "reasons": ["table_candidate"], "metrics": {}}
-        with patch.object(pipeline, "assess_page", return_value=rejecting):
-            summary = pipeline.reroute(self.out, router="rules")
+        summary = self.reroute(FLAG_ALL)
         self.assertEqual((summary["newly_queued_pages"], summary["dequeued_pages"]), (1, 0))
         self.assertEqual(self.saved_page(1)["status"], "tier3_queued")
         self.assertEqual([item["page_key"] for item in json.loads((self.out / "tier3_queue.json").read_text())],
@@ -293,7 +291,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.assertEqual((file["pages"][0]["tier"], file["pages"][0]["selected_engine"]), (2, "indra_tiny"))
         self.record(file)
         with patch.object(pipeline, "RASTER_THRESHOLD", 0.9):
-            summary = pipeline.reroute(self.out, router="rules")
+            summary = self.reroute()
         page = self.saved_page(1)
         self.assertEqual((page["tier"], page["selected_engine"], page["status"]), (1, "poppler", "auto_accepted"))
         self.assertIn("indra_tiny", page["candidates"])
@@ -308,7 +306,7 @@ class TieredPipelineTests(unittest.TestCase):
         saved = json.loads((self.out / "regulations" / "7.json").read_text())
         self.assertEqual(saved["files"][0]["pages"][2]["status"], "failed")
         with patch.object(pipeline, "RASTER_THRESHOLD", 0.9):
-            summary = pipeline.reroute(self.out, router="rules")
+            summary = self.reroute()
         self.assertEqual((summary["updated_regulations"], summary["preserved_vlm_pages"]), (1, 1))
         pages = json.loads((self.out / "regulations" / "7.json").read_text())["files"][0]["pages"]
         self.assertEqual(pages[0]["selected_engine"], "poppler")
@@ -319,22 +317,9 @@ class TieredPipelineTests(unittest.TestCase):
         file, _ = self.convert([NATIVE], [0.0], {})
         self.record(file)
         with patch.object(pipeline, "RASTER_THRESHOLD", 0.0):
-            summary = pipeline.reroute(self.out, router="rules")
+            summary = self.reroute()
         self.assertEqual((summary["updated_regulations"], summary["needs_ocr_pages"]), (0, 1))
         self.assertEqual(self.saved_page(1)["tier"], 1)
-
-    def test_reroute_carries_the_article_number_from_the_cpu_reading_of_a_merged_page(self):
-        def scan(number, engines):
-            return {"page": number, "tier": 3, "selected_engine": engines[-1], "status": "needs_review",
-                    "quality": None, "raster_axis_coverage": 1.0,
-                    "candidates": {name: reading(SCAN_TEXT.replace("2", str(number + 1))) if name == "indra_tiny"
-                                   else {"text": "Pasal 1"} for name in engines}}
-
-        merged, next_page = scan(1, ["indra_tiny", pipeline.VLM]), scan(2, ["indra_tiny"])
-        next_page.update(tier=2, status="auto_accepted")
-        stats = pipeline.reroute_file({**entry(), "pages": [merged, next_page]})
-        self.assertEqual(stats["preserved_vlm_pages"], 1)
-        self.assertEqual(next_page["quality"]["route"], "accept_local_ocr")
 
 
 if __name__ == "__main__":
