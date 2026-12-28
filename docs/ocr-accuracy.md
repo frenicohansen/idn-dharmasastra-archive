@@ -166,6 +166,8 @@ uv run python scripts/distill_router.py fit-lm --records-dir "$records" --out "$
 uv run python scripts/distill_router.py sample --records-dir "$records" --out-dir "$work" --pages 250
 ```
 
+`fit-lm` tells English pages from Indonesian ones with seed models (`--seed-lm`, default the packaged `ocr/data/char_lm.json`), not with a word list. A page counts as English when it has at least 100 letters, at most 5% digits among letters and digits, and the English model saves 4 bits per character over the Indonesian one. On 63,182 stored Tier 1 pages the old word list marked 25 English. The seed models marked 19: 11 of the same pages and 8 more, all English, French or Japanese (annexes of a trade agreement, a customs convention). They left out 4 Indonesian pages that carry an English title (margin 1 bit or less), and 10 English contents pages whose page numbers push digits over 5% (a stricter test costs recall, a looser one admits name tables). Without the digit cap the models admit tables of capitalised names. The seed was fitted from the word-list split, so the split is as good as the shipped models; the packaged `char_lm.json` is unchanged and the router model was not retrained.
+
 The sample caps each regulation at three pages. It reads PDFs from `.source-cache` beside the records. Use `--local-dir` for originals stored elsewhere or `--fetch` to fill missing files. Run the bundle with the [Colab Tier 3 runner](tiered-pipeline.md#state-ledger). Extract the prediction ZIP into `$work`, then train the router.
 
 ```bash
