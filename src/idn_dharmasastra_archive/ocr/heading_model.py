@@ -17,6 +17,7 @@ ORDINALS = ("pertama", "kedua", "ketiga", "keempat", "kelima", "keenam", "ketuju
 ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 ROMAN_NUMBER = re.compile(r"m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
 DIGITS = re.compile(r"\d")
+TOKENS = re.compile(r"[^\W_]+")
 NUMBER_PREFIXES = {kind: re.compile(r"\s*".join(kind) + r"(?=\s|\d|$)", re.IGNORECASE) for kind in NUMBERED}
 
 
@@ -54,6 +55,23 @@ def printed_number(text: str, kind: str) -> str:
     if prefix := NUMBER_PREFIXES[kind].match(text):
         text = kind + " " + text[prefix.end():].lstrip()
     return number_as_read(text)
+
+
+def has_number_slot(text: str, kind: str) -> bool:
+    """Accept corrupted identifiers while rejecting bare heading words and prose continuations."""
+    tokens = TOKENS.findall(text)
+    if not tokens:
+        return False
+    if any(c.isdecimal() for token in tokens[:2] for c in token):
+        return True
+    number = printed_number(text, kind) or (tokens[1] if len(tokens) > 1 else "")
+    if number.casefold() == "ini":
+        return False
+    if numeral(number) is not None:
+        return True
+    if kind == "bagian":
+        return len(number) >= 2 and len(tokens) <= 4
+    return bool(number) and (len(number) == 1 or len(number) <= 6 and number.isupper())
 
 
 @dataclass(slots=True)
@@ -150,6 +168,13 @@ def features(row: Row, text: str) -> dict[str, float]:
     marked = f"^{value}$"
     grams = {marked[i:i + size] for size in (2, 3, 4) for i in range(len(marked) - size + 1)}
     terms = dict.fromkeys(grams, 1.0)
+    tokens = TOKENS.findall(value)
+    if tokens:
+        word = f"^{tokens[0]}$"
+        terms.update((f"@prefix:{word[i:i + size]}", 1.0)
+                     for size in (1, 2, 3) for i in range(len(word) - size + 1))
+        if len(tokens) > 1:
+            terms[f"@suffix:{tokens[1][:3]}"] = 1.0
     terms[f"@{row.label}"] = 1.0
     terms[f"@words:{min(len(text.split()), 12)}"] = 1.0
     terms["@upper"] = sum(c.isupper() for c in text) / max(1, sum(c.isalpha() for c in text))
@@ -194,6 +219,7 @@ def sequence_features(row: Row, kind: str, score: float, implied: int) -> dict[s
 
 class HeadingModel:
     sequence = None
+    requires_number_slot = False
 
     def __init__(self, path: Path):
         raw = path.read_bytes()
@@ -205,6 +231,7 @@ class HeadingModel:
         self.bias = data["bias"]
         self.thresholds = data["thresholds"]
         self.sequence = data.get("sequence")
+        self.requires_number_slot = data.get("requires_number_slot", False)
 
     def score(self, row: Row) -> tuple[str, float]:
         scores = self.bias.copy()
@@ -219,6 +246,8 @@ class HeadingModel:
         if row.exact or not eligible(row):
             return None
         kind, score = self.score(row)
+        if self.requires_number_slot and kind in NUMBERED and not has_number_slot(row.text, kind):
+            return None
         implied = row.implied(kind)
         if kind in self.thresholds and score >= self.thresholds[kind]:
             return kind, {"reason": "heading_found_by_model", "score": round(score, 6),

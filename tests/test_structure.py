@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.ocr.heading_model import HeadingModel, printed_number
+from idn_dharmasastra_archive.ocr.heading_model import HeadingModel, has_number_slot, printed_number
 from idn_dharmasastra_archive.ocr.structure import attach_legal_structure, list_structure, possible_unmapped_annex
 
 
@@ -37,6 +37,15 @@ class LegalStructureTests(unittest.TestCase):
     def test_number_field_survives_heading_spacing_errors(self):
         self.assertEqual(printed_number("BA B XI", "bab"), "XI")
         self.assertEqual(printed_number("Paragraf5", "paragraf"), "5")
+
+    def test_number_gate_tolerates_ocr_errors_and_rejects_bare_words(self):
+        for text, kind in (("Pasal .", "pasal"), ("Pasal ini", "pasal"), ("BAB ...", "bab"), ("Bagian", "bagian")):
+            with self.subTest(text=text):
+                self.assertFalse(has_number_slot(text, kind))
+        for text, kind in (("Paeal 45", "pasal"), ("Pasal é", "pasal"), ("BAN YI", "bab"),
+                           ("Dngien Koonen", "bagian"), ("Pargraf8", "paragraf")):
+            with self.subTest(text=text):
+                self.assertTrue(has_number_slot(text, kind))
 
     def test_learned_sequence_score_needs_both_clean_anchors(self):
         class FixtureModel(HeadingModel):
