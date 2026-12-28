@@ -89,6 +89,26 @@ nice -n 10 uv run --with indra-ocr==1.3.1 python -m idn_dharmasastra_archive.ocr
 
 The command writes copies to the output directory and checks each PDF against its record's SHA-256. Rerun the same command after interruption to reuse the page checkpoints. Pages with a detected grid get an `indra_tiny_ruled_v2` candidate with 300 DPI boxes, cell spans, raw OCR and review status. The pass reuses saved Indra text when its line boxes fit the cell and its text agrees sufficiently with the split reading. It retains the split text where the chosen text differs and keeps replacements marked `doubtful`. Exact agreement with sufficient confidence marks some cells as `supported`. Use a fresh output directory when rerunning copies from an earlier candidate version. The table candidate still needs review. Export continues to use the page's selected engine.
 
+## One pass over finished records
+
+Three jobs need a finished record's original PDF again: an Indra reading for a page that has none and that the learned native check now rejects (`reroute` counts these as `needs_ocr_pages`), ruled-table candidates, and a 300 DPI render of each page in a GPU page list. `uv run records-pass` does all three in one pass, so each PDF is fetched once. It plans from the records alone: a regulation with nothing to do fetches nothing, and `--plan` prints the work without fetching.
+
+```bash
+nice -n 10 uv run records-pass --plan --gpu-pages queue-subset.json     # what is left, per output directory
+nice -n 10 uv run records-pass --gpu-pages queue-subset.json            # here
+nice -n 10 uv run records-pass --gpu-pages queue-subset.json --lanes 2  # on Colab CPU lanes
+```
+
+`--gpu-pages` takes a JSON list of `file_id:pN` keys or queue entries such as `tier3_queue.json`. Per output directory it works through shards like `archive_run`: fetch and hash-check the PDFs that have work, read, delete the PDFs, write the records. The page jobs:
+
+- **Indra reading.** Pages `reroute_page` cannot take get an `indra_tiny` candidate and are routed with the furniture of their file. The new tier, `quality` and view replace the stale Tier 1 ones. The Poppler reading stays under `candidates`.
+- **Ruled tables.** Only pages whose saved Indra reading has a Table block, and pages just read that get one. Pages with no grid are written to `<out>/records-pass/runner.sqlite` as examined, so a rerun does not fetch them again.
+- **GPU renders.** A page named in the list, queued (or queued by this pass) and not read by the VLM, goes into `<out>/records-pass/gpu-bundles/bundle-*.zip`: one zip per shard, with `pages/*.png` and a `tier3_queue.json` whose entries carry `image`, which is what `scripts/colab_tier3_runner.py` reads.
+
+No reading under `candidates` changes, and no page other than a page just read is routed again. A PDF that cannot be fetched or fails its hash, or a reader that dies, is logged and charged as an attempt (three per start; `--retry` forgets them); the record is not touched. A page that fails keeps the other pages' readings and is the only work left for the next attempt. A lost archive.org connection stops the run as in `archive_run`, and the rerun resumes. Writes are atomic per record and per bundle, the records of a directory are written under one writer lock (`records-pass/.writer.lock`), and the run refuses to start while `archive_run` or the Colab driver holds its lock. Scratch reservation, shard size and the 5 GB free-space floor are those of `archive_run`. Afterwards rerun `export-laws` and `search-laws build` for the directories whose records changed.
+
+With `--lanes N` the lanes of `colab_run` send a session the plan and the saved readings of table pages, not the records or mapping files. The session fetches, reads and returns readings, renders and failures, which the driver checks (names, sizes, reading shape, PNG signature, only pages that were asked for) and applies exactly as the local run does. A regulation that would return more than 1 GiB of renders is left for a local run. Run it with `--source-cache DIR` to keep downloads in a directory you give.
+
 ## Export
 
 - `records.jsonl` contains `clause` chunks (one per Pasal, else per reading), `table_row` chunks and `figure` chunks. Each has a breadcrumb, `text`, `search_text`, quality fields and `sources` with the original URL, plus `#page=N` for PDFs.
