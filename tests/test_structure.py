@@ -16,6 +16,13 @@ def page(index, *blocks, status="needs_review"):
 
 
 class LegalStructureTests(unittest.TestCase):
+    def test_the_packaged_model_is_round_three(self):
+        from idn_dharmasastra_archive.ocr.heading_model import packaged
+        model = packaged()
+        self.assertEqual(model.sha256, "6a3ab325748a95a1c4bd98889e49175a2fd286a587a1ff1c8d9d4f5b488e57e1")
+        self.assertEqual(set(model.thresholds.values()), {0.93150701})
+        self.assertTrue(model.requires_number_slot)
+
     def test_learned_heading_does_not_promote_amendment_quotation(self):
         class FixtureModel(HeadingModel):
             thresholds = {"pasal": 0.9}

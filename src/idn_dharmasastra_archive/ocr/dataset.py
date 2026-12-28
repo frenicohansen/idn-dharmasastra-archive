@@ -10,6 +10,11 @@ read from ``data/facts`` of the current directory; a regulation without facts ge
     pages/<type>.jsonl.gz           one page per line: every raw reading, what was left out and why
     build.sqlite                    what is built so far
 
+Each page also lists ``possible_missed_headings``: lines the packaged heading model takes for a heading that
+the exact parser did not. They are a hint only. They stay out of ``structure`` and ``text`` and do not make a
+page doubtful; ``--headings-in-outline`` also adds them to ``structure`` as nodes that need review (and marks
+their pages doubtful), and ``--heading-model FILE`` replaces the packaged model.
+
 One regulation is built and saved at a time, so a stopped run goes on where it was. A regulation is
 built again when its record, its facts or this code changed. One that fails, for example because a
 character of its reading would be lost, stays out of the files, is printed, and makes the exit status 1.
@@ -29,7 +34,7 @@ from pathlib import Path
 
 from .. import facts as bpk
 from . import dataset_text
-from .heading_model import HeadingModel
+from .heading_model import HeadingModel, packaged
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
            "pages_no_problem_found", "pages_doubtful", "pages_unread", "pages_likely_picture")
@@ -64,7 +69,8 @@ def packed(rows: list[dict]) -> bytes:
     return gzip.compress(text.encode(), mtime=0)
 
 
-def build_one(path: Path, code: str, known: str | None, *, model: HeadingModel | None = None) -> tuple | None:
+def build_one(path: Path, code: str, known: str | None, *, model: HeadingModel | None = None,
+              in_outline: bool = False) -> tuple | None:
     """The new row of one regulation, or None when the saved one still holds."""
     content = path.read_bytes()
     record = json.loads(content)
@@ -74,8 +80,7 @@ def build_one(path: Path, code: str, known: str | None, *, model: HeadingModel |
     if key == known:
         return None
     try:
-        options = {"model": model} if model is not None else {}
-        regulation, evidence = dataset_text.build(record, facts.get(bpk_id), **options)
+        regulation, evidence = dataset_text.build(record, facts.get(bpk_id), model=model, in_outline=in_outline)
     except ValueError as error:
         return bpk_id, key, str(error), None, None, None, None
     row = {**regulation, **regulation["bpk"], **regulation["quality"], "pages": regulation["quality"]["pages"]}
@@ -115,10 +120,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", type=Path)
     parser.add_argument("record_dir", type=Path, nargs="+")
-    parser.add_argument("--heading-model", type=Path, help="add reviewable headings using an experimental JSON model")
+    parser.add_argument("--heading-model", type=Path, help="use this heading model file instead of the packaged one")
+    parser.add_argument("--headings-in-outline", action="store_true",
+                        help="also put the lines the model proposes into structure, as nodes that need review")
     args = parser.parse_args(argv)
     try:
-        model = HeadingModel(args.heading_model) if args.heading_model else None
+        model = HeadingModel(args.heading_model) if args.heading_model else packaged()
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
     records = find_records(args.record_dir)
@@ -131,10 +138,9 @@ def main(argv: list[str] | None = None) -> int:
     with db:
         db.executemany("DELETE FROM regulation WHERE bpk_id = ?", [(old,) for old in saved.keys() - records.keys()])
     code, built = code_version(), 0
-    if model is not None:
-        code += model.sha256
+    code += model.sha256 + str(args.headings_in_outline)
     for bpk_id, path in records.items():
-        if row := build_one(path, code, saved.get(bpk_id), model=model):
+        if row := build_one(path, code, saved.get(bpk_id), model=model, in_outline=args.headings_in_outline):
             with db:
                 db.execute("INSERT OR REPLACE INTO regulation VALUES (?, ?, ?, ?, ?, ?, ?)", row)
             built += 1

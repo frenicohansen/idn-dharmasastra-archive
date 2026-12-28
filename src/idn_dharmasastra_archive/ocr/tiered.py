@@ -39,7 +39,7 @@ from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, 
                       reusable_file, year_of)
 from .state import StateStore
 from .structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
-                        attach_legal_structure, possible_unmapped_annex)
+                        attach_legal_structure, mark_possible_missed_headings, possible_unmapped_annex)
 from .tables import attach_tables, parse_table
 from .vlm_guard import check_page
 
@@ -130,11 +130,17 @@ def set_view(file_id: str, page: dict) -> None:
                       for number, block in enumerate(page["blocks"], 1)]
 
 
-def annotate(file: dict, *, model=None, amends: bool | None = None) -> None:
-    """Rebuild reading views, outline and table links from the candidates."""
+def annotate(file: dict, *, model=None, amends: bool | None = None, in_outline: bool = True) -> None:
+    """Rebuild reading views, outline and table links from the candidates.
+
+    A ``model`` lists the lines it proposes on their pages; with ``in_outline`` they are also outline nodes.
+    """
     for page in file["pages"]:
         set_view(file["id"], page)
-    file["outline"] = attach_legal_structure(file["pages"], model=model, amends=amends)
+        page.pop("possible_missed_headings", None)   # a view of the last run, never part of a stored record
+    if model is not None:
+        mark_possible_missed_headings(file["pages"], model, amends)
+    file["outline"] = attach_legal_structure(file["pages"], model=model if in_outline else None, amends=amends)
     file["table_links"] = attach_tables(file["pages"])
 
 

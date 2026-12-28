@@ -1027,6 +1027,7 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
                          for name, reading in page["candidates"].items()},
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
                                "disagreements": differing} if second else None,
+            "possible_missed_headings": page.get("possible_missed_headings", []),
             "removed": [{"text": l.text, "why": reason} for l, reason in removed[n]],
             "line_end_hyphens": [{k: v for k, v in entry.items() if k != "page"}
                                  for entry in joiner.log if entry["page"] == n]})
@@ -1070,8 +1071,13 @@ def scope(record: dict) -> tuple[str, str | None]:
     return kind, jenis[len(kind) + 1:] or None
 
 
-def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None) -> tuple[dict, list[dict]]:
-    """The published regulation and the evidence of its pages."""
+def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None,
+          in_outline: bool = False) -> tuple[dict, list[dict]]:
+    """The published regulation and the evidence of its pages.
+
+    The ``model`` proposes lines the exact parser missed. They go to the page evidence as
+    ``possible_missed_headings``; with ``in_outline`` they are also nodes of ``structure`` that need review.
+    """
     files = [file for file in record["files"] if file["pages"]]
     if not files:
         raise ValueError("no page was read")
@@ -1080,7 +1086,7 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
     writer, evidence = Writer(), []
     for file in files:
-        annotate(file, model=model, amends=amends(facts))
+        annotate(file, model=model, amends=amends(facts), in_outline=in_outline)
         evidence += read_file(file, writer)
     pages = []
     for row in evidence:

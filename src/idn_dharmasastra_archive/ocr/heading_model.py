@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 from hashlib import sha256
+from importlib.resources import files
+from importlib.resources.abc import Traversable
 import json
 from math import exp, log
 from pathlib import Path
@@ -221,7 +224,7 @@ class HeadingModel:
     sequence = None
     requires_number_slot = False
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path | Traversable):
         raw = path.read_bytes()
         data = json.loads(raw)
         if not isinstance(data, dict) or data.get("version") != 1 or data.get("classes") != [*KINDS, "none"]:
@@ -261,3 +264,9 @@ class HeadingModel:
             if adjusted >= self.sequence["threshold"]:
                 return kind, {"reason": "heading_found_by_model", "score": round(adjusted, 6),
                               "base_score": round(score, 6), "number_implied_by_sequence": implied}
+
+
+@cache
+def packaged() -> HeadingModel:
+    """The one model that ships with the code: round 3, cut 0.93150701 for every kind."""
+    return HeadingModel(files(__package__).joinpath("data", "heading_model.json"))

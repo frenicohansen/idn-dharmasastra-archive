@@ -74,13 +74,41 @@ class TextLayer(unittest.TestCase):
                              plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
                              plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
         before, _ = build(source)
-        after, evidence = text.build(record(source), None, model=FixtureModel())
+        after, evidence = text.build(record(source), None, model=FixtureModel(), in_outline=True)
         self.assertEqual(after["text"], before["text"])
         [added] = [node for node in after["structure"] if node.get("status") == "needs_review"]
         self.assertEqual(after["text"][added["start"]:added["end"]], "Haginn Keduq")
         self.assertEqual(added["number_as_read"], "Keduq")
         self.assertEqual(added["review"]["number_implied_by_sequence"], 2)
         self.assertIn("heading_found_by_model", evidence[0]["doubts"])
+        self.assertEqual([hint["text"] for hint in evidence[0]["possible_missed_headings"]], ["Haginn Keduq"])
+
+    def test_learned_heading_is_by_default_only_a_hint_on_its_page(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"bagian": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return ("bagian", 0.99) if row.text == "Haginn Keduq" else ("none", 1.0)
+
+        source = scanned(1, [plain([("Bagian Kesatu", 240, 100, 430)], "Section-Header"),
+                             plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
+                             plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
+        before, before_evidence = build(source)
+        after, evidence = text.build(record(source), None, model=FixtureModel())
+        self.assertEqual(after, before)
+        self.assertEqual(before_evidence[0]["possible_missed_headings"], [])
+        self.assertEqual(evidence[0]["doubts"], before_evidence[0]["doubts"])
+        self.assertEqual(evidence[0]["quality"], before_evidence[0]["quality"])
+        [hint] = evidence[0]["possible_missed_headings"]
+        self.assertEqual((hint["kind"], hint["score"], hint["text"], hint["number_implied_by_sequence"]),
+                         ("bagian", 0.99, "Haginn Keduq", 2))
+        self.assertEqual(hint["line"], 1)
+        self.assertTrue(hint["block_id"].endswith(":b2"))
+        self.assertEqual({key: value for key, value in evidence[0].items() if key != "possible_missed_headings"},
+                         {key: value for key, value in before_evidence[0].items() if key != "possible_missed_headings"})
 
     def test_wide_word_gaps_of_justified_lines_are_not_a_table(self):
         body = "\n".join((
@@ -355,10 +383,10 @@ class Command(unittest.TestCase):
     def test_goes_on_where_it_stopped_and_builds_only_what_changed(self):
         real = text.build
 
-        def stopped(content, facts):
+        def stopped(content, facts, **options):
             if content["bpk_id"] == 8:
                 raise KeyboardInterrupt
-            return real(content, facts)
+            return real(content, facts, **options)
 
         with patch.object(text, "build", stopped), self.assertRaises(KeyboardInterrupt):
             self.run_command()
@@ -368,6 +396,21 @@ class Command(unittest.TestCase):
         Path("data/facts/pp.jsonl").write_text(json.dumps({"bpk_id": 8, "meta": {"Judul": "Baru"}}) + "\n")
         self.assertIn("1 built now, 1 unchanged", self.run_command()[1])
         self.assertEqual("Baru", self.lines("regulations/pp.jsonl.gz")[1]["bpk"]["title"])
+
+    def test_packaged_heading_model_is_on_and_its_mode_is_part_of_what_is_built(self):
+        self.assertEqual(0, self.run_command()[0])
+        self.assertEqual([[], []], [row["possible_missed_headings"] for row in self.lines("pages/pp.jsonl.gz")])
+        seen = []
+        real = text.build
+
+        def watching(content, facts, **options):
+            seen.append((type(options["model"]).__name__, options["in_outline"]))
+            return real(content, facts, **options)
+
+        with patch.object(text, "build", watching), contextlib.redirect_stdout(io.StringIO()) as out:
+            dataset.main(["out", "run", "--headings-in-outline"])
+        self.assertEqual([("HeadingModel", True)] * 2, seen)
+        self.assertIn("2 built now", out.getvalue())
 
     def test_failed_regulation_is_left_out_and_reported(self):
         self.save(8, record(bpk_id=8, file_id="pp_8_2001"))   # a file without pages

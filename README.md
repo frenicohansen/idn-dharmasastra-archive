@@ -158,6 +158,8 @@ print(law["text"][clause["start"]:clause["end"]])
 # a. sampah rumah tangga; ...
 ```
 
+`pages/` also lists, for each page, `possible_missed_headings`: lines that a small learned model takes for a heading (Pasal, Bab, Bagian, Paragraf, Lampiran or Penjelasan) and that the exact parser did not, for example a misread `Pasa1 12.` or `Bagian Kcdua`. Each has `kind`, `score`, the `block_id` and `line`, the line `text` as read, and `number_implied_by_sequence`, the number between the two neighbouring exact headings of its kind (null when they imply none). The lines are a hint. They are not in `structure`, they do not change `text`, and they do not make a page doubtful. On 95 laws that the model was not built on, 235 of 255 such lines (92.2%, 95% interval 87.4–96.0% over laws) were headings of the kind named; it is not a verified heading list. The 180 whose number continues an exact heading of the same kind next to it (it follows the previous one, precedes the next one or fills the gap between them) were right 174 times (96.7%), the other 75 (no neighbour agrees, or a Lampiran or Penjelasan) 61 times (81.3%); that split was chosen after the result was seen. In two draws of 120 laws (about 5,400 pages each) they add about 2 seconds and 4–5 KB gzipped to `pages/` per 1,000 pages (under 1%), and the build takes 8–9 seconds per 1,000 pages without them. Use `--headings-in-outline` to also put them into `structure` as nodes that need review, and `--heading-model FILE` to use another model file.
+
 Before you rely on it:
 
 - A computer read the pages and nobody checked them. For anything that matters, open the scan: every page has a `url` that goes to that page of the PDF on archive.org.

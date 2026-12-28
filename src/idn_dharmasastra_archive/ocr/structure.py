@@ -303,6 +303,24 @@ def model_headings(pages: list[dict], model: heading_model.HeadingModel, amends:
     return found
 
 
+def mark_possible_missed_headings(pages: list[dict], model: heading_model.HeadingModel,
+                                  amends: bool | None = None) -> None:
+    """Put the lines the model proposes on their page, and leave the outline and the text alone.
+
+    Each page gets ``possible_missed_headings``: kind, score, the block and line, the line as read, and the number
+    the neighbouring exact headings imply (None when they imply none).
+    """
+    by_page = {page["page"]: page for page in pages}
+    for page in pages:
+        page["possible_missed_headings"] = []
+    for (n, index), proposals in model_headings(pages, model, amends).items():
+        block_id = by_page[n]["blocks"][index]["id"]
+        by_page[n]["possible_missed_headings"] += [
+            {"kind": kind, "score": review["score"], "block_id": block_id, "line": row.line, "text": row.text,
+             "number_implied_by_sequence": review["number_implied_by_sequence"]}
+            for row, kind, review in sorted(proposals, key=lambda hit: hit[0].line)]
+
+
 def attach_legal_structure(pages: list[dict], *, model: heading_model.HeadingModel | None = None,
                            amends: bool | None = None) -> list[dict]:
     """Annotate recognized structure without claiming a verified legal parse."""
