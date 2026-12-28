@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.ocr.tables import attach_tables
+from idn_dharmasastra_archive.ocr.tables import COMBINED_RATE, attach_tables, has_amount_unit_columns, parse_table
 
 
 def block(identifier, label, bbox, text):
@@ -83,6 +83,29 @@ class TableStructureTests(unittest.TestCase):
         self.assertEqual(cell["review"]["amount"], "350.000")
         self.assertEqual(cell["review"]["unit"], "/hari")
         self.assertEqual(cell["review"]["status"], "needs_review")
+
+    def test_a_rate_is_an_amount_then_a_slash_and_letters_whatever_the_unit(self):
+        for text, amount, unit in (("350.000 /hari", "350.000", "/hari"), ("Rp. 1.250.000,50 /orang", "Rp. 1.250.000,50", "/orang"),
+                                   ("20.000 /m²", "20.000", "/m²")):
+            with self.subTest(text=text):
+                self.assertEqual(COMBINED_RATE.fullmatch(text).groups(), (amount, unit))
+        for text in ("350.000", "350 /hari", "350.000 /2", "350.000 per hari", "350.000 /"):
+            with self.subTest(text=text):
+                self.assertIsNone(COMBINED_RATE.fullmatch(text))
+
+    def test_a_unit_column_is_told_by_short_repeated_texts_beside_amounts(self):
+        def table(*rows):
+            html = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+            return parse_table(f"<table>{html}</table>")
+
+        self.assertTrue(has_amount_unit_columns(table(("a", "1.000", "lembar"), ("b", "2.000", "Lembar"))))
+        self.assertTrue(has_amount_unit_columns(table(("a", "1", "%"), ("b", "2", "kg"), ("c", "3", "%"))))
+        self.assertFalse(has_amount_unit_columns(table(("a", "1.000", "lembar"), ("b", "2.000", "paket"))))
+        self.assertFalse(has_amount_unit_columns(table(("a", "1.000", "ya"), ("b", "2.000", "ya"), ("c", "3.000", "tidak"),
+                                                       ("d", "4.000", "-"), ("e", "5.000", "-"))))
+        self.assertFalse(has_amount_unit_columns(table(("a", "1.000", "2.000"), ("b", "3.000", "4,5%"), ("c", "5", "-"))))
+        self.assertFalse(has_amount_unit_columns(table(("a", "1.000", "keterangan yang panjang"),
+                                                       ("b", "2.000", "keterangan yang panjang"))))
 
     def test_partial_failed_page_does_not_contribute_a_table_or_link(self):
         first = block("first", "Table", [10, 50, 90, 100], "a 1.000 m² b 2.000 m²")
