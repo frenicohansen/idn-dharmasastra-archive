@@ -6,7 +6,7 @@
 
 | Tier | Pages | Engine | Result |
 | --- | --- | --- | --- |
-| 1 | No raster covers 72% of a page axis pair, and the Poppler text passes `assess_page` | Poppler | `auto_accepted`; Indra never runs |
+| 1 | No raster covers 72% of a page axis pair, and the Poppler text passes the [native router](ocr-accuracy.md#native-text-layer-router) | Poppler | `auto_accepted`; Indra never runs |
 | 2 | Scanned or suspect pages accepted by the OCR router | Indra 1.3.1 tiny on 300 DPI renders of those pages only | `auto_accepted` |
 | 3 | Pages the router rejects | queued, then LightOnOCR-2-1B | cross-checked by [`vlm_guard`](ocr-accuracy.md#cross-check-guard) |
 
@@ -24,7 +24,7 @@ uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fet
 
 This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. Office files get status `unsupported`. The bundle takes rejected pages first (`escalate_hard_page` before `retry_contrast`), in turn across regulations. `--resume` reuses a record whose inputs are unchanged and that had no errors, including merged VLM pages. A nonzero exit means some file or page is missing, unsupported or failed.
 
-Both `local` and `reroute` accept `--router {ml,rules}`. The default, `ml`, uses the packaged [distilled model](ocr-accuracy.md#distill-an-ml-router) on Indra readings. Use `--router rules` for the rules router. The Tier 1 Poppler check uses the same rules in both modes.
+Both `local` and `reroute` accept `--router {ml,rules}`. The default, `ml`, uses the packaged [distilled model](ocr-accuracy.md#distill-an-ml-router) on Indra readings. Use `--router rules` for the rules router. The Tier 1 Poppler check always uses the native router, in both modes.
 
 Run `uv run tiered-laws reroute /tmp/run` to score saved candidates without re-running Indra. Use `--dry-run` to preview changes and `--json` for machine-readable counts. Rerouting preserves merged VLM and failed pages and rebuilds the Tier 3 queue. `needs_ocr_pages` counts pages whose saved Poppler text now fails and which lack an Indra reading. Run reroute after the local conversion finishes. Use reroute to apply a router change to records reused by `local --resume`.
 
@@ -110,6 +110,6 @@ Export time splits across chunking (33%), gzip (22%), HTML (15%) and JSON parsin
 
 ## Limits
 
-- Tier 1 trusts a text layer that passes the router. A plausible but wrong layer is accepted.
+- Tier 1 trusts a text layer that passes the native router. A layer that holds only a header and footer while the body is an image is accepted, and so is one with the right words in the wrong order.
 - VLM tables have no page geometry, so they are not linked across pages. A table with no recognisable header gets `column n` labels.
 - A heading the parser misses leaves the following text under the previous Pasal.

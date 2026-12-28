@@ -12,6 +12,7 @@ from idn_dharmasastra_archive.ocr import tiered as pipeline
 from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
 
 NATIVE = "Pasal 1\nDalam peraturan ini yang dimaksud dengan daerah adalah daerah kabupaten."
+FRAGMENTED = "\n".join(["Pen yesu aian pen siu n pok ok sebagaim an a dim ak su d dalam Pasal 2 dit et apk an den gan Kepu t u san"] * 12)
 SCAN_TEXT = "Pasal 2\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah kabupaten sesuai dengan peraturan yang berlaku."
 
 
@@ -60,6 +61,15 @@ class TieredPipelineTests(unittest.TestCase):
                          [(1, "poppler", "auto_accepted")] * 2)
         self.assertEqual([node["label"] for node in file["outline"]], ["Pasal 1", "Pasal 1"])
 
+    def test_a_text_layer_with_split_words_is_read_by_indra_though_no_scan_covers_the_page(self):
+        file, calls = self.convert([NATIVE, FRAGMENTED], [0.0, 0.0], {2: SCAN_TEXT})
+        self.assertEqual(calls, [[2]])
+        first, second = file["pages"]
+        self.assertEqual((first["tier"], first["quality"]["router"], first["quality"]["route"]),
+                         (1, "ml_native", "accept_native"))
+        self.assertEqual((second["tier"], second["selected_engine"]), (2, "indra_tiny"))
+        self.assertIn("poppler", second["candidates"])
+
     def test_only_scanned_pages_are_read_and_rejects_are_queued(self):
         table = "Rp. 100\nRp. 200\nRp. 300"
         file, calls = self.convert([NATIVE, "", ""], [0.0, 1.0, 1.0], {2: SCAN_TEXT, 3: table})
@@ -81,11 +91,6 @@ class TieredPipelineTests(unittest.TestCase):
         lm, _ = pipeline.load_packaged_router()
         model = LinearRouter(["furniture_line_frac"], [0], [1], [4], -1, 0.6)
 
-        def native_only(text, *, source, year):
-            self.assertEqual(source, "native")
-            return assess_page(text, source=source, year=year)
-
-        assess_page = pipeline.assess_page
         args = ["local", "input.yaml", "--out", str(self.out), "--indra", "indra-ocr"]
         with patch.multiple(
             pipeline, select_mappings=lambda paths: {7: [long_pdf, short_pdf]},
@@ -93,7 +98,7 @@ class TieredPipelineTests(unittest.TestCase):
             pdf_page_count=lambda path: sizes[path.name],
             poppler_pages=lambda path, count: [NATIVE, *([""] * (count - 1))],
             raster_coverage=lambda path, count: {n: float(n > 1) for n in range(1, count + 1)},
-            run_indra=lambda path, numbers, args: ({n: scan for n in numbers}, []), assess_page=native_only,
+            run_indra=lambda path, numbers, args: ({n: scan for n in numbers}, []),
         ), patch.object(pipeline.shutil, "which", return_value="/usr/bin/tool"), \
                 patch.object(pipeline, "load_packaged_router", return_value=(lm, model)) as load, \
                 patch.object(pipeline, "furniture_line_indices", wraps=pipeline.furniture_line_indices) as furniture, \

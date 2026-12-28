@@ -30,6 +30,7 @@ import yaml
 
 from . import indra_worker
 from .indra_worker import IndraPool, WorkerError
+from .native_ml import assess_native_page, load_packaged_native
 from .quality import CLAUSE, assess_page
 from .reading_order import restore_order
 from .router_ml import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
@@ -233,6 +234,11 @@ def ocr_furniture(pages: list[dict], model: tuple[DualCharLM, Router] | None) ->
     return {page["page"]: lines for page, lines in zip(scanned, furniture_line_indices(scanned), strict=True)}
 
 
+def native_quality(text: str, year: int, raster: float) -> dict:
+    lm, router = load_packaged_native()
+    return assess_native_page(text, lm=lm, router=router, year=year, raster=raster)
+
+
 def route_ocr(page: dict, year: int, previous_article: int | None,
               model: tuple[DualCharLM, Router] | None, furniture: dict[int, set[int]]) -> None:
     if model is None:
@@ -261,7 +267,7 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
             "raster_axis_coverage": round(rasters[number], 3),
             "candidates": {"poppler": {"text": text}},
         }
-        quality = assess_page(text, source="native", year=year)
+        quality = native_quality(text, year, page["raster_axis_coverage"])
         if rasters[number] < RASTER_THRESHOLD and quality["route"] == "accept_native":
             page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
         else:
@@ -526,7 +532,7 @@ def reroute_page(page: dict, year: int, previous_article: int | None,
     """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
     candidates = page["candidates"]
     if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD:
-        quality = assess_page(candidates["poppler"]["text"], source="native", year=year)
+        quality = native_quality(candidates["poppler"]["text"], year, page["raster_axis_coverage"])
         if quality["route"] == "accept_native":
             page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
             return True
