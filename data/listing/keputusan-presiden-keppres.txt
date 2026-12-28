@@ -6926,6 +6926,36 @@
 /Details/70357/keppres-no-49-tahun-1950
 /Details/70367/keppres-no-48-tahun-1950
 /Details/70366/keppres-no-47-tahun-1950
-/Details/70365/keppres-no-46-tahun-1950
-/Details/70364/keppres-no-45-tahun-1950
-#checked 2026-12-27
+/Details/70365/keppres-no-46-tahun-1950 no-files
+/Details/70364/keppres-no-45-tahun-1950 no-files
+/Details/70363/keppres-no-44-tahun-1950 no-files
+/Details/70362/keppres-no-43-tahun-1950 no-files
+/Details/70361/keppres-no-42-tahun-1950 no-files
+/Details/70360/keppres-no-41-tahun-1950 no-files
+/Details/70359/keppres-no-40-tahun-1950 no-files
+/Details/70356/keppres-no-38-tahun-1950 no-files
+/Details/70354/keppres-no-37-tahun-1950 no-files
+/Details/70351/keppres-no-35-tahun-1950
+/Details/70323/keppres-no-34-tahun-1950
+/Details/70322/keppres-no-33-tahun-1950
+/Details/70305/keppres-no-32-tahun-1950
+/Details/70293/keppres-no-31-tahun-1950
+/Details/70291/keppres-no-30-tahun-1950
+/Details/70288/keppres-no-29-tahun-1950
+/Details/70282/keppres-no-28-tahun-1950
+/Details/70281/keppres-no-27-tahun-1950
+/Details/70270/keppres-no-26-tahun-1950
+/Details/70267/keppres-no-25-tahun-1950
+/Details/70266/keppres-no-24-tahun-1950
+/Details/70264/keppres-no-23-tahun-1950
+/Details/70263/keppres-no-22-tahun-1950
+/Details/70260/keppres-no-21-tahun-1950
+/Details/70259/keppres-no-20-tahun-1950
+/Details/70257/keppres-no-19-tahun-1950
+/Details/70250/keppres-no-18-tahun-1950
+/Details/70249/keppres-no-17-tahun-1950
+/Details/70248/keppres-no-16-tahun-1950
+/Details/70245/keppres-no-15-tahun-1950
+/Details/70237/keppres-no-14-tahun-1950
+#complete
+#checked 2026-12-28
