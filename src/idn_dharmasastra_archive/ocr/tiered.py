@@ -341,6 +341,16 @@ def reusable(path: Path, header: dict, entries: list[dict]) -> dict | None:
     return None
 
 
+def queue_entry(bpk_id: int, file: dict, page: dict) -> dict:
+    """The Tier 3 queue entry of one queued page."""
+    return {
+        "page_key": f"{file['id']}:p{page['page']}", "bpk_id": bpk_id,
+        "file_id": file["id"], "sha256": file["sha256"], "archive_url": file["archive_url"],
+        "page": page["page"], "year": year_of(file["id"]), "route": page["quality"]["route"],
+        "reasons": page["quality"]["reasons"],
+    }
+
+
 def queue_entries(records: Iterable[dict]) -> list[dict]:
     """Queued pages, hard pages first, taking regulations in turn so a cap stays diverse."""
     entries = []
@@ -350,13 +360,8 @@ def queue_entries(records: Iterable[dict]) -> list[dict]:
             for page in file["pages"]:
                 if page["status"] != "tier3_queued":
                     continue
-                route = page["quality"]["route"]
-                entry = {
-                    "page_key": f"{file['id']}:p{page['page']}", "bpk_id": record["bpk_id"],
-                    "file_id": file["id"], "sha256": file["sha256"], "archive_url": file["archive_url"],
-                    "page": page["page"], "year": year_of(file["id"]), "route": route,
-                    "reasons": page["quality"]["reasons"],
-                }
+                entry = queue_entry(record["bpk_id"], file, page)
+                route = entry["route"]
                 entries.append(((route != "escalate_hard_page", turn[route], record["bpk_id"]), entry))
                 turn[route] += 1
     return [entry for _, entry in sorted(entries, key=lambda item: item[0])]
@@ -553,16 +558,31 @@ def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str],
     return merged
 
 
-def reroute_page(page: dict, year: int, previous_article: int | None,
-                 model: tuple[DualCharLM, Router] | None, furniture: dict[int, set[int]]) -> bool:
-    """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
+def native_page(page: dict, year: int) -> dict | None:
+    """The quality of a page that Tier 1 accepts from its Poppler reading, or None."""
     candidates = page["candidates"]
     if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD:
         quality = native_quality(candidates["poppler"]["text"], year, page["raster_axis_coverage"])
         if quality["route"] == "accept_native":
-            page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
-            return True
-    if "indra_tiny" not in candidates:
+            return quality
+    return None
+
+
+def needs_indra(page: dict, year: int) -> bool:
+    """A page ``reroute`` counts as ``needs_ocr_pages``: no engine can take it until Indra has read it."""
+    candidates = page["candidates"]
+    return (page["status"] != "failed" and "indra_tiny" not in candidates and VLM not in candidates
+            and not any(engine in candidates for engine in office.ENGINES) and native_page(page, year) is None)
+
+
+def reroute_page(page: dict, year: int, previous_article: int | None,
+                 model: tuple[DualCharLM, Router] | None, furniture: dict[int, set[int]]) -> bool:
+    """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
+    quality = native_page(page, year)
+    if quality is not None:
+        page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
+        return True
+    if "indra_tiny" not in page["candidates"]:
         return False
     route_ocr(page, year, previous_article, model, furniture)
     return True

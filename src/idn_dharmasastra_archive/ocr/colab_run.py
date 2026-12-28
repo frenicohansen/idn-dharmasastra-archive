@@ -331,8 +331,11 @@ def remote(unit_file: Path, result: Path, scratch: Path) -> int:
 # --- the driver --------------------------------------------------------------------------------------------------------
 
 class Driver:
-    def __init__(self, run: Run, colab: Colab, bundle: Path, lanes: int, *, batches: int | None = None):
+    def __init__(self, run: Run, colab: Colab, bundle: Path, lanes: int, *, batches: int | None = None,
+                 lane: type[Lane] | None = None):
+        """``lane`` is the kind of work a lane sends to its session, ``Lane`` unless another job subclasses it."""
         self.run, self.colab, self.bundle, self.lanes = run, colab, bundle, lanes
+        self.lane = lane or Lane
         self.lock = threading.Lock()          # Run's ledger of failures, and the batch plan
         self.finalizing = threading.Lock()    # one export at a time
         self.opening = threading.Lock()       # one ``colab new`` at a time, bursts were refused
@@ -432,13 +435,18 @@ class Driver:
 
     def go(self) -> bool:
         """Run every lane to the end. True when no lane gave up."""
-        lanes = [Lane(self, number) for number in range(1, self.lanes + 1)]
+        lanes = [self.lane(self, number) for number in range(1, self.lanes + 1)]
         with ThreadPoolExecutor(self.lanes) as pool:
             results = list(pool.map(Lane.loop, lanes))
         return all(results)
 
 
 class Lane:
+    """Sends units of regulations to one session. A subclass for another job changes ``command`` and the
+    three steps ``prepare``, ``pack`` and ``install``."""
+
+    command = UNIT
+
     def __init__(self, driver: Driver, number: int):
         self.driver, self.name = driver, f"{LANE_PREFIX}{number}"
         self.cap, self.strikes = UNIT_REGULATIONS, 0
@@ -476,8 +484,8 @@ class Lane:
 
     def batch(self, jenis: str, number: int, members: list[Regulation]) -> None:
         driver = self.driver
-        batch = driver.run.root / jenis / f"batch-{number:03d}"
-        if (batch / "complete").is_file():
+        batch = driver.run.batch_dir(jenis, number)
+        if driver.run.complete(batch):
             return
         log(f"{self.name}: {jenis} batch-{number:03d}, {len(members)} regulations")
         while pending := driver.unfinished(batch, members):
@@ -547,8 +555,10 @@ class Lane:
             raise Lost(f"session did not start: {exc}") from None
         log(f"{self.name}: session ready")
 
-    def deliver(self, batch: Path, unit: list[Regulation]) -> None:
-        driver, colab, run = self.driver, self.driver.colab, self.driver.run
+    def prepare(self, unit: list[Regulation]) -> dict[int, list[dict]]:
+        """What each regulation of ``unit`` needs from its session. One that cannot be prepared is failed
+        and removed from ``unit``."""
+        driver, run = self.driver, self.driver.run
         groups: dict[int, list[dict]] = {}
         for reg in list(unit):
             try:
@@ -559,18 +569,26 @@ class Lane:
             except (OSError, ValueError) as exc:
                 driver.fail(reg, f"invalid mapping: {exc}")
                 unit.remove(reg)
+        return groups
+
+    def pack(self, groups: dict[int, list[dict]], unit: list[Regulation], target: Path) -> None:
+        build_unit(self.driver.run.mapping, groups, unit, target)
+
+    def deliver(self, batch: Path, unit: list[Regulation]) -> None:
+        driver, colab = self.driver, self.driver.colab
+        groups = self.prepare(unit)
         if not unit:
             return
         packed, result = self.local / "unit.tgz", self.local / "result.tgz"
         result.unlink(missing_ok=True)
-        build_unit(run.mapping, groups, unit, packed)
+        self.pack(groups, unit, packed)
         self.session()
         begun = time.monotonic()
         try:
             colab.upload(packed, "/content/unit.tgz", self.name)
             sent = time.monotonic()
             try:
-                output = colab.run(self.name, UNIT)
+                output = colab.run(self.name, self.command)
             except ColabError as exc:
                 raise Lost(str(exc), blame=True) from None
             converted = time.monotonic()

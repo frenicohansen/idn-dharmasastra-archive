@@ -48,6 +48,20 @@ def gray_like_png(path: str):
     return cv2.imdecode(encoded, cv2.IMREAD_GRAYSCALE)
 
 
+def read_page(converter, image: str) -> dict:
+    """One page image read the way Tier 2 reads it: ``markdown``, ``lines`` and ``blocks`` of the reading."""
+    page = converter.ocr(gray_like_png(image))
+    if page.source == "error":
+        raise ValueError(page.note)
+    lines = []
+    for item in page.lines:
+        fields = dataclasses.asdict(item)
+        if fields.get("words") is None:
+            fields.pop("words", None)
+        lines.append(fields)
+    return {"markdown": page.markdown, "lines": lines, "blocks": page.blocks}
+
+
 def serve(threads: int, stdin=sys.stdin, stdout=sys.stdout) -> None:
     import cv2
     import indra_ocr
@@ -60,16 +74,7 @@ def serve(threads: int, stdin=sys.stdin, stdout=sys.stdout) -> None:
         pages, errors = {}, []
         for number, image in json.loads(line)["images"].items():
             try:
-                page = converter.ocr(gray_like_png(image))
-                if page.source == "error":
-                    raise ValueError(page.note)
-                lines = []
-                for item in page.lines:
-                    fields = dataclasses.asdict(item)
-                    if fields.get("words") is None:
-                        fields.pop("words", None)
-                    lines.append(fields)
-                pages[number] = {"markdown": page.markdown, "lines": lines, "blocks": page.blocks}
+                pages[number] = read_page(converter, image)
             except Exception as exc:  # one bad page is an error entry, not the end of the worker
                 errors.append(f"page {number}: {type(exc).__name__}: {exc}")
         stdout.write(json.dumps({"pages": pages, "errors": errors}, ensure_ascii=False) + "\n")

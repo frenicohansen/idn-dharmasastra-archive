@@ -169,17 +169,22 @@ def complete_records(batch: Path) -> set[int]:
     return done
 
 
-def scan_records(*roots: Path) -> dict[int, Row]:
-    """Everything recorded under any state.sqlite below ``roots``, hidden directories skipped."""
-    rows: dict[int, Row] = {}
-    seen = set()
+def record_directories(*roots: Path) -> list[Path]:
+    """Output directories with a state.sqlite below ``roots``, hidden directories skipped."""
+    found: dict[Path, None] = {}
     for root in roots:
         for here, dirs, files in os.walk(root):
             dirs[:] = [name for name in dirs if not name.startswith(".") and name != "regulations"]
-            directory = Path(here).resolve()
-            if "state.sqlite" in files and directory not in seen:
-                seen.add(directory)
-                rows.update(read_directory(directory))
+            if "state.sqlite" in files:
+                found.setdefault(Path(here).resolve())
+    return list(found)
+
+
+def scan_records(*roots: Path) -> dict[int, Row]:
+    """Everything recorded under any state.sqlite below ``roots``, hidden directories skipped."""
+    rows: dict[int, Row] = {}
+    for directory in record_directories(*roots):
+        rows.update(read_directory(directory))
     return rows
 
 
@@ -312,10 +317,20 @@ class Run:
             if self.room() <= 0 or not self.run_batch(jenis, number, members):
                 return
 
+    def batch_dir(self, jenis: str, number: int) -> Path:
+        return self.root / jenis / f"batch-{number:03d}"
+
+    def complete(self, batch: Path) -> bool:
+        return (batch / "complete").is_file()
+
+    def recorded(self, batch: Path) -> set[int]:
+        """Regulations of ``batch`` whose work is done."""
+        return complete_records(batch)
+
     def run_batch(self, jenis: str, number: int, members: list[Regulation]) -> bool:
         """False when ``--limit`` stopped the batch before it was finished."""
-        batch = self.root / jenis / f"batch-{number:03d}"
-        if (batch / "complete").is_file():
+        batch = self.batch_dir(jenis, number)
+        if self.complete(batch):
             return True
         log(f"{jenis} batch-{number:03d}: {len(members)} regulations")
         if not self.convert_batch(batch, members):
@@ -353,7 +368,7 @@ class Run:
 
     def unfinished(self, batch: Path, members: list[Regulation]) -> list[Regulation]:
         """Members without a complete record and with attempts left."""
-        done, tries = complete_records(batch), self.attempts()
+        done, tries = self.recorded(batch), self.attempts()
         return [reg for reg in members if reg.bpk_id not in done and tries.get(reg.bpk_id, 0) < MAX_ATTEMPTS]
 
     def process(self, batch: Path, shard: list[Regulation]) -> None:
@@ -369,7 +384,7 @@ class Run:
                 log(f"archive.org unreachable, waiting {wait} s")
                 if self.stop.wait(wait):
                     raise Stop from None
-        recorded = complete_records(batch)
+        recorded = self.recorded(batch)
         for reg in shard:
             if reg.bpk_id not in recorded:
                 self.fail(reg, failed.get(reg.bpk_id, "no complete record was written"))
@@ -433,6 +448,13 @@ class Run:
         wanted = [(bpk_id, entry) for bpk_id, entries in groups.items()
                   if reusable(batch / "regulations" / f"{bpk_id}.json", header[bpk_id], entries) is None
                   for entry in entries if entry["format"] == "pdf"]
+        return self.download(wanted, groups, local, cache, failed)
+
+    def download(self, wanted: list[tuple[int, dict]], groups: dict[int, list[dict]], local: Path, cache: Path,
+                 failed: dict[int, str]) -> dict[int, list[dict]]:
+        """Fetch and hash-check the sources in ``wanted``, ``(bpk_id, entry)`` pairs, into ``local`` as symlinks.
+
+        Returns ``groups`` without the regulations that lost a source, each named in ``failed``."""
 
         def fetch(item: tuple[int, dict]) -> tuple[int, str | None]:
             bpk_id, entry = item
