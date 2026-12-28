@@ -11,6 +11,11 @@ does every job of every page from one render, deletes the PDFs and writes the re
 have their facts and need nothing else is not fetched. Readings are only added: nothing already under
 ``candidates`` changes, and a page is routed again only where Indra has just read it.
 
+Every page whose reading is Indra's also gets a second reading of its lines that hold numbers
+(``second_reader``, PP-OCRv5 on the same 300 DPI render), stored as ``page["second_reading"]`` and never in place of
+a text. The model file is read by path and checked against its pinned SHA-256 (``--second-model``, or
+``--no-second-reading`` to leave the job out). A page that already has a second reading by that model is skipped.
+
 It reuses ``archive_run.Run`` for shards, scratch, retries and the failure ledger, and ``colab_run``'s driver
 and lanes with ``--lanes N``. A lane's session gets the plan, not the records, and returns facts, readings and page
 renders that the driver checks and applies exactly as the local run does.
@@ -43,7 +48,7 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from . import colab_run, page_facts
+from . import colab_run, page_facts, second_reader
 from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
                           write_atomic)
 from .indra_worker import gray_like_png, read_page
@@ -58,11 +63,12 @@ from .tiered import VLM, needs_indra, ocr_furniture, queue_entry, render_page, r
 INDRA = "indra_tiny"
 KEY = page_facts.KEY
 GPU_PAGE_BYTES = 600_000   # one 300 DPI PNG, to size shards and to keep a lane's result under its limit
+EXIT_MODEL = 3            # the second-reading model is not what is pinned
 LANE_RESULT_BYTES = 2**30
 CHUNK_PAGES = 20           # pages one reader task handles with one Poppler call each for text and render
 PNG = b"\x89PNG\r\n\x1a\n"
 RESULT_MEMBER = re.compile(r"results/(\d+)\.json|pages/([^/]+)_p(\d+)\.png|failures\.json")
-JOBS = ("facts", "indra", "tables", "gpu")
+JOBS = ("facts", "indra", "tables", "gpu", "second")
 UNIT = f"""
 set -e
 rm -f /content/result.tgz
@@ -77,12 +83,22 @@ def has_table(reading: dict) -> bool:
     return any(block.get("label") == "Table" for block in reading.get("blocks", ()))
 
 
-def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]) -> dict | None:
+def wants_second(page: dict, model_sha256: str) -> bool:
+    """The page's text is an Indra reading (not one queued for Tier 3) and it has no second reading by the model with ``model_sha256``."""
+    reading = page["candidates"].get(INDRA)
+    return (reading is not None and page["selected_engine"] == INDRA and page["status"] in ("auto_accepted", "needs_review")
+            and (page.get("second_reading") or {}).get("model_sha256") != model_sha256
+            and bool(line_boxes(reading)))
+
+
+def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]],
+                second: str | None = None) -> dict | None:
     """Work by file id for the PDFs of ``record`` that need rereading, or None when nothing does.
 
     ``facts`` lists pages without ``pdf_facts``, ``indra`` pages with no engine to take them, ``tables`` pages with
     a saved Table block, no ruled candidate and no note that the ruled reader looked, and ``gpu`` pages of the GPU
-    list that are queued, or will be once Indra has read them, and have no render yet. ``examined`` holds
+    list that are queued, or will be once Indra has read them, and have no render yet. ``second``, the SHA-256 of the second
+    reader's model, lists pages whose Indra reading is their text and that lack a second reading by that model. ``examined`` holds
     ``("gpu", sha256, page)`` for renders already bundled."""
     work = {}
     for file in record["files"]:
@@ -100,6 +116,8 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
             elif (INDRA in candidates and has_table(candidates[INDRA]) and RULED not in candidates
                   and "ruled_tables" not in page):
                 lists["tables"].append(number)
+            if second and wants_second(page, second):
+                lists["second"].append(number)
             if (f"{file['id']}:p{number}" in gpu and ("gpu", sha, number) not in examined and VLM not in candidates
                     and page["status"] != "failed" and (wants_indra or page["status"] == "tier3_queued")):
                 lists["gpu"].append(number)
@@ -112,19 +130,19 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
 _planning: dict = {}
 
 
-def start_planning(gpu: set[str], examined: set[tuple[str, str, int]]) -> None:
-    _planning.update(gpu=gpu, examined=examined)
+def start_planning(gpu: set[str], examined: set[tuple[str, str, int]], second: str | None = None) -> None:
+    _planning.update(gpu=gpu, examined=examined, second=second)
 
 
 def plan_path(path: str) -> tuple[int, str, dict | None]:
     """``plan_record`` of one record file, with what the regulation needs besides its work."""
     record = json.loads(Path(path).read_text(encoding="utf-8"))
-    work = plan_record(record, _planning["gpu"], _planning["examined"])
+    work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"])
     return record["bpk_id"], record["files"][0]["id"] if record["files"] else "", work
 
 
 def empty_outcome() -> dict:
-    return {"indra": {}, "ruled": {}, "png": set(), "facts": {}, "poppler": None, "errors": []}
+    return {"indra": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "poppler": None, "errors": []}
 
 
 def remaining(work: dict, outcome: dict) -> dict | None:
@@ -135,7 +153,8 @@ def remaining(work: dict, outcome: dict) -> dict | None:
         rest = {"entry": item["entry"], "facts": [n for n in item["facts"] if n not in got["facts"]],
                 "indra": [n for n in item["indra"] if n not in got["indra"]],
                 "tables": [n for n in item["tables"] if n not in got["ruled"]],
-                "gpu": [n for n in item["gpu"] if n not in got["png"]]}
+                "gpu": [n for n in item["gpu"] if n not in got["png"]],
+                "second": [n for n in item["second"] if n not in got["second"]]}
         if any(rest[job] for job in JOBS):
             left[file_id] = rest
     return left or None
@@ -147,6 +166,7 @@ def merge_outcome(total: dict, new: dict) -> dict:
         have["indra"].update(got["indra"])
         have["ruled"].update(got["ruled"])
         have["facts"].update(got["facts"])
+        have["second"].update(got["second"])
         have["png"] |= got["png"]
         have["poppler"] = got["poppler"] or have["poppler"]
         have["errors"].extend(got["errors"])
@@ -157,7 +177,7 @@ def check_outcome(work: dict, outcome: dict) -> None:
     """Reject an outcome with anything the plan did not ask for or a reading or fact that is not usable.
 
     A page the plan only wanted facts for may also come back with an Indra reading, because its ink map showed
-    that the text layer leaves the body unread, and with a ruled candidate for that reading."""
+    that the text layer leaves the body unread, and with a ruled candidate and a second reading for that reading."""
     for file_id, got in outcome.items():
         item = work.get(file_id)
         if item is None:
@@ -166,6 +186,8 @@ def check_outcome(work: dict, outcome: dict) -> None:
         if (not set(got["facts"]) <= set(item["facts"]) or not set(got["indra"]) <= asked
                 or not set(got["ruled"]) <= asked | set(item["tables"])):
             raise ValueError(f"{file_id}: results for pages that were not planned")
+        if not set(got["second"]) <= set(item["second"]) | asked:
+            raise ValueError(f"{file_id}: second readings for pages that were not planned")
         if not got["png"] <= set(item["gpu"]):
             raise ValueError(f"{file_id}: renders of pages that were not planned")
         for number, reading in got["indra"].items():
@@ -177,12 +199,16 @@ def check_outcome(work: dict, outcome: dict) -> None:
         for number, facts in got["facts"].items():
             if problem := page_facts.invalid_facts(facts):
                 raise ValueError(f"{file_id} page {number}: facts {problem}")
+        for number, reading in got["second"].items():
+            if problem := second_reader.invalid_second_reading(reading):
+                raise ValueError(f"{file_id} page {number}: second reading {problem}")
 
 
 def outcome_to_json(outcome: dict) -> dict:
     return {file_id: {"indra": {str(n): v for n, v in got["indra"].items()},
                       "ruled": {str(n): v for n, v in got["ruled"].items()},
-                      "facts": {str(n): v for n, v in got["facts"].items()}, "poppler": got["poppler"],
+                      "facts": {str(n): v for n, v in got["facts"].items()},
+                      "second": {str(n): v for n, v in got["second"].items()}, "poppler": got["poppler"],
                       "png": sorted(got["png"]), "errors": got["errors"]} for file_id, got in outcome.items()}
 
 
@@ -190,7 +216,8 @@ def outcome_from_json(data: object) -> dict:
     try:
         result = {file_id: {"indra": {int(n): v for n, v in got["indra"].items()},
                             "ruled": {int(n): v for n, v in got["ruled"].items()},
-                            "facts": {int(n): v for n, v in got["facts"].items()}, "poppler": got["poppler"],
+                            "facts": {int(n): v for n, v in got["facts"].items()},
+                            "second": {int(n): v for n, v in got.get("second", {}).items()}, "poppler": got["poppler"],
                             "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}
                   for file_id, got in data.items()}
         if not all(got["poppler"] is None or isinstance(got["poppler"], str) for got in result.values()):
@@ -232,6 +259,10 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
             file["outline"] = attach_legal_structure(file["pages"])
             file["table_links"] = attach_tables(file["pages"])
             stats["indra_pages"] += len(added)
+        for number, reading in got["second"].items():
+            if INDRA in pages[number]["candidates"]:   # beside the reading it is about, never in its place
+                pages[number]["second_reading"] = reading
+                stats["second_pages"] += 1
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
@@ -246,7 +277,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
     """The jobs of every page of one file's work, as the reader takes them.
 
     ``info`` is what the record knows of the pages: ``boxes`` (Indra line boxes) and ``saved`` (the reading, for a
-    page that gets ruled tables) of a page with an Indra reading, ``flag`` for a Tier 1 page without one."""
+    page that gets ruled tables) of a page with an Indra reading, ``lines`` (its lines, for a second reading),
+    ``flag`` for a Tier 1 page without one."""
     lists = {job: set(item[job]) for job in JOBS}
     jobs = {}
     for number in sorted(set().union(*lists.values())):
@@ -254,7 +286,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
         jobs[str(number)] = {"facts": number in lists["facts"], "indra": number in lists["indra"],
                              "saved": extra.get("saved") if number in lists["tables"] else None,
                              "gpu": number in lists["gpu"], "flag": bool(extra.get("flag")),
-                             "boxes": extra.get("boxes")}
+                             "boxes": extra.get("boxes"), "second": number in lists["second"],
+                             "lines": extra.get("lines") if number in lists["second"] else None}
     return jobs
 
 
@@ -264,7 +297,7 @@ _engines: dict = {}
 
 
 def engines() -> dict:
-    if not _engines:
+    if "read" not in _engines:
         import cv2
         import indra_ocr
 
@@ -274,6 +307,12 @@ def engines() -> dict:
         _engines["read"] = indra_ocr.load(variant="tiny", threads=2, math=False, furniture=True)
         _engines["ruled"] = indra_ocr.load(variant="tiny", threads=1, math=False, furniture=True).ocr
     return _engines
+
+
+def second_engine(model: str) -> second_reader.SecondReader:
+    if "second" not in _engines:
+        _engines["second"] = second_reader.SecondReader(Path(model), threads=2)
+    return _engines["second"]
 
 
 def cpu() -> float:
@@ -348,6 +387,18 @@ def read_chunk(task: dict) -> dict:
                         raise ValueError(f"Indra reading {problem}")
                     return found
 
+                def read_second(gray, lines):
+                    """The second reading of the lines of an Indra reading, kept apart: its failure costs nothing else."""
+                    if not task["second_model"]:
+                        return
+                    try:
+                        begun = cpu()
+                        result["second"] = second_reader.second_reading(second_engine(task["second_model"]), gray, lines)
+                        seconds["second"] += cpu() - begun
+                    except Exception as exc:
+                        result["errors"].append(f"{task['file_id']} page {number}: second reading failed: "
+                                                f"{type(exc).__name__}: {exc}")
+
                 def facts_of(boxes):
                     begun = cpu()
                     gray = small.get(number)
@@ -362,16 +413,20 @@ def read_chunk(task: dict) -> dict:
                     seconds["facts"] += cpu() - begun
                     return found
 
-                if job["indra"] or reading is not None:
+                if job["indra"] or job["second"] or reading is not None:
                     gray300 = render300()
                 if job["indra"]:
                     reading = result["indra"] = read_indra(gray300)
+                    read_second(gray300, reading["lines"])
+                elif job["second"]:
+                    read_second(gray300, job["lines"])
                 if job["facts"]:
                     facts = facts_of(job["boxes"] if job["boxes"] is not None else line_boxes(reading))
                     if job["flag"] and not job["indra"] and page_facts.image_body({KEY: facts}):
                         seconds["flagged_pages"] += 1
                         gray300 = render300()
                         reading = result["indra"] = read_indra(gray300)
+                        read_second(gray300, reading["lines"])
                         facts = {**facts_of(line_boxes(reading)), "ink_layer": facts["ink_layer"]}
                     result["facts"] = facts
                 if reading is not None and (job["saved"] is not None or has_table(reading)):
@@ -380,7 +435,7 @@ def read_chunk(task: dict) -> dict:
                                                        reading["markdown"], reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                for key in ("indra", "facts", "ruled"):
+                for key in ("indra", "facts", "ruled", "second"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             if job["gpu"]:
@@ -413,6 +468,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
             for start in range(0, len(numbers), CHUNK_PAGES):
                 chunk = numbers[start:start + CHUNK_PAGES]
                 tasks.append({"pdf": str(pdf), "file_id": file_id, "pages_dir": str(pages),
+                              "second_model": spec.get("second_model"),
                               "pages": [{**item["pages"][str(n)], "page": n} for n in chunk],
                               "sizes": {str(n): sizes[n] for n in chunk if n in sizes}})
                 owners.append((bpk_id, file_id))
@@ -426,7 +482,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "ruled", "facts"):
+                for key in ("indra", "ruled", "facts", "second"):
                     if key in one:
                         got[key][number] = one[key]
                 if one.get("png"):
@@ -452,9 +508,9 @@ class Pass(Run):
     """``Run`` over the regulations that have work. Subclasses decide what happens to an outcome."""
 
     def __init__(self, repo: Path, root: Path, work: Path, scan: Path, *, gpu: set[str] = frozenset(),
-                 source_cache: Path | None = None, **options):
+                 source_cache: Path | None = None, second_model: Path | None = None, **options):
         super().__init__(repo, root, work, scan, **options)
-        self.gpu, self.source_cache = gpu, source_cache
+        self.gpu, self.source_cache, self.second_model = gpu, source_cache, second_model
         self.works: dict[int, dict] = {}
         self.finished: set[int] = set()
         self.directories: dict[str, Path] = {}
@@ -473,9 +529,10 @@ class Pass(Run):
     def plan(self, index: dict[int, Regulation], held: set[int], eligible=lambda reg: True):
         """One batch per output directory: its regulations with work. ``index`` gives each its original size."""
         context = multiprocessing.get_context("spawn")
+        second = second_reader.verify_model(self.second_model) if self.second_model else None
         with concurrent.futures.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2), mp_context=context,
                                                     initializer=start_planning,
-                                                    initargs=(self.gpu, self.examined())) as pool:
+                                                    initargs=(self.gpu, self.examined(), second)) as pool:
             for directory in sorted(record_directories(self.scan)):
                 paths = sorted((directory / "regulations").glob("*.json"), key=lambda p: int(p.stem))
                 members = []
@@ -516,7 +573,8 @@ class Pass(Run):
             item = work.get(file["id"])
             if item is None:
                 continue
-            wanted, tables = set(item["facts"]) | set(item["tables"]), set(item["tables"])
+            wanted = set(item["facts"]) | set(item["tables"]) | set(item["second"])
+            tables, second = set(item["tables"]), set(item["second"])
             pages = info[file["id"]] = {}
             for page in file["pages"]:
                 if page["page"] not in wanted:
@@ -524,6 +582,9 @@ class Pass(Run):
                 reading = page["candidates"].get(INDRA)
                 if reading is not None:
                     pages[str(page["page"])] = {"boxes": line_boxes(reading)}
+                    if page["page"] in second:
+                        pages[str(page["page"])]["lines"] = [{"text": line["text"], "box": line["box"]}
+                                                             for line in reading["lines"]]
                     if page["page"] in tables:
                         pages[str(page["page"])]["saved"] = {"markdown": reading["markdown"],
                                                              "lines": reading.get("lines", [])}
@@ -555,7 +616,8 @@ class Pass(Run):
             fetched = sum((local / f"{item['entry']['id']}.pdf").stat().st_size
                           for reg in members for item in groups[reg.bpk_id].values())
             self.fetched += fetched
-            spec = {"workers": self.workers, "out": str(out), "regulations": {}}
+            spec = {"workers": self.workers, "out": str(out), "regulations": {},
+                    "second_model": None if self.second_model is None else str(self.second_model)}
             for reg in members:
                 info = self.page_info(reg, groups[reg.bpk_id])
                 spec["regulations"][reg.bpk_id] = {
@@ -840,17 +902,28 @@ class PassLane(colab_run.Lane):
         for bpk_id, error in failed.items():
             if bpk_id not in {item["bpk_id"] for item in failures}:
                 driver.fail(by_id[bpk_id], error)
-        return counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
+        return (counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
+                + counts["second_pages"])
 
 
 def remote(unit_file: Path, result: Path, scratch: Path) -> int:
     """The session side of a unit: read it with ``UnitPass`` and pack outcomes, renders and failures into ``result``."""
     items = json.loads(unit_file.read_text())
     members = [Regulation(**item["reg"]) for item in items]
+    second_model = unit_file.parent / "models" / second_reader.MODEL_NAME   # sent with the code, see main
+    planned = any(work["second"] for item in items for work in item["work"].values())
+    if planned or second_model.exists():
+        try:
+            second_reader.verify_model(second_model)
+        except (OSError, ValueError) as exc:
+            log(f"the second-reading model is missing or wrong in this session: {exc}")
+            return EXIT_MODEL
+    else:
+        second_model = None
     shutil.rmtree(scratch, ignore_errors=True)
     runner = UnitPass(unit_file.parent, scratch / "out", scratch / "work", scratch / "out",
                       units={item["reg"]["bpk_id"]: item for item in items}, workers=colab_run.REMOTE_WORKERS,
-                      shard=colab_run.UNIT_REGULATIONS)
+                      shard=colab_run.UNIT_REGULATIONS, second_model=second_model)
     runner.works = {item["reg"]["bpk_id"]: item["work"] for item in items}
     try:
         runner.convert_batch(scratch / "out", members)
@@ -897,7 +970,8 @@ def describe(run: Pass, members: list[Regulation]) -> str:
             counts["files"] += 1
             counts.update({key: len(item[key]) for key in JOBS})
     return (f"{len(members)} regulations, {counts['files']} PDFs, {counts['facts']} pages for facts, "
-            f"{counts['indra']} Indra pages, {counts['tables']} table pages, {counts['gpu']} GPU renders")
+            f"{counts['indra']} Indra pages, {counts['tables']} table pages, {counts['second']} second readings, "
+            f"{counts['gpu']} GPU renders")
 
 
 def lock(path: Path, message: str):
@@ -920,6 +994,9 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
     parser.add_argument("--source-cache", type=Path, help="keep downloads here, reuse what it holds")
     parser.add_argument("--scan", type=Path, help="directory holding the output directories, default ../dharmasastra-out")
     parser.add_argument("--work", type=Path, help="scratch directory, default /tmp/dharmasastra-triage/records-pass")
+    parser.add_argument("--second-model", type=Path,
+                        help=f"the second reader's ONNX model, default <scan>/models/{second_reader.MODEL_NAME}")
+    parser.add_argument("--no-second-reading", action="store_true", help="leave the second reading of numbers out")
     parser.add_argument("--read", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--remote", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--result", type=Path, help=argparse.SUPPRESS)
@@ -934,6 +1011,14 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
     if not (repo / "data/mapping").is_dir():
         parser.error("run this from the repository root")
     scan = (args.scan or repo.parent / "dharmasastra-out").resolve()
+    second_model = None
+    if not args.no_second_reading:
+        second_model = (args.second_model or scan / "models" / second_reader.MODEL_NAME).resolve()
+        try:
+            second_reader.verify_model(second_model)
+        except (OSError, ValueError) as exc:
+            parser.exit(EXIT_MODEL, f"second-reading model: {exc}\nPass --second-model PATH to the pinned file, or "
+                                    f"--no-second-reading.\n")
     root = scan / "records-pass"
     work = args.work or Path("/tmp/dharmasastra-triage/records-pass")
     root.mkdir(parents=True, exist_ok=True)
@@ -946,7 +1031,8 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             archive.mkdir(parents=True, exist_ok=True)
             stack.enter_context(lock(archive / ".writer.lock", "archive_run holds the writer lock"))
             stack.enter_context(lock(archive / ".colab.lock", "The Colab driver holds the lock"))
-        run = LocalPass(repo, root, work, scan, gpu=gpu, limit=args.limit, source_cache=args.source_cache, workers=4)
+        run = LocalPass(repo, root, work, scan, gpu=gpu, limit=args.limit, source_cache=args.source_cache, workers=4,
+                        second_model=second_model)
         stack.callback(run.db.close)
         if args.retry:
             run.db.execute("DELETE FROM failures")
@@ -972,7 +1058,7 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             if args.lanes:
                 work.mkdir(parents=True, exist_ok=True)
                 bundle = work / "code.tgz"
-                colab_run.build_code_bundle(repo, bundle)
+                colab_run.build_code_bundle(repo, bundle, {f"models/{second_reader.MODEL_NAME}": second_model} if second_model else None)
                 driver = colab_run.Driver(run, colab or colab_run.Colab(), bundle, args.lanes, lane=PassLane)
                 signal.signal(signal.SIGTERM, lambda *_: driver.request_stop())
                 signal.signal(signal.SIGINT, lambda *_: driver.request_stop())

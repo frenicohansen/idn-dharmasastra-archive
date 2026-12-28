@@ -142,6 +142,7 @@ Pages: the 12 tables, the 23 pages where the CPU reader got a grade C (the Light
 - Neither reader is better when they disagree (PP right 11 times, Indra 8, neither once), so the page is flagged and not corrected.
 - Measured on 551 fresh lines from 170 regulations: Indra gets 2.1% of the sent lines wrong (6.2% in Perda before 1999, 0% in UU and Perpres), the second reader catches 9 of 11, and 1.5% of the sent lines are false alarms. The 95% intervals by regulation are wide (error rate 0.9–3.4%, catch rate 55–100%, false alarms 0.4–2.8%), and the selected lines of Perda before 1999 hold most of the errors. Keep the 12 pages of `docs/examples/unseen-full-page-eval.json` out of any measurement of it.
 - Batching, int8 and cutting the crop around the digits change the readings, so they are not used. Threads change only the speed.
+- Model: `latin_PP-OCRv5_mobile_rec` from [PaddlePaddle on Hugging Face](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec) (Apache-2.0 in the page metadata, checked 2026-12-28), exported to ONNX with Paddle2ONNX; the 8 MB file has SHA-256 `7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498`, the hash pinned in `second_reader.MODEL_SHA256`. Keep it out of the repository and out of Git: put it at `<scan>/models/latin_PP-OCRv5_mobile_rec.onnx` or pass `--second-model`. If you share the converted file, ship Apache-2.0's licence text and say that it was converted. The character list in `ocr/data/pp_latin_chars.json` comes from the same checkpoint's `inference.yml`.
 
 ## LightOnOCR on vLLM
 
