@@ -95,6 +95,10 @@ On these pages LightOnOCR gave 6 `agree`, 5 `needs_review` and 1 reject (Kampar)
 - False alarms: 2 of 8 clean LightOnOCR pages went to review for added image markup or a spurious Magelang year `1960`. The crest image marker no longer counts unless image markers fill a quarter of the page.
 - Missed: lost table associations, wrong regulation numbers and other PaddleOCR-VL errors, because the guard compares neither table structure nor numbers.
 
+English commentary is found with the packaged character models (`ocr/data/char_lm.json`), not with phrases. A line of at least 5 words and 20 Latin letters counts when the English model beats the Indonesian one by 3 or more bits per character and the CPU reading does not print its words. A treaty text printed in English is therefore not flagged, and neither are Cyrillic lines. On the 95 pilot pages and 184 stored pages that hold both a LightOnOCR and an Indra reading, the old phrase and stop-word lists and the models flag the same 9 pages and every decision is unchanged. The 9 score 4.7 bits or more and the lines of all other pages score below 2. Without the 5-word minimum, capitalised names of people (`R. SOEPENO SOERJODIPRODJO`) score above 4 and flip 4 pages.
+
+Month names are still a list (`MONTHS` in `vlm_guard.py`). Flagging by alignment alone (a word between a day and a year that the two readings print differently) was tried on the same 279 pages. It flagged 7 more pages and all 7 were Indra misreads of `tahun`, `oktober` or `nopember`, because `Nomor 14 Tahun 1977` has the same shape as a date and the character models cannot tell a misspelt word from a rare one. It was dropped.
+
 The rules were written after seeing these failures, so the catches show they work on known cases. `agree` does not certify a page, because both engines can be wrong the same way.
 
 ### Repetition

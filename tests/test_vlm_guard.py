@@ -55,6 +55,18 @@ class VlmGuardTests(unittest.TestCase):
         self.assertIn("vlm_meta_commentary_or_placeholder", result["flags"])
         self.assertEqual(result["status"], "reject_fallback_to_ocr")
 
+    def test_english_is_found_by_the_language_models_not_by_phrases(self):
+        sentence = "The scan shows a round stamp at the lower edge, and the writer left it out of the transcription."
+        result = check_page(PAGE + "\n" + sentence, PAGE)
+        meta = next(diff for diff in result["diffs"] if diff["type"] == "vlm_meta_commentary_or_placeholder")
+        self.assertEqual(meta["vlm_only"], [sentence])
+        self.assertEqual(result["status"], "reject_fallback_to_ocr")
+        # The same English printed in the document, a treaty text, is not commentary.
+        self.assertEqual(check_page(PAGE + "\n" + sentence, PAGE + "\n" + sentence)["status"], "agree")
+        # Printed names and a script the models do not cover are not English either.
+        for line in ("R. SOEMADJI PARTOATMODJO", "Представление информации, документов и предметов сторонами"):
+            self.assertEqual(check_page(PAGE + "\n" + line, PAGE)["flags"], [], line)
+
     def test_crest_marker_beside_text_agrees(self):
         crest = '<div style="text-align: center;">\n  ![image](image_1.png)\n</div>\n' + PAGE
         self.assertEqual(check_page(crest, PAGE)["status"], "agree")
