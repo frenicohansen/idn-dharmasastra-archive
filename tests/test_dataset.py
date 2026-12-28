@@ -380,6 +380,46 @@ class Command(unittest.TestCase):
         self.assertEqual([("pp_7_2001", "Peraturan tujuh", "1"), ("pp_8_2001", "", "1")],
                          [(row["id"], row["title"], row["pages_no_problem_found"]) for row in rows])
 
+    def test_the_text_of_a_file_that_belongs_to_another_law_is_listed_and_left_out(self):
+        for bpk_id, sha in ((7, "0"), (7, "s"), (8, "s")):
+            path = Path(f"data/mapping/pp/{bpk_id}-{sha}.yaml")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"id: pp_{bpk_id}_2001\nbpk_id: {bpk_id}\nsha256: {sha}\n"
+                            f"bpk_detail_url: https://x/Details/{bpk_id}/pp-no-{bpk_id}-tahun-2001\n")
+        own = record(digital(1, "PERATURAN PEMERINTAH\nNOMOR 7 TAHUN 2001\nTENTANG\nPAJAK\n\nPasal 1\nIsi tujuh."), bpk_id=7, file_id="pp_7_2001")
+        strange = record(digital(1, "PERATURAN PEMERINTAH\nNOMOR 8 TAHUN 2001\nTENTANG\nCUKAI\n\nPasal 1\nIsi delapan."), bpk_id=7, file_id="pp_7_2001_2")
+        own["files"].append({**strange["files"][0], "sha256": "s", "part": 2})
+        own["files"][0]["sha256"] = "0"
+        self.save(7, own)
+        self.assertEqual(0, self.run_command()[0])
+        seven = self.lines("regulations/pp.jsonl.gz")[0]
+        self.assertNotIn("delapan", seven["text"])
+        self.assertIn("tujuh", seven["text"])
+        self.assertEqual("belongs_here", seven["files"][0]["owner"]["outcome"])
+        (left,) = seven["files_of_other_laws"]
+        self.assertEqual(("pp_7_2001_2", "belongs_to_another_law", 8),
+                         (left["id"], left["owner"]["outcome"], left["owner"]["belongs_to"]))
+        self.assertEqual(["https://archive.org/x.pdf"], [left["archive_url"]])
+        pages = self.lines("pages/pp.jsonl.gz")
+        self.assertEqual([None, "belongs_to_another_law"], [row.get("left_out") for row in pages if row["regulation"] == "pp_7_2001"])
+        rows = list(csv.DictReader(Path("out/index.csv").read_text(encoding="utf-8").splitlines()))
+        self.assertEqual(("1", "0"), (rows[0]["files_of_other_laws"], rows[0]["files_cannot_tell"]))
+
+    def test_a_regulation_whose_every_file_belongs_to_another_law_keeps_only_the_listing(self):
+        for bpk_id in (7, 8):
+            path = Path(f"data/mapping/pp/{bpk_id}.yaml")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"id: pp_{bpk_id}_2001\nbpk_id: {bpk_id}\nsha256: s\n"
+                            f"bpk_detail_url: https://x/Details/{bpk_id}/pp-no-{bpk_id}-tahun-2001\n")
+        wrong = record(digital(1, "PERATURAN PEMERINTAH\nNOMOR 8 TAHUN 2001\nTENTANG\nCUKAI\n"), bpk_id=7, file_id="pp_7_2001")
+        wrong["files"][0]["sha256"] = "s"
+        self.save(7, wrong)
+        self.assertEqual(0, self.run_command()[0])
+        seven = self.lines("regulations/pp.jsonl.gz")[0]
+        self.assertEqual(("", [], [], 0), (seven["text"], seven["files"], seven["structure"], seven["quality"]["pages"]))
+        self.assertEqual([("pp_7_2001", 8)], [(file["id"], file["owner"]["belongs_to"]) for file in seven["files_of_other_laws"]])
+        self.assertEqual(["belongs_to_another_law"], [row["left_out"] for row in self.lines("pages/pp.jsonl.gz") if row["regulation"] == "pp_7_2001"])
+
     def test_goes_on_where_it_stopped_and_builds_only_what_changed(self):
         real = text.build
 

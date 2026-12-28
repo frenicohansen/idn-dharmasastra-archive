@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import orientation as turn
 from idn_dharmasastra_archive.ocr import records_pass
@@ -112,6 +113,57 @@ class Frames(unittest.TestCase):
         self.assertEqual(turn.gpu_turn(stored(90), lying, boxes[:1] and [{**boxes[0], "text": "No 1"}]), 0)   # too little
         self.assertEqual(turn.gpu_turn(None, lying, boxes), 0)
         self.assertEqual(turn.gpu_turn(stored(90), lying, []), 0)
+
+
+try:
+    import cv2  # noqa: F811
+except ImportError:
+    cv2 = None
+
+
+@unittest.skipIf(cv2 is None, "OpenCV is not installed")
+class Confirmation(unittest.TestCase):
+    """``read_chunk`` for a page with a stored reading and no orientation: the boxes point, only Indra decides."""
+
+    def chunk(self, pointed, reports, fail=False):
+        job = {"page": 3, "facts": False, "indra": False, "saved": None, "gpu": False, "flag": False, "boxes": None,
+               "second": False, "lines": lines(), "orient": True, "orientation": None}
+        task = {"pdf": "a.pdf", "file_id": "f", "pages_dir": "unused", "second_model": None, "sizes": {}, "pages": [job]}
+        calls = []
+
+        def read(converter, image, turn=None):
+            calls.append(image)
+            if fail:
+                raise ValueError("unreadable")
+            turn.update(reports)
+            return {}
+
+        derived = {"rotation": pointed, "skew": None, "vertical": None, "by": "boxes"}
+        with patch.object(records_pass, "render_page", return_value=Path("a.ppm")), \
+                patch.object(records_pass, "gray_like_png", return_value="gray"), \
+                patch.object(records_pass, "engines", return_value={"read": object()}), \
+                patch.object(records_pass, "read_page", read), \
+                patch.object(records_pass.orientation, "derive", return_value=derived):
+            result = records_pass.read_chunk(task)["pages"][3]
+        return result, calls
+
+    def test_boxes_that_show_no_turn_are_kept_and_indra_is_not_asked(self):
+        result, calls = self.chunk(0, {})
+        self.assertEqual((result["orientation"]["rotation"], result["orientation"]["by"], calls), (0, "boxes", []))
+
+    def test_a_turn_the_boxes_show_is_stored_as_indra_reports_it(self):
+        result, calls = self.chunk(90, {"rotation": 90, "skew": -1.5, "vertical": False})
+        self.assertEqual(result["orientation"], {"rotation": 90, "skew": -1.5, "vertical": False, "by": "indra"})
+        self.assertEqual(calls, ["gray"])
+
+    def test_a_turn_indra_does_not_see_is_not_stored(self):
+        result, _ = self.chunk(90, {"rotation": 0, "skew": 0.0, "vertical": False})
+        self.assertEqual(result["orientation"], {"rotation": 0, "skew": 0.0, "vertical": False, "by": "indra"})
+
+    def test_a_page_indra_cannot_read_again_fails_alone_and_keeps_no_orientation(self):
+        result, _ = self.chunk(90, {}, fail=True)
+        self.assertNotIn("orientation", result)
+        self.assertEqual(len(result["errors"]), 1)
 
 
 if __name__ == "__main__":

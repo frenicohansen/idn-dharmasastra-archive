@@ -145,6 +145,8 @@ uv run build-dataset /tmp/dataset /tmp/run
 | `regulations/<type>.jsonl.gz` | a regulation: the whole `text`, its `structure`, `tables`, `pages` and the facts from BPK | reading, search, analysis |
 | `pages/<type>.jsonl.gz` | a page: every raw reading, what was left out of the text, and why the page is doubtful | checking us, training a reader |
 
+BPK sometimes attaches the file of another law. Each file of a regulation carries `owner`, whether the number and year it prints fit this law. A file that belongs to another law is not in `text`; it is under `files_of_other_laws` with its links, and its pages are in `pages/` with `left_out`.
+
 `structure` lists each Bab, Bagian, Paragraf, Pasal, ayat, huruf, Lampiran and Penjelasan with an id shaped like a citation and its place in `text`. Pasal 2 ayat (1) of UU 18/2008:
 
 ```python
