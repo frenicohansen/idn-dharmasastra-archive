@@ -5,14 +5,14 @@ Verify with `uv run python -m unittest discover -s tests`. Keep downloaded PDFs,
 ## Gotchas
 
 - `build-release` reads `sys.argv[1]` as its output directory and has no `--help`. `build-release --help` writes a `--help/` directory of `.jsonl.gz` files into the repo. Run it as `build-release OUTDIR`.
-- The six archiver modules directly under `src/idn_dharmasastra_archive/` run in GitHub Actions. Change only `ocr/` for conversion work.
+- The archiver modules directly under `src/idn_dharmasastra_archive/` run in GitHub Actions. Change only `ocr/` for conversion work.
 - Tier 1 needs both a `pdfimages` raster coverage below 0.72 of a page axis and a pass from `ocr/native_ml.py`. A clean-looking text layer under a scan is often wrong.
 - Tier 2 is Indra 1.3.1 `tiny` with 2 threads per worker. Render with `pdftoppm` only. A pdfium render cost 2 of 45 exact fields, so check any new renderer on the evaluation pages first.
 - `ocr/indra_worker.py` runs inside `uv run --with indra-ocr`. Import only the standard library and `indra_ocr` there.
 - Every engine's raw reading stays under `candidates`. `text` is never spelling-corrected. Old spellings belong in `search_text`.
 - Tier 3 runs on a Colab T4 with the pinned LightOnOCR-2-1B on vLLM in `float32`, because `float16` decodes every token to `!`. Upload the runner, pass `colab exec --timeout 900` and repeat until it prints DONE. Stop only the session you named with `colab stop -s NAME`.
 - The 12 pages in `docs/examples/unseen-full-page-eval.json` stay out of lexicon mining, router tuning and training, by both `file_id` and `bpk_id`.
-- `records-pass` is the one step that rereads PDFs of finished records (Indra for `needs_ocr_pages`, ruled tables, GPU renders). It only adds readings. Check `records-pass --plan` before a run.
+- `records-pass` is the one step that rereads PDFs of finished records (page facts, Indra for `needs_ocr_pages` and image-body pages, ruled tables, GPU renders). It only adds readings and facts. Check `records-pass --plan` before a run; failures need `--retry`.
 - Stage explicit paths when committing, so scratch files stay out of the commit.
 
 ## Where to read next

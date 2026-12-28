@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import archive_run as archive
 from idn_dharmasastra_archive.ocr import colab_run as colab
+from idn_dharmasastra_archive.ocr import page_facts
 from idn_dharmasastra_archive.ocr import records_pass as rp
 from idn_dharmasastra_archive.ocr import tiered
 from idn_dharmasastra_archive.ocr.router_ml import load_packaged_router
@@ -55,10 +56,17 @@ def scanned(number, text=SCAN, label="Text", queued=False):
     return page
 
 
-def make_record(bpk_id, pages, file_id=None):
+def facts(**changes):
+    return {"size": "595.3 841.9 0", "ink": "0" * 192, "ink_all": 0.01, "ink_out": 0.0, "ink_layer": 0.0,
+            "rules": {"h": [], "v": []}, "words": ["", "10.0 20.0 1.0 9.0 Pasal"], **changes}
+
+
+def make_record(bpk_id, pages, file_id=None, with_facts=True):
     file_id = file_id or f"pp_{bpk_id}_2001"
     for page in pages:
         tiered.set_view(file_id, page)
+        if with_facts:
+            page[page_facts.KEY] = facts()
     file = {"id": file_id, "bpk_id": bpk_id, "format": "pdf", "sha256": "a" * 64, "part": 1, "inner": None,
             "archive_url": f"https://archive.org/download/item/{file_id}.pdf", "status": "processed",
             "page_count": len(pages), "pages": pages,
@@ -69,28 +77,33 @@ def make_record(bpk_id, pages, file_id=None):
     return record
 
 
-def fake_reader(spec_file, *, fail=(), abstain=()):
-    """Stand in for the reader: a plausible reading for every page the spec asks for."""
+def fake_reader(spec_file, *, fail=(), abstain=(), image_body=()):
+    """Stand in for the reader: a plausible result for every job the spec asks for."""
     spec = json.loads(Path(spec_file).read_text())
     out = Path(spec["out"])
     (out / "pages").mkdir(parents=True)
     for bpk_id, files in spec["regulations"].items():
         outcome = {}
         for file_id, item in files.items():
-            got = outcome.setdefault(file_id, {"indra": {}, "ruled": {}, "png": set(), "errors": []})
+            got = outcome.setdefault(file_id, rp.empty_outcome())
+            got["poppler"] = "26.08.0"
             assert Path(item["pdf"]).is_file()
-            for number in item["indra"]:
+            for key, job in item["pages"].items():
+                number = int(key)
                 if number in fail:
                     got["errors"].append(f"{file_id} page {number}: boom")
                     continue
-                got["indra"][number] = reading(TABLE if number == 4 else SCAN, "Table" if number == 4 else "Text")
-                if number == 4:
+                if job["indra"] or (job["flag"] and number in image_body):
+                    got["indra"][number] = reading(TABLE if number == 4 else SCAN, "Table" if number == 4 else "Text")
+                if job["facts"]:
+                    got["facts"][number] = facts(ink_layer=0.5 if number in image_body else 0.0)
+                if job["saved"] is not None:
+                    got["ruled"][number] = None if number in abstain else RULED
+                elif number in got["indra"] and number == 4:
                     got["ruled"][number] = RULED
-            for number in map(int, item["saved"]):
-                got["ruled"][number] = None if number in abstain else RULED
-            for number in item["gpu"]:
-                (out / "pages" / f"{file_id}_p{number}.png").write_bytes(PNG)
-                got["png"].add(number)
+                if job["gpu"]:
+                    (out / "pages" / f"{file_id}_p{number}.png").write_bytes(PNG)
+                    got["png"].add(number)
         (out / f"{bpk_id}.json").write_text(json.dumps(rp.outcome_to_json(outcome)))
 
 
@@ -166,16 +179,31 @@ class PlanTests(Setup):
         record["files"][0]["pages"][3]["status"] = "failed"
         work = rp.plan_record(record, set(), set())
         self.assertEqual(work["pp_1_2001"]["indra"], [2])
+        self.assertEqual(work["pp_1_2001"]["facts"], [])
         stats = tiered.reroute_file(copy.deepcopy(record["files"][0]), load_packaged_router())
         self.assertEqual(stats["needs_ocr_pages"], 1)
 
-    def test_ruled_tables_only_where_the_saved_reading_has_a_table_block(self):
+    def test_ruled_tables_only_where_the_saved_reading_has_a_table_block_and_the_reader_has_not_looked(self):
         record = make_record(1, [scanned(1), scanned(2, TABLE, "Table"), scanned(3, TABLE, "Table"),
                                  scanned(4, TABLE, "Table")])
         record["files"][0]["pages"][2]["candidates"][rp.RULED] = RULED
-        sha = "a" * 64
-        work = rp.plan_record(record, set(), {("ruled", sha, 4)})
+        record["files"][0]["pages"][3]["ruled_tables"] = {rp.RULED: 0}   # looked, found none
+        work = rp.plan_record(record, set(), set())
         self.assertEqual(work["pp_1_2001"]["tables"], [2])
+
+    def test_every_page_without_facts_is_listed_and_a_page_with_them_is_not(self):
+        record = make_record(1, [native(1), scanned(2), native(3)], with_facts=False)
+        record["files"][0]["pages"][1][page_facts.KEY] = facts()
+        work = rp.plan_record(record, set(), set())
+        self.assertEqual(work["pp_1_2001"]["facts"], [1, 3])
+        self.assertEqual((work["pp_1_2001"]["indra"], work["pp_1_2001"]["tables"]), ([], []))
+
+    def test_a_page_whose_text_layer_leaves_the_body_unread_needs_indra_even_if_the_layer_looks_clean(self):
+        record = make_record(1, [native(1), native(2)])
+        record["files"][0]["pages"][1][page_facts.KEY] = facts(ink_layer=0.5)
+        self.assertIsNone(tiered.native_page(record["files"][0]["pages"][1], 2001))
+        self.assertIsNotNone(tiered.native_page(record["files"][0]["pages"][0], 2001))
+        self.assertEqual(rp.plan_record(record, set(), set())["pp_1_2001"]["indra"], [2])
 
     def test_gpu_pages_must_be_named_queued_unmerged_and_not_yet_rendered(self):
         pages = [scanned(1, queued=True), scanned(2, queued=True), scanned(3), scanned(4, queued=True), stale(5)]
@@ -194,28 +222,35 @@ class PlanTests(Setup):
         self.assertEqual(set(work["pp_1_2001_2"]["entry"]), {"id", "format", "sha256", "archive_url"})
 
     def test_what_is_left_after_an_outcome(self):
-        work = {"f": {"entry": {}, "indra": [1, 2], "tables": [3, 4], "gpu": [5, 6]}}
-        got = {"f": {"indra": {1: {}}, "ruled": {3: None}, "png": {6}, "errors": []}}
-        self.assertEqual(rp.remaining(work, got), {"f": {"entry": {}, "indra": [2], "tables": [4], "gpu": [5]}})
-        full = {"f": {"indra": {1: {}, 2: {}}, "ruled": {3: None, 4: None}, "png": {5, 6}, "errors": []}}
+        work = {"f": {"entry": {}, "facts": [1, 7], "indra": [1, 2], "tables": [3, 4], "gpu": [5, 6]}}
+        got = {"f": {**rp.empty_outcome(), "indra": {1: {}}, "ruled": {3: None}, "png": {6}, "facts": {1: {}}}}
+        self.assertEqual(rp.remaining(work, got),
+                         {"f": {"entry": {}, "facts": [7], "indra": [2], "tables": [4], "gpu": [5]}})
+        full = {"f": {**rp.empty_outcome(), "indra": {1: {}, 2: {}}, "ruled": {3: None, 4: None}, "png": {5, 6},
+                      "facts": {1: {}, 7: {}}}}
         self.assertIsNone(rp.remaining(work, full))
 
 
 class OutcomeTests(unittest.TestCase):
     def work(self):
-        return {"f": {"entry": {}, "indra": [1], "tables": [2], "gpu": [3]}}
+        return {"f": {"entry": {}, "facts": [1, 4], "indra": [1], "tables": [2], "gpu": [3]}}
 
     def outcome(self, **changes):
-        got = {"indra": {1: reading(SCAN)}, "ruled": {2: RULED}, "png": {3}, "errors": []}
+        got = {**rp.empty_outcome(), "indra": {1: reading(SCAN)}, "ruled": {2: RULED}, "png": {3},
+               "facts": {1: facts(), 4: facts()}, "poppler": "26.08.0"}
         return {"f": {**got, **changes}}
 
     def test_an_outcome_of_what_was_planned_passes(self):
         rp.check_outcome(self.work(), self.outcome())
         rp.check_outcome(self.work(), self.outcome(ruled={2: None, 1: RULED}))   # a page read now may get a table too
+        rp.check_outcome(self.work(), self.outcome(indra={1: reading(SCAN), 4: reading(SCAN)}))   # flagged by its ink
 
     def test_unplanned_pages_files_and_unusable_readings_are_refused(self):
         for outcome in (self.outcome(indra={9: reading(SCAN)}), self.outcome(ruled={9: None}), self.outcome(png={9}),
                         self.outcome(indra={1: {"markdown": 3}}), self.outcome(ruled={2: {"tables": "x"}}),
+                        self.outcome(facts={9: facts()}), self.outcome(facts={1: facts(ink="1")}),
+                        self.outcome(facts={1: facts(rules={"h": ["a"], "v": []})}),
+                        self.outcome(facts={1: {**facts(), "extra": 1}}),
                         {"other": self.outcome()["f"]}):
             with self.assertRaises(ValueError, msg=outcome):
                 rp.check_outcome(self.work(), outcome)
@@ -292,14 +327,53 @@ class RunTests(Setup):
         self.assertEqual(self.go(again), [])
         self.assertEqual(self.fetches, [])
 
-    def test_a_table_the_reader_abstained_on_is_not_examined_again(self):
+    def test_a_table_the_reader_abstained_on_is_noted_in_the_record_and_not_examined_again(self):
         self.reader = lambda spec: fake_reader(spec, abstain={3})
         self.go(self.runner())
-        self.assertNotIn(rp.RULED, self.read("pp", 1)["files"][0]["pages"][2]["candidates"])
-        self.assertIn(("ruled", "a" * 64, 3), self.runner().examined())
+        pages = self.read("pp", 1)["files"][0]["pages"]
+        self.assertNotIn(rp.RULED, pages[2]["candidates"])
+        self.assertEqual(pages[2]["ruled_tables"], {rp.RULED: 0})   # looked and found none, not "not run"
+        self.assertNotIn("ruled_tables", pages[0])
         self.fetches.clear()
         self.assertEqual(self.go(self.runner()), [])
         self.assertEqual(self.fetches, [])
+
+    def test_a_ruled_candidate_is_noted_with_the_number_of_tables(self):
+        self.go(self.runner())
+        pages = self.read("pp", 1)["files"][0]["pages"]
+        self.assertEqual(pages[2]["ruled_tables"], {rp.RULED: len(RULED["tables"])})
+        self.assertEqual(pages[2]["candidates"][rp.RULED], RULED)
+
+    def test_facts_are_stored_beside_the_readings_for_every_page(self):
+        self.write("facts", make_record(7, [native(1), scanned(2), native(3)], with_facts=False))
+        before = self.read("facts", 7)
+        run = self.runner()
+        self.go(run)
+        record = self.read("facts", 7)
+        for old, new in zip(before["files"][0]["pages"], record["files"][0]["pages"]):
+            self.assertEqual(new[page_facts.KEY], facts())
+            self.assertEqual(new["candidates"], old["candidates"])
+            self.assertEqual({key: new[key] for key in old}, old)
+        self.assertEqual(record["files"][0][page_facts.KEY], {"poppler": "26.08.0", "dpi": page_facts.DPI})
+        self.assertEqual(record["tier_summary"], before["tier_summary"])
+        self.fetches.clear()
+        self.assertEqual(self.go(self.runner()), [])
+        self.assertEqual(self.fetches, [])
+
+    def test_a_page_whose_text_layer_leaves_the_body_unread_is_read_by_indra_in_the_same_visit(self):
+        self.write("flag", make_record(8, [native(1), native(2), native(3)], with_facts=False))
+        self.reader = lambda spec: fake_reader(spec, image_body={2})
+        self.go(self.runner())
+        pages = self.read("flag", 8)["files"][0]["pages"]
+        self.assertEqual(self.fetches.count("pp_8_2001"), 1)
+        self.assertEqual((pages[0]["selected_engine"], pages[2]["selected_engine"]), ("poppler", "poppler"))
+        self.assertIn("indra_tiny", pages[1]["candidates"])
+        self.assertIn("poppler", pages[1]["candidates"])
+        self.assertIn(pages[1]["tier"], (2, 3))
+        self.assertEqual(pages[1]["selected_engine"], "indra_tiny")
+        # a later reroute keeps it: the facts keep the flag, so the Poppler reading is not taken back
+        stats = tiered.reroute_file(self.read("flag", 8)["files"][0], load_packaged_router())
+        self.assertEqual(stats["engine_changes"], 0)
 
     def test_a_missing_pdf_is_logged_retried_and_never_touches_the_record(self):
         self.write("other", make_record(3, [stale(1)], "pp_3_2001"))
@@ -340,7 +414,8 @@ class RunTests(Setup):
         specs = []
 
         def reader(spec):
-            specs.append(json.loads(Path(spec).read_text())["regulations"]["1"]["pp_1_2001"]["indra"])
+            pages = json.loads(Path(spec).read_text())["regulations"]["1"]["pp_1_2001"]["pages"]
+            specs.append([int(n) for n, job in pages.items() if job["indra"]])
             fake_reader(spec, fail={2} if len(specs) == 1 else ())
 
         self.reader = reader
@@ -442,7 +517,7 @@ class LaneTests(Setup):
         unit = json.loads((self.base / "remote/ocr-archive-1/r/unit.json").read_text())
         self.assertEqual([item["reg"]["bpk_id"] for item in unit], [1, 2])
         self.assertEqual(unit[0]["work"]["pp_1_2001"]["indra"], [2])
-        self.assertEqual(sorted(unit[0]["saved"]["pp_1_2001"]), ["3"])
+        self.assertEqual(sorted(page for page, item in unit[0]["info"]["pp_1_2001"].items() if "saved" in item), ["3"])
         self.assertNotIn("candidates", json.dumps(unit[0]["work"]))
 
     def test_a_lane_that_cannot_fetch_leaves_the_record_alone(self):
@@ -466,9 +541,9 @@ class LaneTests(Setup):
         return path
 
     def test_a_result_with_anything_unexpected_is_refused_whole(self):
-        wanted = {1: {"f": {"entry": {}, "indra": [1], "tables": [], "gpu": [3]}}}
-        good = json.dumps(rp.outcome_to_json({"f": {"indra": {1: reading(SCAN)}, "ruled": {}, "png": {3},
-                                                    "errors": []}})).encode()
+        wanted = {1: {"f": {"entry": {}, "facts": [1], "indra": [1], "tables": [], "gpu": [3]}}}
+        good = json.dumps(rp.outcome_to_json({"f": {**rp.empty_outcome(), "indra": {1: reading(SCAN)},
+                                                    "facts": {1: facts()}, "png": {3}}})).encode()
         failures = b"[]"
         pages = self.base / "pages"
         outcomes, _ = rp.read_pass_result(
@@ -488,6 +563,32 @@ class LaneTests(Setup):
 
 
 class CommandTests(Setup):
+    def test_lanes_do_the_whole_job_from_the_command(self):
+        self.write("pp", make_record(1, [native(1), stale(2), scanned(3, queued=True)]))
+        listing = self.base / "gpu.json"
+        listing.write_text(json.dumps(["pp_1_2001:p3"]))
+        fake = LaneTests.FakePassColab(self.base)
+        with patch.object(Path, "cwd", return_value=self.repo), patch.object(rp.signal, "signal"):
+            code = rp.main(["--lanes", "1", "--gpu-pages", str(listing), "--scan", str(self.scan),
+                            "--work", str(self.work)], colab=fake)
+        self.assertEqual(code, 0)
+        self.assertIn("indra_tiny", self.read("pp", 1)["files"][0]["pages"][1]["candidates"])
+        self.assertEqual(len(list((self.scan / "records-pass/gpu-bundles").glob("*.zip"))), 1)
+        self.assertEqual(fake.sessions, set())
+
+    def test_a_regulation_too_big_for_a_lane_is_left_for_a_local_run(self):
+        (self.repo / "data/mapping/pp/2001").mkdir(parents=True)
+        (self.repo / "data/mapping/pp/2001/pp_1_2001.yaml").write_text(
+            "id: pp_1_2001\nbpk_id: 1\narchive_url: https://archive.org/download/item/pp_1_2001.pdf\n"
+            f"sha256: {'a' * 64}\nbytes: {rp.LANE_RESULT_BYTES + 1}\n")
+        self.write("pp", make_record(1, [native(1), stale(2)]))
+        before = (self.scan / "pp/regulations/1.json").read_bytes()
+        fake = LaneTests.FakePassColab(self.base)
+        with patch.object(Path, "cwd", return_value=self.repo), patch.object(rp.signal, "signal"):
+            rp.main(["--lanes", "1", "--scan", str(self.scan), "--work", str(self.work)], colab=fake)
+        self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)
+        self.assertEqual(self.fetches, [])
+
     def test_it_refuses_while_the_archive_runner_or_the_colab_driver_runs(self):
         (self.scan / "archive").mkdir(parents=True)
         for name in (".writer.lock", ".colab.lock"):
@@ -502,7 +603,8 @@ class CommandTests(Setup):
         with patch.object(Path, "cwd", return_value=self.repo), patch("builtins.print"), \
                 patch.object(rp, "log") as log:
             self.assertEqual(rp.main(["--plan", "--scan", str(self.scan), "--work", str(self.work)]), 0)
-        self.assertIn("1 regulations, 1 PDFs, 1 Indra pages, 0 table pages, 0 GPU renders", log.call_args_list[0][0][0])
+        self.assertIn("1 regulations, 1 PDFs, 0 pages for facts, 1 Indra pages, 0 table pages, 0 GPU renders",
+                      log.call_args_list[0][0][0])
         self.assertEqual(self.fetches, [])
         self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)
 

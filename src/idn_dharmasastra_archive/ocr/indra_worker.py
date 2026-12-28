@@ -48,9 +48,11 @@ def gray_like_png(path: str):
     return cv2.imdecode(encoded, cv2.IMREAD_GRAYSCALE)
 
 
-def read_page(converter, image: str) -> dict:
-    """One page image read the way Tier 2 reads it: ``markdown``, ``lines`` and ``blocks`` of the reading."""
-    page = converter.ocr(gray_like_png(image))
+def read_page(converter, image) -> dict:
+    """One page read the way Tier 2 reads it: ``markdown``, ``lines`` and ``blocks`` of the reading.
+
+    ``image`` is the path of a raw PPM, or the gray page ``gray_like_png`` made of one."""
+    page = converter.ocr(gray_like_png(image) if isinstance(image, str) else image)
     if page.source == "error":
         raise ValueError(page.note)
     lines = []
