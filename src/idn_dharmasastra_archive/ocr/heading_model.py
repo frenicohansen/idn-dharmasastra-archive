@@ -9,7 +9,7 @@ from hashlib import sha256
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 import json
-from math import exp, log
+from math import exp
 from pathlib import Path
 import re
 
@@ -203,25 +203,7 @@ def eligible(row: Row) -> bool:
             and 2 <= len(row.text) <= 120 and any(c.isalpha() for c in row.text))
 
 
-def sequence_features(row: Row, kind: str, score: float, implied: int) -> dict[str, float]:
-    read = numeral(printed_number(row.text, kind))
-    return {
-        "base_logit": log(min(1 - 1e-8, score) / max(1e-8, 1 - score)) / 5,
-        "agree": float(read == implied),
-        "unknown": float(read is None),
-        "width": row.width,
-        "centre": row.centre,
-        "position": row.position,
-        "confidence": row.confidence if row.confidence is not None else -1.0,
-        "uppercase": sum(c.isupper() for c in row.text) / max(1, sum(c.isalpha() for c in row.text)),
-        "word_count": len(row.text.split()) / 5,
-        f"label:{row.label}": 1.0,
-        f"kind:{kind}": 1.0,
-    }
-
-
 class HeadingModel:
-    sequence = None
     requires_number_slot = False
 
     def __init__(self, path: Path | Traversable):
@@ -233,7 +215,6 @@ class HeadingModel:
         self.weights = data["weights"]
         self.bias = data["bias"]
         self.thresholds = data["thresholds"]
-        self.sequence = data.get("sequence")
         self.requires_number_slot = data.get("requires_number_slot", False)
 
     def score(self, row: Row) -> tuple[str, float]:
@@ -251,19 +232,10 @@ class HeadingModel:
         kind, score = self.score(row)
         if self.requires_number_slot and kind in NUMBERED and not has_number_slot(row.text, kind):
             return None
-        implied = row.implied(kind)
         if kind in self.thresholds and score >= self.thresholds[kind]:
             return kind, {"reason": "heading_found_by_model", "score": round(score, 6),
-                          "number_implied_by_sequence": implied}
-        if (self.sequence and kind in NUMBERED and implied is not None and score >= .30
-                and len(row.text.split()) <= 5 and row.width < .73 and row.label not in {"Page-Header", "Table"}):
-            terms = sequence_features(row, kind, score, implied)
-            logit = self.sequence["bias"] + sum(terms.get(name, 0) * weight
-                                                for name, weight in self.sequence["weights"].items())
-            adjusted = 1 / (1 + exp(-logit))
-            if adjusted >= self.sequence["threshold"]:
-                return kind, {"reason": "heading_found_by_model", "score": round(adjusted, 6),
-                              "base_score": round(score, 6), "number_implied_by_sequence": implied}
+                          "number_implied_by_sequence": row.implied(kind)}
+        return None
 
 
 @cache
