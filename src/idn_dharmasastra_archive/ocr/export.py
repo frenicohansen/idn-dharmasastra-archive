@@ -27,7 +27,8 @@ CHART_TITLE = re.compile(r"(?m)^\s*(?:BAGAN|STRUKTUR ORGANISASI)\b")
 STATUS_RANK = ("auto_accepted", "needs_review", "tier3_queued", "failed")
 GUARD_RANK = ("agree", "needs_review", "reject_fallback_to_ocr")
 ENGINE_NAMES = {"poppler": "Poppler text layer", "indra_tiny": "Indra tiny OCR",
-                "lightonocr_2_1b": "LightOnOCR-2-1B", "libreoffice": "LibreOffice structured text"}
+                "lightonocr_2_1b": "LightOnOCR-2-1B", "libreoffice": "LibreOffice structured text",
+                "onlyoffice_x2t": "OnlyOffice structured text"}
 
 
 def identity(record: dict) -> dict:

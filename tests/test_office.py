@@ -1,6 +1,8 @@
 import argparse
 import json
+import shutil
 import sqlite3
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -174,6 +176,85 @@ class OfficeTests(unittest.TestCase):
                              b'</r:Relationships>')
         self.assertEqual(office.validate_source(source, "docx"),
                          {"embedded_office_visual", "office_external_content_omitted"})
+
+    def odt(self, content=WRITER, doctype=b""):
+        """An ODT package whose styles.xml and content.xml hold the two halves of a flat document."""
+        namespaces = " ".join(f'xmlns:{name}="{uri}"' for name, uri in NS.items() if name != "xml")
+        body = content.split(b"<office:body>", 1)[1].rsplit(b"</office:body>", 1)[0]
+        path = self.root / "out.odt"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("styles.xml", f'<office:document-styles {namespaces}><office:styles/>'
+                             f'</office:document-styles>'.encode())
+            archive.writestr("content.xml", doctype + f'<office:document-content {namespaces}>'.encode()
+                             + b"<office:body>" + body + b"</office:body></office:document-content>")
+        return path.read_bytes()
+
+    def test_word_file_falls_back_to_onlyoffice_and_says_so(self):
+        source = self.root / "pp_18_1976.rtf"
+        source.write_bytes(b"{\\rtf1 Test}")
+        entry = {"format": "rtf", "archive_url": "https://archive.org/download/item/pp_18_1976.rtf"}
+        timeout = subprocess.TimeoutExpired(["libreoffice"], 90)
+        with patch.object(office, "convert", side_effect=timeout), \
+                patch.object(office, "convert_x2t", return_value=office.flat_odf(self.odt())) as fallback:
+            page = office.read_document(source, entry)
+        fallback.assert_called_once_with(source, "rtf")
+        self.assertEqual(page["selected_engine"], "onlyoffice_x2t")
+        self.assertEqual(list(page["candidates"]), ["onlyoffice_x2t"])
+        self.assertEqual(page["quality"]["fallback_from"], "libreoffice")
+        self.assertEqual(page["quality"]["fallback_reason"], "LibreOffice conversion timed out after 90 s")
+        self.assertIn("Pasal 1", page["candidates"]["onlyoffice_x2t"]["text"])
+        view = dict(page)
+        tiered.set_view("pp_18_1976", view)
+        self.assertEqual(view["markdown"], page["candidates"]["onlyoffice_x2t"]["text"])
+        self.assertTrue(view["blocks"])
+        before = json.loads(json.dumps(view))
+        tiered.reroute_file({"id": "pp_18_1976", "pages": [view]})
+        self.assertEqual(view, before)
+
+    def test_libreoffice_is_not_replaced_when_it_works_and_spreadsheets_never_fall_back(self):
+        source = self.root / "pp_18_1976.rtf"
+        source.write_bytes(b"{\\rtf1 Test}")
+        entry = {"format": "rtf", "archive_url": "https://archive.org/download/item/pp_18_1976.rtf"}
+        with patch.object(office, "convert", return_value=WRITER), \
+                patch.object(office, "convert_x2t", side_effect=AssertionError("fallback used")):
+            page = office.read_document(source, entry)
+        self.assertEqual(page["selected_engine"], "libreoffice")
+        self.assertNotIn("fallback_from", page["quality"])
+        sheet = self.root / "sheet.xls"
+        sheet.write_bytes(bytes.fromhex("d0cf11e0a1b11ae1") + b"0" * 16)
+        with patch.object(office, "convert", side_effect=ValueError("LibreOffice conversion failed: exit 137")), \
+                patch.object(office, "convert_x2t", side_effect=AssertionError("fallback used")), \
+                self.assertRaisesRegex(ValueError, "exit 137"):
+            office.read_document(sheet, {"format": "xls", "archive_url": "https://archive.org/download/item/s.xls"})
+
+    def test_both_converters_failing_reports_both(self):
+        source = self.root / "x.rtf"
+        source.write_bytes(b"{\\rtf1 Test}")
+        with patch.object(office, "convert", side_effect=ValueError("LibreOffice conversion failed: exit 137")), \
+                patch.object(office, "convert_x2t", side_effect=ValueError("OnlyOffice conversion failed: exit 1")), \
+                self.assertRaisesRegex(ValueError, "exit 137.*OnlyOffice fallback: .*exit 1"):
+            office.read_document(source, {"format": "rtf", "archive_url": "https://archive.org/download/item/x.rtf"})
+
+    def test_flat_odf_joins_styles_and_content_and_refuses_a_dtd(self):
+        blocks, _ = read_flat_odf(office.flat_odf(self.odt()), False)
+        self.assertEqual(blocks[0]["text"], "Pasal 1")
+        with self.assertRaisesRegex(ValueError, "DTD"):
+            office.flat_odf(self.odt(doctype=b"<!DOCTYPE d [<!ENTITY x SYSTEM 'file:///secret'>]>"))
+        with patch.object(office, "MEMBER_LIMIT", 16), self.assertRaisesRegex(ValueError, "exceeds"):
+            office.flat_odf(self.odt())
+        with self.assertRaisesRegex(ValueError, "invalid OnlyOffice output"):
+            office.flat_odf(b"not a zip")
+
+    @unittest.skipUnless(shutil.which("bwrap") and shutil.which("prlimit") and Path(office.X2T).is_file(),
+                         "x2t, bubblewrap and prlimit are not installed")
+    def test_x2t_reads_a_docx_in_the_sandbox(self):
+        source = self.root / "pasal.docx"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+            archive.writestr("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+            archive.writestr("word/document.xml", '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Pasal 1 Tarif Rp 500</w:t></w:r></w:p></w:body></w:document>')
+        blocks, _ = read_flat_odf(office.convert_x2t(source, "docx"), False)
+        self.assertIn("Pasal 1 Tarif Rp 500", [block["text"] for block in blocks])
 
     def test_resume_upgrades_office_and_preserves_a_finished_pdf(self):
         office_entry = self.make_rtf()

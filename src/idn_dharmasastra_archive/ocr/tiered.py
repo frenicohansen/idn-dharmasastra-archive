@@ -116,7 +116,7 @@ def set_view(file_id: str, page: dict) -> None:
         reading = restore_order(candidate)
         page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
                     blocks=copy.deepcopy(reading["blocks"]))
-    elif page["selected_engine"] == office.ENGINE:
+    elif page["selected_engine"] in office.ENGINES:
         page.update(markdown=candidate["text"], lines=[], blocks=copy.deepcopy(candidate["blocks"]))
         for block in page["blocks"]:
             if block["label"] == "Text" and is_heading(block["text"].strip()):
@@ -571,7 +571,7 @@ def reroute_file(file: dict, model: tuple[DualCharLM, Router] | None = None) -> 
     year, previous_article, stats = year_of(file["id"]), None, Counter()
     furniture = ocr_furniture(file["pages"], model)
     for page in file["pages"]:
-        if office.ENGINE in page["candidates"]:
+        if any(engine in page["candidates"] for engine in office.ENGINES):
             continue
         if page["status"] == "failed":
             previous_article = None
