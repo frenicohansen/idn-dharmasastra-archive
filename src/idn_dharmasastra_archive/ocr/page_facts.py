@@ -13,7 +13,8 @@
   400 each. An empty list means the page was looked at and has none.
 - ``words``, only when the page has a text layer: one string per printed line, ``"yMin yMax xMin xMax word ..."``
   in points with one decimal, in the order of ``pdftotext -bbox-layout``. An empty string starts a new block.
-- ``ink_layer``, only with ``words``: the share of ink outside the word boxes alone. ``image_body`` reads it.
+- ``ink_layer``, only with ``words``: the share of ink outside the word boxes alone. ``image_body`` reads it:
+  a page is an image body when at least 80% of its ink and 0.5% of its area lie outside the word boxes.
 
 A file gets ``pdf_facts_v1`` with the Poppler version and the render DPI. A later version writes its own key and
 leaves this one alone.
@@ -41,7 +42,8 @@ MIN_RULE = 25         # pixels at 100 DPI, about ruled_tables' 36 px at 150 DPI;
 RULE_GAP = 7          # a gap this short inside a line is closed
 MAX_RULE_THICKNESS = 6
 MAX_RULES = 400
-IMAGE_BODY_INK = 0.05   # ink outside the text layer that marks a page whose body is an image
+IMAGE_BODY_SHARE = 0.8    # share of a page's ink that lies outside its word boxes: a header over an image body
+IMAGE_BODY_INK = 0.005    # and the least ink there, so that a nearly blank page is not flagged
 PAGE = re.compile(r'<page width="([\d.]+)" height="([\d.]+)"')
 BLOCK = re.compile(r"<block\b")
 LINE = re.compile(r'<line xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)"')
@@ -182,7 +184,9 @@ def page_facts(gray, size: str, words: tuple[list[str], list[tuple]] | None, ind
 def image_body(page: dict) -> bool:
     """The text layer leaves a lot of ink unread: its body is probably an image, so Tier 1 cannot take the page."""
     facts = page.get(KEY)
-    return bool(facts) and facts.get("ink_layer", 0) >= IMAGE_BODY_INK
+    if not facts or "ink_layer" not in facts:
+        return False
+    return facts["ink_layer"] >= IMAGE_BODY_INK and facts["ink_layer"] >= IMAGE_BODY_SHARE * facts["ink_all"]
 
 
 def invalid_facts(facts: object) -> str | None:

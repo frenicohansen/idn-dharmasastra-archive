@@ -64,11 +64,14 @@ class FactTests(unittest.TestCase):
             self.assertIsNotNone(pf.invalid_facts(facts(**bad)), bad)
         self.assertIsNotNone(pf.invalid_facts(None))
 
-    def test_a_page_is_an_image_body_when_the_text_layer_leaves_ink_unread(self):
-        page = {pf.KEY: facts(ink_layer=pf.IMAGE_BODY_INK)}
-        self.assertTrue(pf.image_body(page))
-        self.assertFalse(pf.image_body({pf.KEY: facts(ink_layer=pf.IMAGE_BODY_INK - 0.001)}))
-        self.assertFalse(pf.image_body({pf.KEY: facts()}))     # no text layer, nothing to compare with
+    def test_a_page_is_an_image_body_when_the_text_layer_leaves_most_of_the_ink_unread(self):
+        def page(layer, ink):
+            return {pf.KEY: facts(ink_layer=layer, ink_all=ink)}
+        self.assertTrue(pf.image_body(page(0.0431, 0.0435)))     # a header over a scanned body, uu_13_2022_2 p25
+        self.assertTrue(pf.image_body(page(0.0147, 0.0153)))     # the thinnest known case, pp_5_2021 p503
+        self.assertFalse(pf.image_body(page(0.025, 0.039)))      # the most unread ink on any good page: 65%
+        self.assertFalse(pf.image_body(page(0.004, 0.004)))      # nearly blank
+        self.assertFalse(pf.image_body({pf.KEY: facts()}))       # no text layer, nothing to compare with
         self.assertFalse(pf.image_body({}))
 
 

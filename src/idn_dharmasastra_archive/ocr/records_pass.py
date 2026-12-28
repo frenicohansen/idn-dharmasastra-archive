@@ -598,16 +598,40 @@ class Pass(Run):
 
 
 class LocalPass(Pass):
-    """Writes the records of the machine it runs on."""
+    """Writes the records of the machine it runs on.
+
+    A record is written before the ledger of its directory and the directory's ``tier3_queue.json`` follow, so a
+    kill in between leaves the ledger behind its record. ``unsynced`` names the records whose ledger and queue are not
+    known to be current; ``repair`` brings them up to date on the next start."""
 
     def __init__(self, *args, **options):
         super().__init__(*args, **options)
         self.writing = threading.Lock()
         self.model = None
+        self.db.execute("CREATE TABLE IF NOT EXISTS unsynced(directory TEXT NOT NULL, bpk_id INTEGER NOT NULL,"
+                        " PRIMARY KEY(directory, bpk_id))")
+        for stale in self.work.glob("pass-shard-*"):   # a killed run leaves its PDFs behind, and we hold the lock
+            log(f"Removing scratch left by an earlier run: {stale}")
+            shutil.rmtree(stale, ignore_errors=True)
+
+    def repair(self) -> None:
+        """Bring the ledger and queue of every directory with an unsynced record up to date."""
+        by_directory: dict[str, list[int]] = {}
+        for directory, bpk_id in self.db.execute("SELECT directory, bpk_id FROM unsynced ORDER BY directory, bpk_id"):
+            by_directory.setdefault(directory, []).append(bpk_id)
+        for directory, ids in by_directory.items():
+            records = []
+            for bpk_id in ids:
+                with contextlib.suppress(OSError, ValueError):
+                    records.append(json.loads((self.scan / directory / "regulations" / f"{bpk_id}.json").read_text()))
+            log(f"Repairing the ledger of {directory}: {len(records)} records")
+            self.sync(self.scan / directory, records, queue=True)
+            self.db.execute("DELETE FROM unsynced WHERE directory = ?", (directory,))
 
     def finalize(self, batch: Path, members: list[Regulation]) -> None:
         """Write ``tier3_queue.json`` of ``batch`` from its ledger."""
         self.sync(batch, [], queue=True)
+        self.db.execute("DELETE FROM unsynced WHERE directory = ?", (batch.relative_to(self.scan).as_posix(),))
 
     def sync(self, batch: Path, records: list[dict], queue: bool = False) -> None:
         store = StateStore(batch)
@@ -625,9 +649,11 @@ class LocalPass(Pass):
 
     def apply(self, members: list[Regulation], outcomes: dict[int, dict], pages: Path,
               failed: dict[int, str]) -> Counter:
-        """Add the outcomes to their records, bundle the renders, then record what was examined.
+        """Add the outcomes to their records.
 
-        A regulation whose outcome is refused or whose record cannot be read stays as it was."""
+        Order: check every outcome and build the new records in memory, write the GPU bundle, note the renders as
+        done, note the records as unsynced, write each record, update the ledger. A regulation whose outcome is
+        refused, whose record cannot be read or whose record cannot be written stays as it was."""
         stats = Counter()
         with self.writing:
             self.model = self.model or load_packaged_router()
@@ -649,15 +675,25 @@ class LocalPass(Pass):
                 changed[reg.bpk_id] = (self.scan / reg.path, record)
                 bundled += [(record["bpk_id"], file, page) for file, page in queued]
             self.bundle(bundled, pages)
+            for bpk_id in changed:
+                self.mark(self.works[bpk_id], outcomes[bpk_id])
+            self.db.executemany("INSERT OR IGNORE INTO unsynced VALUES(?, ?)",
+                                [(path.parent.parent.relative_to(self.scan).as_posix(), bpk_id)
+                                 for bpk_id, (path, _) in changed.items()])
             by_directory: dict[Path, list[dict]] = {}
-            for path, record in changed.values():
-                write_record(path, record)
+            for bpk_id, (path, record) in list(changed.items()):
+                try:
+                    write_record(path, record)
+                except OSError as exc:
+                    failed[bpk_id] = f"record not written: {exc}"
+                    outcomes.pop(bpk_id)
+                    del changed[bpk_id]
+                    continue
                 by_directory.setdefault(path.parent.parent, []).append(record)
             for directory, records in by_directory.items():
                 self.sync(directory, records)
             for reg in members:
                 if reg.bpk_id in outcomes:
-                    self.mark(self.works[reg.bpk_id], outcomes[reg.bpk_id])
                     self.settle(reg, outcomes[reg.bpk_id], failed)
         return stats
 
@@ -676,11 +712,14 @@ class LocalPass(Pass):
         target = self.root / "gpu-bundles" / f"bundle-{name}.zip"
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(target.name + ".tmp")
-        with zipfile.ZipFile(temporary, "w") as archive:
-            for entry in entries:
-                archive.write(pages / Path(entry["image"]).name, entry["image"])
-            archive.writestr("tier3_queue.json", json.dumps(entries, ensure_ascii=False, indent=2))
-        temporary.replace(target)
+        try:
+            with zipfile.ZipFile(temporary, "w") as archive:
+                for entry in entries:
+                    archive.write(pages / Path(entry["image"]).name, entry["image"])
+                archive.writestr("tier3_queue.json", json.dumps(entries, ensure_ascii=False, indent=2))
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 class UnitPass(Pass):
@@ -909,6 +948,8 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
         stack.callback(run.db.close)
         if args.retry:
             run.db.execute("DELETE FROM failures")
+        if not args.plan:
+            run.repair()
         eligible = (lambda reg: reg.size is None or reg.size <= LANE_RESULT_BYTES) if args.lanes else (lambda reg: True)
         batches = list(run.plan(index, held, eligible))
         log(f"{describe(run, [reg for _, _, members in batches for reg in members])} in {len(batches)} directories")
@@ -918,6 +959,11 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             return 0
         plan = iter(batches)
         run.plan = lambda index, held: plan
+        if args.lanes and not batches:   # nothing to send: open no session, but stop one a killed driver left
+            for number in range(1, args.lanes + 1):
+                with contextlib.suppress(colab_run.ColabError):
+                    (colab or colab_run.Colab()).stop(f"{colab_run.LANE_PREFIX}{number}")
+            return 0
         for number in (signal.SIGTERM, signal.SIGINT):
             signal.signal(number, lambda *_: run.request_stop())
         try:
