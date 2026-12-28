@@ -688,90 +688,90 @@
 /Details/128831/permendag-no-37m-dagper52016-tahun-2016
 /Details/128826/permendag-no-36m-dagper52016-tahun-2016
 /Details/128806/permendag-no-24m-dagper42016-tahun-2016
-/Details/128891/permendag-no-62m-dagper82016-tahun-2016 invalid-id
-/Details/128846/permendag-no-42m-dagper52016-tahun-2016 invalid-id
-/Details/128795/permendag-no-12m-dagper22016-tahun-2016 invalid-id
-/Details/128915/permendag-no-87m-dagper122016-tahun-2016 invalid-id
-/Details/128898/permendag-no-70m-dagper102016-tahun-2016 invalid-id
-/Details/128802/permendag-no-21m-dagper32016-tahun-2016 invalid-id
-/Details/128789/permendag-no-04m-dagper12016-tahun-2016 invalid-id
-/Details/128824/permendag-no-34m-dagper52016-tahun-2016 invalid-id
-/Details/128854/permendag-no-46m-dagper62016-tahun-2016 invalid-id
-/Details/128848/permendag-no-44m-dagper62016-tahun-2016 invalid-id
-/Details/128790/permendag-no-05m-dagper12016-tahun-2016 invalid-id
-/Details/128792/permendag-no-08m-dagper22016-tahun-2016 invalid-id
-/Details/134466/permendag-no-72m-dagper102016-tahun-2016 invalid-id
-/Details/128810/permendag-no-27m-dagper42016-tahun-2016 invalid-id
-/Details/128837/permendag-no-38m-dagper52016-tahun-2016 invalid-id
-/Details/128896/permendag-no-66m-dagper92016-tahun-2016 invalid-id
-/Details/128851/permendag-no-45m-dagper62016-tahun-2016 invalid-id
-/Details/128887/permendag-no-60m-dagper82016-tahun-2016 invalid-id
-/Details/128907/permendag-no-75m-dagper102016-tahun-2016 invalid-id
-/Details/128912/permendag-no-80m-dagper112016-tahun-2016 invalid-id
-/Details/128819/permendag-no-30m-dagper42016-tahun-2016 invalid-id
-/Details/128911/permendag-no-79m-dagoper112016-tahun-2016 invalid-id
-/Details/128822/permendag-no-31m-dagper52016-tahun-2016 invalid-id
-/Details/128788/permendag-no-03m-dagper12016-tahun-2016 invalid-id
-/Details/128794/permendag-no-11m-dagper22016-tahun-2016 invalid-id
-/Details/128815/permendag-no-28m-dagper42016-tahun-2016 invalid-id
-/Details/128916/permendag-no-85m-dagper122016-tahun-2016 invalid-id
-/Details/173098/permendag-no-02m-dagper12016-tahun-2016 invalid-id
-/Details/128919/permendag-no-86m-dagper122016-tahun-2016 invalid-id
-/Details/128804/permendag-no-22m-dagper32016-tahun-2016 invalid-id
-/Details/128904/permendag-no-73m-dagper102016-tahun-2016 invalid-id
-/Details/129007/permendag-no-90m-dagper102015-tahun-2015 invalid-id
-/Details/128955/permendag-no-28m-dagper42015-tahun-2015 invalid-id
-/Details/128921/permendag-no-119m-dagper122015-tahun-2015 invalid-id
-/Details/128954/permendag-no-26m-dagper32015-tahun-2015 invalid-id
-/Details/128922/permendag-no-01m-dagper12015-tahun-2015 invalid-id
-/Details/128936/permendag-no-11m-dagper12015-tahun-2015 invalid-id
-/Details/133271/permendag-no-67m-dagper82015-tahun-2015 invalid-id
-/Details/128939/permendag-no-14m-dagper12015-tahun-2015 invalid-id
-/Details/128983/permendag-no-63m-dagper82015-tahun-2015 invalid-id
-/Details/128985/permendag-no-65m-dagper82015-tahun-2015 invalid-id
-/Details/128993/permendag-no-74m-dagper92015-tahun-2015 invalid-id
-/Details/128958/permendag-no-32m-dagper52015-tahun-2015 invalid-id
-/Details/128933/permendag-no-09m-dagper12015-tahun-2015 invalid-id
-/Details/128995/permendag-no-76m-dagper92015-tahun-2015 invalid-id
-/Details/128940/permendag-no-16m-dagper12015-tahun-2015 invalid-id
-/Details/134805/permendag-no-59m-dagper72015-tahun-2015 invalid-id
-/Details/128984/permendag-no-64m-dagper82015-tahun-2015 invalid-id
-/Details/129031/permendag-no-121m-dagper122015-tahun-2015 invalid-id
-/Details/128943/permendag-no-17m-dagper22015-tahun-2015 invalid-id
-/Details/129013/permendag-no-101m-dagper112015-tahun-2015 invalid-id
-/Details/143170/permendag-no-87m-dagper102015-tahun-2015 invalid-id
-/Details/128992/permendag-no-73m-dagper92015-tahun-2015 invalid-id
-/Details/129011/permendag-no-97m-dagper112015-tahun-2015 invalid-id
-/Details/128925/permendag-no-02m-dagper12015-tahun-2015 invalid-id
-/Details/128952/permendag-no-24m-dagper32015-tahun-2015 invalid-id
-/Details/128946/permendag-no-19m-dagper22015-tahun-2015 invalid-id
-/Details/128980/permendag-no-58m-dagper72015-tahun-2015 invalid-id
-/Details/128974/permendag-no-51m-dagper72015-tahun-2015 invalid-id
-/Details/128968/permendag-no-43m-dagper62015-tahun-2015 invalid-id
-/Details/129014/permendag-no-102m-dagper122015-tahun-2015 invalid-id
-/Details/128973/permendag-no-50m-dagper72015-tahun-2015 invalid-id
-/Details/128990/permendag-no-71m-dagper92015-tahun-2015 invalid-id
-/Details/129012/permendag-no-100m-dagper112015-tahun-2015 invalid-id
-/Details/129028/permendag-no-118m-dagper122015-tahun-2015 invalid-id
-/Details/173114/permendag-no-56m-dagper72015-tahun-2015 invalid-id
-/Details/128963/permendag-no-37m-dagper52015-tahun-2015 invalid-id
-/Details/129063/permendag-no-12m-dagper12015-tahun-2015 invalid-id
-/Details/128972/permendag-no-49m-dagper72015-tahun-2015 invalid-id
-/Details/128981/permendag-no-61m-dagper82015-tahun-2015 invalid-id
-/Details/135034/permendag-no-47m-dagper72015-tahun-2015 invalid-id
-/Details/129026/permendag-no-117m-dagper122015-tahun-2015 invalid-id
-/Details/128997/permendag-no-77m-dagper92015-tahun-2015 invalid-id
-/Details/128977/permendag-no-54m-dagper72015-tahun-2015 invalid-id
-/Details/129009/permendag-no-92m-dagper102015-tahun-2015 invalid-id
-/Details/128962/permendag-no-36m-dagper52015-tahun-2015 invalid-id
-/Details/128953/permendag-no-25m-dagper32015-tahun-2015 invalid-id
-/Details/128966/permendag-no-40m-dagper62015-tahun-2015 invalid-id
-/Details/128961/permendag-no-35m-dagper52015-tahun-2015 invalid-id
-/Details/128950/permendag-no-23m-dagper32015-tahun-2015 invalid-id
-/Details/129002/permendag-no-86m-dagper102015-tahun-2015 invalid-id
-/Details/128927/permendag-no-04m-dagper12015-tahun-2015 invalid-id
-/Details/128956/permendag-no-29m-dagper42015-tahun-2015 invalid-id
-/Details/128930/permendag-no-07m-dagper012015-tahun-2015 invalid-id
+/Details/128891/permendag-no-62m-dagper82016-tahun-2016
+/Details/128846/permendag-no-42m-dagper52016-tahun-2016
+/Details/128795/permendag-no-12m-dagper22016-tahun-2016
+/Details/128915/permendag-no-87m-dagper122016-tahun-2016
+/Details/128898/permendag-no-70m-dagper102016-tahun-2016
+/Details/128802/permendag-no-21m-dagper32016-tahun-2016
+/Details/128789/permendag-no-04m-dagper12016-tahun-2016
+/Details/128824/permendag-no-34m-dagper52016-tahun-2016
+/Details/128854/permendag-no-46m-dagper62016-tahun-2016
+/Details/128848/permendag-no-44m-dagper62016-tahun-2016
+/Details/128790/permendag-no-05m-dagper12016-tahun-2016
+/Details/128792/permendag-no-08m-dagper22016-tahun-2016
+/Details/134466/permendag-no-72m-dagper102016-tahun-2016
+/Details/128810/permendag-no-27m-dagper42016-tahun-2016
+/Details/128837/permendag-no-38m-dagper52016-tahun-2016
+/Details/128896/permendag-no-66m-dagper92016-tahun-2016
+/Details/128851/permendag-no-45m-dagper62016-tahun-2016
+/Details/128887/permendag-no-60m-dagper82016-tahun-2016
+/Details/128907/permendag-no-75m-dagper102016-tahun-2016
+/Details/128912/permendag-no-80m-dagper112016-tahun-2016
+/Details/128819/permendag-no-30m-dagper42016-tahun-2016
+/Details/128911/permendag-no-79m-dagoper112016-tahun-2016
+/Details/128822/permendag-no-31m-dagper52016-tahun-2016
+/Details/128788/permendag-no-03m-dagper12016-tahun-2016
+/Details/128794/permendag-no-11m-dagper22016-tahun-2016
+/Details/128815/permendag-no-28m-dagper42016-tahun-2016
+/Details/128916/permendag-no-85m-dagper122016-tahun-2016
+/Details/173098/permendag-no-02m-dagper12016-tahun-2016
+/Details/128919/permendag-no-86m-dagper122016-tahun-2016
+/Details/128804/permendag-no-22m-dagper32016-tahun-2016
+/Details/128904/permendag-no-73m-dagper102016-tahun-2016
+/Details/129007/permendag-no-90m-dagper102015-tahun-2015
+/Details/128955/permendag-no-28m-dagper42015-tahun-2015
+/Details/128921/permendag-no-119m-dagper122015-tahun-2015
+/Details/128954/permendag-no-26m-dagper32015-tahun-2015
+/Details/128922/permendag-no-01m-dagper12015-tahun-2015
+/Details/128936/permendag-no-11m-dagper12015-tahun-2015
+/Details/133271/permendag-no-67m-dagper82015-tahun-2015
+/Details/128939/permendag-no-14m-dagper12015-tahun-2015
+/Details/128983/permendag-no-63m-dagper82015-tahun-2015
+/Details/128985/permendag-no-65m-dagper82015-tahun-2015
+/Details/128993/permendag-no-74m-dagper92015-tahun-2015
+/Details/128958/permendag-no-32m-dagper52015-tahun-2015
+/Details/128933/permendag-no-09m-dagper12015-tahun-2015
+/Details/128995/permendag-no-76m-dagper92015-tahun-2015
+/Details/128940/permendag-no-16m-dagper12015-tahun-2015
+/Details/134805/permendag-no-59m-dagper72015-tahun-2015
+/Details/128984/permendag-no-64m-dagper82015-tahun-2015
+/Details/129031/permendag-no-121m-dagper122015-tahun-2015
+/Details/128943/permendag-no-17m-dagper22015-tahun-2015
+/Details/129013/permendag-no-101m-dagper112015-tahun-2015
+/Details/143170/permendag-no-87m-dagper102015-tahun-2015
+/Details/128992/permendag-no-73m-dagper92015-tahun-2015
+/Details/129011/permendag-no-97m-dagper112015-tahun-2015
+/Details/128925/permendag-no-02m-dagper12015-tahun-2015
+/Details/128952/permendag-no-24m-dagper32015-tahun-2015
+/Details/128946/permendag-no-19m-dagper22015-tahun-2015
+/Details/128980/permendag-no-58m-dagper72015-tahun-2015
+/Details/128974/permendag-no-51m-dagper72015-tahun-2015
+/Details/128968/permendag-no-43m-dagper62015-tahun-2015
+/Details/129014/permendag-no-102m-dagper122015-tahun-2015
+/Details/128973/permendag-no-50m-dagper72015-tahun-2015
+/Details/128990/permendag-no-71m-dagper92015-tahun-2015
+/Details/129012/permendag-no-100m-dagper112015-tahun-2015
+/Details/129028/permendag-no-118m-dagper122015-tahun-2015
+/Details/173114/permendag-no-56m-dagper72015-tahun-2015
+/Details/128963/permendag-no-37m-dagper52015-tahun-2015
+/Details/129063/permendag-no-12m-dagper12015-tahun-2015
+/Details/128972/permendag-no-49m-dagper72015-tahun-2015
+/Details/128981/permendag-no-61m-dagper82015-tahun-2015
+/Details/135034/permendag-no-47m-dagper72015-tahun-2015
+/Details/129026/permendag-no-117m-dagper122015-tahun-2015
+/Details/128997/permendag-no-77m-dagper92015-tahun-2015
+/Details/128977/permendag-no-54m-dagper72015-tahun-2015
+/Details/129009/permendag-no-92m-dagper102015-tahun-2015
+/Details/128962/permendag-no-36m-dagper52015-tahun-2015
+/Details/128953/permendag-no-25m-dagper32015-tahun-2015
+/Details/128966/permendag-no-40m-dagper62015-tahun-2015
+/Details/128961/permendag-no-35m-dagper52015-tahun-2015
+/Details/128950/permendag-no-23m-dagper32015-tahun-2015
+/Details/129002/permendag-no-86m-dagper102015-tahun-2015
+/Details/128927/permendag-no-04m-dagper12015-tahun-2015
+/Details/128956/permendag-no-29m-dagper42015-tahun-2015
+/Details/128930/permendag-no-07m-dagper012015-tahun-2015
 /Details/128969/permendag-no-45m-dagper62015-tahun-2015 invalid-id
 /Details/129021/permendag-no-107m-dagper122015-tahun-2015 invalid-id
 /Details/129016/permendag-no-103m-dagper122015-tahun-2015 invalid-id
