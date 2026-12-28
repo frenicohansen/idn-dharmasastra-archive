@@ -4,18 +4,15 @@ The worker loads the model once and reads page images it is sent, so a run pays
 the ONNX start-up per worker, not per PDF. It reads each image as ``indra-ocr
 --variant tiny`` reads a PNG from ``pdftoppm -png``, so the readings are identical.
 
-When given a verified ``--lm-model`` (.npz, no pickle), the worker also produces a
-guarded language-guided candidate (``guided``) from the same CTC logits without
-changing the greedy reading. Every edited word requires local visual uncertainty,
-visual support in the CTC logits, corpus attestation of the replacement, absence
-of the original form in the clean corpus, and non-conflict with confident words
-elsewhere on the page or in BPK metadata. No hand-written word lists are used.
+With a verified ``--lm-model`` (.npz, no pickle) the worker also proposes word edits from the CTC logits of the
+same pass, without changing the greedy reading. An edit needs visual doubt and support at the changed
+characters, a replacement the clean corpus knows and an old word it does not, and Indonesian text around it.
+The edits become the ``indra_tiny_lm`` candidate in ``guided_reading``. No word lists.
 
 Protocol, one JSON object per line. The worker prints ``{"ready": "indra-ocr 1.3.1"}``
 after loading, then answers each ``{"images": {"3": "/tmp/p3.ppm"}}`` (page number to
-image path, with optional ``"protected_words": [...]``) with
-``{"pages": {"3": {"markdown", "lines", "blocks"}}, "errors": [...]}`` (plus optional
-``"guided": {"3": {...}}`` when an LM model is loaded). EOF on stdin ends the worker.
+image path) with ``{"pages": {"3": {"markdown", "lines", "blocks"}}, "errors": [...]}``
+(plus ``"guided": {"3": [edit, ...]}`` when an LM model is loaded). EOF on stdin ends the worker.
 
 Run the worker with ``uv run --no-project --with indra-ocr==VERSION python indra_worker.py``.
 The client half needs only the standard library.
@@ -24,7 +21,6 @@ The client half needs only the standard library.
 from __future__ import annotations
 
 import argparse
-import copy
 import dataclasses
 import difflib
 import hashlib
@@ -47,6 +43,22 @@ MIN_CONF = 0.7         # and its mean line confidence is at least this. The turn
 UPSIDE_DOWN_BELOW = 0.92   # a page Indra reads at rotation 0 with a mean confidence under this is read once more upside down
 UPSIDE_DOWN_GAIN = 0.05    # and that second reading is kept when its confidence is this much higher
 
+# Limits of the guided reading, set on pages read before (docs/ocr-accuracy.md).
+SCRIPT_PENALTY = 6.0   # logit cost of a symbol outside printable ASCII and a few typographic marks
+LM_WEIGHT, WORD_BONUS, BEAM, CAND_FLOOR = 0.30, 1.20, 8, 3e-3   # the beam search
+UNSURE_LINE = 0.82     # a line is decoded again only when one of its characters has a peak probability below this
+CHANGED_MIN, CHANGED_MAX = 0.80, 0.90   # at the changed characters the lowest peak is below the first, the highest below the second
+SUPPORT, SUPPORT_CAPS = 0.02, 0.03      # the image gives each new character at least this probability (capitals: this)
+NEW_DF, NEW_DF_CAPS = 10, 20            # laws of the clean corpus that show the new word (the old word needs none)
+PAGE_CONFIDENT = 0.92  # a word read this surely anywhere on the page is never changed
+CONTEXT_PEAK = 0.80    # a word is context for the language fit when its characters are at least this sure
+CONTEXT_BPC = 2.85     # bits per character of the context under the law model, lower-cased, at most this
+CONTEXT_KNOWN = 0.50   # and this share of its words are known to the corpus (KNOWN_DF laws)
+PAGE_BPC, PAGE_KNOWN = 2.80, 0.55      # the same for the sure words of a whole page
+KNOWN_DF = 3
+NON_LATIN_PEAK = 0.65  # one non-Latin letter this sure marks a line as foreign script (two such letters always do)
+MIN_WORD, MAX_EDIT = 3, 2
+
 ALLOWED_EXTRA_CHARS = frozenset("§°±–—‘’“”…•²³×÷½¼¾")
 ROMAN_LETTERS = frozenset("IVXLCDM")
 WORD_EDGE_RE = re.compile(r"^([^A-Za-zÀ-ÖØ-öø-ÿ0-9]*)([A-Za-zÀ-ÖØ-öø-ÿ0-9]+)([^A-Za-zÀ-ÖØ-öø-ÿ0-9]*)$")
@@ -55,37 +67,6 @@ ALPHA_TOKEN_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]{3,}")
 
 class WorkerError(RuntimeError):
     """The worker did not start, died, timed out or answered badly."""
-
-
-@dataclasses.dataclass(frozen=True)
-class GuardConfig:
-    """Parameters for guarded CTC prefix beam decoding. Zero hand-written word lists."""
-
-    script_penalty: float = 6.0
-    alpha: float = 0.30
-    beta: float = 1.20
-    beam: int = 8
-    cand_floor: float = 3e-3
-    char_uncertain_gate: float = 0.82
-    changed_min_p_max: float = 0.80
-    changed_max_p_max: float = 0.90
-    support_p_min: float = 0.02
-    support_p_min_cap: float = 0.03
-    min_new_df: int = 10
-    min_new_df_cap: int = 20
-    max_old_df: int = 0
-    confident_word_min_p: float = 0.92
-    min_word_len: int = 3
-    max_edit_dist: int = 2
-    max_context_bpc: float = 2.85
-    min_context_known_frac: float = 0.50
-    foreign_word_df_min: int = 3
-    max_page_bpc: float = 2.80
-    min_page_known_frac: float = 0.55
-    non_latin_conf_min: float = 0.65
-
-
-DEFAULT_GUARD = GuardConfig()
 
 
 def word_hash64(word_lower: str) -> int:
@@ -180,21 +161,18 @@ class _DigitNeutralLM:
 class GuidedLM:
     """No-pickle Indonesian-law 5-gram LM + corpus word-attestation table for Indra tiny."""
 
-    def __init__(self, path: Path, vocab, expected_sha256: str | None = None, config: GuardConfig = DEFAULT_GUARD):
+    def __init__(self, path: Path, vocab, expected_sha256: str | None = None):
         from indra_ocr import ctc, lm as indra_lm
 
         np = ctc.np
         self.sha256 = verify_lm_file(path, expected_sha256)
         self.vocab = vocab
-        self.config = config
         with np.load(path, allow_pickle=False) as archive:
             if int(archive["vocab_size"]) != vocab.n_classes:
                 raise ValueError(f"LM vocab size {int(archive['vocab_size'])} != Indra vocab {vocab.n_classes}")
             self.word_hashes = np.ascontiguousarray(archive["word_hashes"], dtype=np.uint64)
             self.word_dfs = np.ascontiguousarray(archive["word_df"], dtype=np.uint32)
-            self.meta = json.loads(bytes(archive["meta_json"]).decode("utf-8")) if "meta_json" in archive else {}
-        base_lm = indra_lm.NgramLM(path)
-        self.lm = _DigitNeutralLM(base_lm, vocab)
+        self.lm = _DigitNeutralLM(indra_lm.NgramLM(path), vocab)
         self.char_to_id = {ch: idx + 1 for idx, ch in enumerate(vocab.chars)}
         ok = np.zeros(vocab.n_classes, dtype=bool)
         ok[0] = True
@@ -203,36 +181,27 @@ class GuidedLM:
                 ok[idx + 1] = True
         self.script_ok = ok
         self._np = np
-        self._df_cache: dict[str, int] = {}
 
     def word_df(self, word_lower: str) -> int:
-        cached = self._df_cache.get(word_lower)
-        if cached is not None:
-            return cached
+        """In how many clean laws the corpus saw ``word_lower``."""
         np = self._np
         key = np.uint64(word_hash64(word_lower))
         pos = int(np.searchsorted(self.word_hashes, key))
-        df = int(self.word_dfs[pos]) if pos < len(self.word_hashes) and self.word_hashes[pos] == key else 0
-        if len(self._df_cache) < 200_000:
-            self._df_cache[word_lower] = df
-        return df
+        return int(self.word_dfs[pos]) if pos < len(self.word_hashes) and self.word_hashes[pos] == key else 0
 
     def decode_beam(self, logits) -> str:
         from indra_ocr import ctc, lm as indra_lm
 
-        cfg = self.config
         adj = logits.copy()
-        if cfg.script_penalty > 0.0:
-            adj[:, ~self.script_ok] -= cfg.script_penalty
-        lmin = ctc.lm_inputs(adj, floor=cfg.cand_floor)
-        ids, _ = indra_lm.beam_search(
-            *lmin, self.lm, alpha=cfg.alpha, beta=cfg.beta, beam=cfg.beam, cand_floor=cfg.cand_floor
-        )
+        adj[:, ~self.script_ok] -= SCRIPT_PENALTY
+        ids, _ = indra_lm.beam_search(*ctc.lm_inputs(adj, floor=CAND_FLOOR), self.lm, alpha=LM_WEIGHT, beta=WORD_BONUS,
+                                      beam=BEAM, cand_floor=CAND_FLOOR)
         return self.vocab.decode(ids)
 
     def text_bpc(self, text: str) -> float:
-        """Mean bits per character of ``text`` under the Indonesian-law 5-gram LM."""
-        ids = self.vocab.encode(text)
+        """Mean bits per character of ``text`` under the Indonesian-law 5-gram LM, lower-cased: capitals
+        cost more under a model of mostly lower-case text, which is not a sign of a foreign language."""
+        ids = self.vocab.encode(text.lower())
         if not ids:
             return 99.0
         hist: tuple[int, ...] = (-1,) * (self.lm.order - 1)
@@ -242,355 +211,139 @@ class GuidedLM:
             hist = hist[1:] + (tid,)
         return -total / (len(ids) * math.log(2.0))
 
-
-def _frame_char_prob(logits, frame_slice, char_id: int, np) -> float:
-    """Maximum softmax probability of ``char_id`` across frames in ``frame_slice``."""
-    sub = logits[frame_slice]
-    if len(sub) == 0:
-        return 0.0
-    m = sub.max(-1, keepdims=True)
-    ex = np.exp(sub - m)
-    probs = ex[:, char_id] / ex.sum(-1)
-    return float(probs.max())
+    def fits(self, cores: list[str], bpc: float, known: float) -> bool:
+        """Whether ``cores`` read as Indonesian: low bits per character and mostly words the corpus knows."""
+        return (self.text_bpc(" ".join(cores)) <= bpc
+                and sum(self.word_df(word.lower()) >= KNOWN_DF for word in cores) / len(cores) >= known)
 
 
-def _frame_min_blank_prob(logits, frame_slice, np) -> float:
-    sub = logits[frame_slice]
-    if len(sub) == 0:
-        return 1.0
-    m = sub.max(-1, keepdims=True)
-    ex = np.exp(sub - m)
-    blank_p = ex[:, 0] / ex.sum(-1)
-    return float(blank_p.min())
+def _probs(logits, frames: slice, np):
+    sub = logits[frames]
+    exp = np.exp(sub - sub.max(-1, keepdims=True))
+    return exp / exp.sum(-1, keepdims=True)
 
 
-def _tokenize_with_spans(text: str) -> list[tuple[str, int, int]]:
-    out = []
-    i, n = 0, len(text)
-    while i < n:
-        while i < n and text[i].isspace():
-            i += 1
-        if i >= n:
-            break
-        j = i
-        while j < n and not text[j].isspace():
-            j += 1
-        out.append((text[i:j], i, j))
-        i = j
-    return out
+def _spans(text: str) -> list[tuple[str, int, int]]:
+    """The whitespace-separated tokens of ``text`` with their start and end."""
+    return [(found.group(), found.start(), found.end()) for found in re.finditer(r"\S+", text)]
 
 
-def line_has_non_latin(text: str, char_probs: list[float], conf_min: float = 0.65) -> bool:
-    """True if a line contains real non-Latin script (Arabic, Cyrillic, CJK, Greek, etc.).
-
-    Leaves non-Latin lines completely untouched by both the script mask and beam search:
-    triggers on >= 2 non-Latin letters on the line or any single non-Latin letter with
-    greedy probability >= ``conf_min``.
-    """
+def line_has_non_latin(text: str, char_probs: list[float]) -> bool:
+    """True if a line contains real non-Latin script (Arabic, Cyrillic, CJK, Greek, etc.): two such
+    letters, or one with peak probability of at least ``NON_LATIN_PEAK``."""
     non_latin = 0
     for idx, ch in enumerate(text):
         if ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN"):
             non_latin += 1
-            if non_latin >= 2 or (idx < len(char_probs) and char_probs[idx] >= conf_min):
+            if non_latin >= 2 or (idx < len(char_probs) and char_probs[idx] >= NON_LATIN_PEAK):
                 return True
     return False
 
 
-def _context_is_indonesian(
-    g_tokens: list[tuple[str, int, int]],
-    char_probs: list[float],
-    tok_idx: int,
-    model: GuidedLM,
-    page_is_indonesian: bool,
-) -> bool:
-    """Decide from the model's own fit on confident context words (no word list) whether
-    this token sits inside Indonesian text rather than English or another foreign language."""
-    cfg = model.config
+def _cores(tokens: list[tuple[str, int, int]], probs: list[float], floor: float, skip: int | None = None) -> list[str]:
+    """The alphabetic words of ``tokens`` (3 letters or more, no Roman numeral) whose characters all have a peak
+    probability of at least ``floor``. Token number ``skip`` is left out."""
+    cores = []
+    for number, (token, start, _) in enumerate(tokens):
+        parts = split_token_edges(token)
+        if number == skip or parts is None or any(ch.isdecimal() for ch in token):
+            continue
+        pre, core, _ = parts
+        if len(core) >= 3 and core.isalpha() and not is_roman_numeral(core) \
+                and min(probs[start + len(pre):start + len(pre) + len(core)]) >= floor:
+            cores.append(core)
+    return cores
 
-    def confident_cores(indices) -> list[str]:
-        cores = []
-        for idx in indices:
-            if idx == tok_idx:
-                continue
-            tok, c_start, _ = g_tokens[idx]
-            if any(ch.isdecimal() for ch in tok):
-                continue
-            parts = split_token_edges(tok)
-            if parts is None:
-                continue
-            pre, core, _ = parts
-            if len(core) < 3 or not core.isalpha() or is_roman_numeral(core):
-                continue
-            cs = c_start + len(pre)
-            if min(char_probs[cs : cs + len(core)]) >= 0.80:
-                cores.append(core)
-        return cores
 
-    def passes(cores: list[str]) -> bool:
-        bpc = model.text_bpc(" ".join(cores))
-        known = sum(model.word_df(w.lower()) >= cfg.foreign_word_df_min for w in cores) / len(cores)
-        return bpc <= cfg.max_context_bpc and known >= cfg.min_context_known_frac
-
-    # 1. Local ±3-token window (protects English phrases inside mixed Indonesian+English lines)
-    local_idx = range(max(0, tok_idx - 3), min(len(g_tokens), tok_idx + 4))
-    local_cores = confident_cores(local_idx)
-    if len(local_cores) >= 2 and not passes(local_cores):
+def _is_indonesian_around(tokens: list[tuple[str, int, int]], probs: list[float], number: int, model: GuidedLM,
+                          page_fits: bool) -> bool:
+    """Whether token ``number`` sits in Indonesian text, by the law model's own fit on the sure words around it
+    (no word list). The sure words within three tokens must fit, as an English phrase inside an Indonesian line
+    must not be pulled to Indonesian; then the sure words of the line. A line with fewer than two sure words
+    takes the verdict of the page."""
+    first = max(0, number - 3)
+    near = _cores(tokens[first:number + 4], probs, CONTEXT_PEAK, skip=number - first)
+    if len(near) >= 2 and not model.fits(near, CONTEXT_BPC, CONTEXT_KNOWN):
         return False
-
-    # 2. Full-line confident words
-    line_cores = confident_cores(range(len(g_tokens)))
-    if len(line_cores) >= 2:
-        return passes(line_cores)
-
-    # 3. Short line (< 2 confident neighbor words): require Indonesian page AND (if 1 neighbor, Indonesian neighbor)
-    if not page_is_indonesian:
-        return False
-    if len(line_cores) == 1:
-        w = line_cores[0]
-        return model.word_df(w.lower()) >= cfg.foreign_word_df_min or model.text_bpc(w) <= cfg.max_context_bpc
-    return True
+    line = _cores(tokens, probs, CONTEXT_PEAK, skip=number)
+    if len(line) >= 2:
+        return model.fits(line, CONTEXT_BPC, CONTEXT_KNOWN)
+    return page_fits and (not line or model.word_df(line[0].lower()) >= KNOWN_DF or model.text_bpc(line[0]) <= CONTEXT_BPC)
 
 
-def guard_line_edits(
-    greedy_text: str,
-    beam_text: str,
-    char_probs: list[float],
-    char_steps: list[int],
-    logits,
-    model: GuidedLM,
-    protected_words: set[str],
-    *,
-    page_is_indonesian: bool = True,
-) -> tuple[str, list[dict]]:
-    """Apply zero-word-list, exact-character visual + attestation guard to one line.
+def _evidence(old: str, new: str, probs: list[float], steps: list[int], logits, model: GuidedLM, floor: float):
+    """What the image says about turning ``old`` into ``new``: ``(changed, support)``, or None.
 
-    Returns ``(guided_text, edits)`` where each edit records ``token``, ``old``, ``new``,
-    ``min_p`` (lowest greedy visual probability on changed characters), and ``support_p``
-    (lowest CTC softmax support of the replacement character(s) at the exact frame(s)).
-    """
-    cfg = model.config
-    np = model._np
-    if len(char_probs) != len(greedy_text) or len(char_steps) != len(greedy_text):
-        return greedy_text, []
-    if line_has_non_latin(greedy_text, char_probs, cfg.non_latin_conf_min):
-        return greedy_text, []
-    g_tokens = _tokenize_with_spans(greedy_text)
-    b_tokens = beam_text.split()
-    if not g_tokens or not b_tokens:
-        return greedy_text, []
-    g_words = [tok for tok, _, _ in g_tokens]
-    matcher = difflib.SequenceMatcher(None, g_words, b_tokens, autojunk=False)
+    ``changed`` are the peak probabilities of the characters that change (for an inserted one, the lower of the
+    gap's blank and its neighbours). ``support`` is the highest probability the image gives each new character
+    (a blank for a deleted one) at those frames. None when a new character has less than ``floor``."""
+    np, frames = model._np, len(logits)
+    changed, support = [], []
+    for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        if op == "insert":
+            lo = max(0, steps[a1 - 1] if a1 > 0 else steps[0] - 2)
+            hi = min(frames, steps[a1] + 1 if a1 < len(steps) else steps[-1] + 3)
+            gap = _probs(logits, slice(lo, hi), np)[:, 0].min() if hi > lo else 1.0
+            changed.append(min(float(gap), *(probs[k] for k in (a1 - 1, a1) if 0 <= k < len(probs))))
+        else:
+            changed += probs[a1:a2]
+            lo, hi = (max(0, steps[a1] - 1), min(frames, steps[a2 - 1] + 2)) if op == "replace" \
+                else (steps[a1], min(frames, steps[a2 - 1] + 1))
+        for ch in (new[b1:b2] if op != "delete" else [None]):
+            cid = 0 if ch is None else model.char_to_id.get(ch)
+            peak = float(_probs(logits, slice(lo, hi), np)[:, cid].max()) if cid is not None and hi > lo else 0.0
+            if peak < floor:
+                return None
+            support.append(peak)
+    return (changed, support) if changed else None
 
-    out_words: list[str] = []
+
+def guard_line_edits(greedy_text: str, beam_text: str, probs: list[float], steps: list[int], logits, model: GuidedLM,
+                     sure_words: set[str], page_fits: bool = True) -> list[dict]:
+    """The word edits that turn the greedy line into the beam line and pass every guard.
+
+    Words change one for one. Digits, line-end hyphens, punctuation, Roman numerals and words under three
+    letters never change. The old word must be unknown to the clean corpus and not read surely elsewhere on the
+    page (``sure_words``), the new one known to it. The characters that change must be uncertain in Indra's own
+    reading and the image must give the new ones some probability. The line must read as Indonesian.
+    Each edit has ``token``, ``old``, ``new``, ``min_p`` (the lowest peak at the changed characters) and ``support_p``."""
+    if len(probs) != len(greedy_text) or len(steps) != len(greedy_text) or line_has_non_latin(greedy_text, probs):
+        return []
+    tokens, beam = _spans(greedy_text), beam_text.split()
     edits: list[dict] = []
-    n_frames = len(logits)
-    last_tok_idx = len(g_tokens) - 1
-
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal":
-            out_words.extend(g_words[i1:i2])
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, [t[0] for t in tokens], beam, autojunk=False).get_opcodes():
+        if tag != "replace" or i2 - i1 != j2 - j1:
             continue
-        if tag != "replace" or (i2 - i1) != (j2 - j1):
-            out_words.extend(g_words[i1:i2])
-            continue
-
-        for offset in range(i2 - i1):
-            tok_idx = i1 + offset
-            old_tok, c_start, c_end = g_tokens[tok_idx]
-            new_tok = b_tokens[j1 + offset]
-            if old_tok == new_tok:
-                out_words.append(old_tok)
+        for number, new_token in zip(range(i1, i2), beam[j1:j2]):
+            old_token, start, _ = tokens[number]
+            old_parts, new_parts = split_token_edges(old_token), split_token_edges(new_token)
+            if (old_parts is None or new_parts is None or old_parts[0] != new_parts[0] or old_parts[2] != new_parts[2]
+                    or any(ch.isdecimal() for ch in old_token + new_token)
+                    or (number == len(tokens) - 1 and old_token.endswith(("-", "–", "—")))):
                 continue
-
-            # Rule 1: Digits and anything attached to them stay untouched.
-            if any(ch.isdecimal() for ch in old_tok) or any(ch.isdecimal() for ch in new_tok):
-                out_words.append(old_tok)
+            old, new = old_parts[1], new_parts[1]
+            if (old == new or min(len(old), len(new)) < MIN_WORD or not old.isalpha() or not new.isalpha()
+                    or is_roman_numeral(old) or is_roman_numeral(new)
+                    or _levenshtein(old, new) > min(MAX_EDIT, max(1, min(len(old), len(new)) // 4))
+                    or old.lower() in sure_words):
                 continue
-
-            # Rule 2: A line-end hyphen (or any hyphen-terminated line-break fragment) is never dropped or edited.
-            if tok_idx == last_tok_idx and old_tok.endswith(("-", "–", "—")):
-                out_words.append(old_tok)
+            caps = old[0].isupper() or old.isupper()
+            if model.word_df(old.lower()) > 0 or model.word_df(new.lower()) < (NEW_DF_CAPS if caps else NEW_DF):
                 continue
-
-            # Rule 3: Leading and trailing punctuation/signs are strictly preserved.
-            old_parts = split_token_edges(old_tok)
-            new_parts = split_token_edges(new_tok)
-            if old_parts is None or new_parts is None:
-                out_words.append(old_tok)
+            first = start + len(old_parts[0])
+            first_changed = any(op != "equal" and a1 == 0
+                                for op, a1, *_ in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes())
+            if not _case_compatible(old, new, first_changed) or not _is_indonesian_around(tokens, probs, number, model, page_fits):
                 continue
-            pre_o, core_o, suf_o = old_parts
-            pre_n, core_n, suf_n = new_parts
-            if pre_o != pre_n or suf_o != suf_n:
-                out_words.append(old_tok)
+            found = _evidence(old, new, probs[first:first + len(old)], steps[first:first + len(old)], logits, model,
+                              SUPPORT_CAPS if caps else SUPPORT)
+            if found is None or min(found[0]) >= CHANGED_MIN or max(found[0]) >= CHANGED_MAX:
                 continue
-            if core_o == core_n:
-                out_words.append(old_tok)
-                continue
-
-            # Rule 4: Pure Latin alphabetic core, min length, not Roman numeral, localized edit distance.
-            if (len(core_o) < cfg.min_word_len or len(core_n) < cfg.min_word_len
-                    or not core_o.isalpha() or not core_n.isalpha()):
-                out_words.append(old_tok)
-                continue
-            if is_roman_numeral(core_o) or is_roman_numeral(core_n):
-                out_words.append(old_tok)
-                continue
-            max_dist = min(cfg.max_edit_dist, max(1, min(len(core_o), len(core_n)) // 4))
-            if _levenshtein(core_o, core_n) > max_dist:
-                out_words.append(old_tok)
-                continue
-
-            # Rule 5: Learned corpus attestation & same-law / BPK protection (no hand-written lists).
-            old_lc = core_o.lower()
-            new_lc = core_n.lower()
-            if old_lc in protected_words:
-                out_words.append(old_tok)
-                continue
-            is_cap = core_o[0].isupper() or core_o.isupper()
-            df_old = model.word_df(old_lc)
-            df_new = model.word_df(new_lc)
-            min_df = cfg.min_new_df_cap if is_cap else cfg.min_new_df
-            if df_old > cfg.max_old_df or df_new < min_df:
-                out_words.append(old_tok)
-                continue
-
-            # Rule 5b: Foreign-language protection (per-line & local-context Indonesian LM fit, no word list).
-            if not _context_is_indonesian(g_tokens, char_probs, tok_idx, model, page_is_indonesian):
-                out_words.append(old_tok)
-                continue
-
-            # Rule 6: Exact-character visual uncertainty AND exact-character CTC support in the image.
-            core_offset = c_start + len(pre_o)
-            core_probs = char_probs[core_offset : core_offset + len(core_o)]
-            core_steps = char_steps[core_offset : core_offset + len(core_o)]
-            c_ops = difflib.SequenceMatcher(None, core_o, core_n, autojunk=False).get_opcodes()
-            first_changed = any(op != "equal" and a1 == 0 for op, a1, _, _, _ in c_ops)
-            if not _case_compatible(core_o, core_n, first_changed):
-                out_words.append(old_tok)
-                continue
-
-            changed_ps: list[float] = []
-            support_ps: list[float] = []
-            supported = True
-            req_support = cfg.support_p_min_cap if is_cap else cfg.support_p_min
-
-            for op, a1, a2, b1, b2 in c_ops:
-                if op == "equal":
-                    continue
-                if op in ("replace", "delete"):
-                    changed_ps.extend(core_probs[a1:a2])
-                if op == "replace":
-                    # Check CTC softmax support for every replacement character at the aligned timestep window
-                    t_lo = max(0, core_steps[a1] - 1)
-                    t_hi = min(n_frames, core_steps[a2 - 1] + 2)
-                    for ch in core_n[b1:b2]:
-                        cid = model.char_to_id.get(ch)
-                        if cid is None:
-                            supported = False
-                            break
-                        sp = _frame_char_prob(logits, slice(t_lo, t_hi), cid, np)
-                        support_ps.append(sp)
-                        if sp < req_support:
-                            supported = False
-                            break
-                elif op == "insert":
-                    # Insertion between core_o[a1-1] and core_o[a1]: require visual stroke + neighbor/gap uncertainty
-                    t_lo = max(0, (core_steps[a1 - 1] if a1 > 0 else core_steps[0] - 2))
-                    t_hi = min(n_frames, (core_steps[a1] + 1 if a1 < len(core_steps) else core_steps[-1] + 3))
-                    gap_blank = _frame_min_blank_prob(logits, slice(t_lo, t_hi), np)
-                    neigh = [core_probs[idx] for idx in (a1 - 1, a1) if 0 <= idx < len(core_probs)]
-                    changed_ps.append(min(gap_blank, *(neigh or [1.0])))
-                    for ch in core_n[b1:b2]:
-                        cid = model.char_to_id.get(ch)
-                        if cid is None:
-                            supported = False
-                            break
-                        sp = _frame_char_prob(logits, slice(t_lo, t_hi), cid, np)
-                        support_ps.append(sp)
-                        if sp < req_support:
-                            supported = False
-                            break
-                elif op == "delete":
-                    # Deletion of spurious char: require blank support at its exact frame
-                    t_lo = max(0, core_steps[a1])
-                    t_hi = min(n_frames, core_steps[a2 - 1] + 1)
-                    sp = _frame_char_prob(logits, slice(t_lo, t_hi), 0, np)
-                    support_ps.append(sp)
-                    if sp < req_support:
-                        supported = False
-                if not supported:
-                    break
-
-            if not supported or not changed_ps:
-                out_words.append(old_tok)
-                continue
-            min_p = min(changed_ps)
-            max_p = max(changed_ps)
-            min_sup = min(support_ps) if support_ps else 0.0
-            if min_p >= cfg.changed_min_p_max or max_p >= cfg.changed_max_p_max:
-                out_words.append(old_tok)
-                continue
-
-            out_words.append(new_tok)
-            edits.append({
-                "token": tok_idx,
-                "old": old_tok,
-                "new": new_tok,
-                "min_p": round(min_p, 4),
-                "support_p": round(min_sup, 4),
-            })
-
-    return " ".join(out_words), edits
-
-
-def apply_line_replacements(reading: dict, line_updates: dict[int, str], edits: list[dict], model_sha256: str) -> dict:
-    """Build a separate guided reading candidate without mutating ``reading``."""
-    lines = copy.deepcopy(reading["lines"])
-    blocks = copy.deepcopy(reading["blocks"])
-    markdown = reading["markdown"]
-    if not line_updates:
-        return {"markdown": markdown, "lines": lines, "blocks": blocks, "model_sha256": model_sha256, "edits": []}
-
-    old_to_new: list[tuple[str, str]] = []
-    for idx in sorted(line_updates):
-        old_text = lines[idx]["text"]
-        new_text = line_updates[idx]
-        if old_text != new_text:
-            lines[idx]["text"] = new_text
-            old_to_new.append((old_text, new_text))
-
-    # Apply the same exact line replacements inside blocks and markdown (in reading order)
-    for old_text, new_text in old_to_new:
-        for block in blocks:
-            btext = block.get("text", "")
-            if old_text in btext:
-                block["text"] = btext.replace(old_text, new_text, 1)
-                break
-        if old_text in markdown:
-            markdown = markdown.replace(old_text, new_text, 1)
-
-    return {"markdown": markdown, "lines": lines, "blocks": blocks, "model_sha256": model_sha256, "edits": edits}
-
-
-def _collect_page_confident_words(captured: list[dict], min_p: float) -> set[str]:
-    """Words on this page whose every character had greedy peak probability >= ``min_p``."""
-    confident: set[str] = set()
-    for rec in captured:
-        text = rec["text"]
-        probs = rec["char_probs"]
-        if len(probs) != len(text):
-            continue
-        for tok, start, end in _tokenize_with_spans(text):
-            parts = split_token_edges(tok)
-            if parts is None:
-                continue
-            pre, core, _ = parts
-            if len(core) < 3 or not core.isalpha():
-                continue
-            cs = start + len(pre)
-            if min(probs[cs : cs + len(core)]) >= min_p:
-                confident.add(core.lower())
-    return confident
+            edits.append({"token": number, "old": old_token, "new": new_token, "min_p": round(min(found[0]), 4),
+                          "support_p": round(min(found[1]), 4)})
+    return edits
 
 
 def _match_line_capture(line_text: str, captured: list[dict], used: set[int]) -> tuple[dict, int, int] | None:
@@ -600,103 +353,43 @@ def _match_line_capture(line_text: str, captured: list[dict], used: set[int]) ->
             used.add(idx)
             return rec, 0, len(line_text)
     # Fallback for lines cut by Indra's split_line(): match exact token-aligned substring
-    for idx, rec in enumerate(captured):
+    for rec in captured:
         pos = rec["text"].find(line_text)
-        if pos >= 0:
-            end = pos + len(line_text)
-            left_ok = pos == 0 or rec["text"][pos - 1].isspace()
-            right_ok = end == len(rec["text"]) or rec["text"][end].isspace()
-            if left_ok and right_ok:
-                return rec, pos, end
+        end = pos + len(line_text)
+        if pos >= 0 and (pos == 0 or rec["text"][pos - 1].isspace()) and (end == len(rec["text"]) or rec["text"][end].isspace()):
+            return rec, pos, end
     return None
 
 
-def _page_indonesian_fit(captured: list[dict], model: GuidedLM) -> bool:
-    """Whether confident alphabetic words on this page are well-explained by the Indonesian LM."""
-    cfg = model.config
-    cores: list[str] = []
-    for rec in captured:
-        text = rec["text"]
-        probs = rec["char_probs"]
-        if len(probs) != len(text) or line_has_non_latin(text, probs, cfg.non_latin_conf_min):
-            continue
-        for tok, start, _ in _tokenize_with_spans(text):
-            if any(ch.isdecimal() for ch in tok):
-                continue
-            parts = split_token_edges(tok)
-            if parts is None:
-                continue
-            pre, core, _ = parts
-            if len(core) < 3 or not core.isalpha() or is_roman_numeral(core):
-                continue
-            cs = start + len(pre)
-            if min(probs[cs : cs + len(core)]) >= 0.85:
-                cores.append(core)
-    if len(cores) < 5:
-        return False
-    sample = cores[:120]
-    bpc = model.text_bpc(" ".join(sample))
-    known = sum(model.word_df(w.lower()) >= cfg.foreign_word_df_min for w in sample) / len(sample)
-    return bpc <= cfg.max_page_bpc and known >= cfg.min_page_known_frac
-
-
-def _build_guided_candidate(
-    greedy_reading: dict,
-    captured: list[dict],
-    lm_model: GuidedLM,
-    protected_words: set[str] | None = None,
-) -> dict:
-    cfg = lm_model.config
-    prot = set(protected_words or ()) | _collect_page_confident_words(captured, cfg.confident_word_min_p)
-    page_is_id = _page_indonesian_fit(captured, lm_model)
+def _guided_edits(greedy: dict, captured: list[dict], model: GuidedLM) -> list[dict]:
+    """The guarded edits of a page, each with its ``line`` and ``box``."""
+    readable = [rec for rec in captured if len(rec["char_probs"]) == len(rec["text"])
+                and not line_has_non_latin(rec["text"], rec["char_probs"])]
+    sure = [core for rec in readable for core in _cores(_spans(rec["text"]), rec["char_probs"], 0.85)]
+    page_fits = len(sure) >= 5 and model.fits(sure[:120], PAGE_BPC, PAGE_KNOWN)
+    sure_words = {core.lower() for rec in readable for core in _cores(_spans(rec["text"]), rec["char_probs"], PAGE_CONFIDENT)}
     used: set[int] = set()
-    line_updates: dict[int, str] = {}
-    all_edits: list[dict] = []
-
-    for line_idx, line in enumerate(greedy_reading["lines"]):
+    edits: list[dict] = []
+    for number, line in enumerate(greedy["lines"]):
         text = line.get("text", "")
-        if not text or float(line.get("conf", 0.0)) < 0.5:
+        matched = _match_line_capture(text, captured, used) if text and float(line.get("conf", 0.0)) >= 0.5 else None
+        if matched is None or matched[0]["logits"] is None:
             continue
-        matched = _match_line_capture(text, captured, used)
-        if matched is None:
+        rec, start, end = matched
+        probs, steps = rec["char_probs"][start:end], rec["char_steps"][start:end]
+        if not probs or min(probs) >= UNSURE_LINE:
             continue
-        rec, c_start, c_end = matched
-        if rec["logits"] is None:
-            continue
-        sub_probs = rec["char_probs"][c_start:c_end]
-        sub_steps = rec["char_steps"][c_start:c_end]
-        if not sub_probs or min(sub_probs) >= cfg.char_uncertain_gate:
-            continue
-        # Leave Arabic, Cyrillic, Chinese, Japanese and other non-Latin lines completely untouched
-        if line_has_non_latin(text, sub_probs, cfg.non_latin_conf_min):
-            continue
-        # Fast pre-check: skip beam search altogether on clearly foreign lines (saves CPU too!)
-        g_toks = _tokenize_with_spans(text)
-        if not any(_context_is_indonesian(g_toks, sub_probs, ti, lm_model, page_is_id) for ti in range(len(g_toks))):
-            continue
-        # Slice logits to the exact span of this line (full logits if unsplit)
-        if c_start == 0 and c_end == len(rec["text"]):
-            sub_logits = rec["logits"]
-            adj_steps = sub_steps
-        else:
-            t_lo = max(0, sub_steps[0] - 2)
-            t_hi = min(len(rec["logits"]), sub_steps[-1] + 3)
-            sub_logits = rec["logits"][t_lo:t_hi]
-            adj_steps = [s - t_lo for s in sub_steps]
-
-        beam_text = lm_model.decode_beam(sub_logits)
-        if beam_text == text:
-            continue
-        guided_text, line_edits = guard_line_edits(
-            text, beam_text, sub_probs, adj_steps, sub_logits, lm_model, prot, page_is_indonesian=page_is_id
-        )
-        if line_edits and guided_text != text:
-            line_updates[line_idx] = guided_text
+        logits = rec["logits"]
+        if (start, end) != (0, len(rec["text"])):   # a fragment of a line Indra cut: its own frames
+            first = max(0, steps[0] - 2)
+            logits = logits[first:min(len(logits), steps[-1] + 3)]
+            steps = [step - first for step in steps]
+        beam_text = model.decode_beam(logits)
+        if beam_text != text:
             box = [round(float(v), 1) for v in line["box"]] if line.get("box") is not None else None
-            for ed in line_edits:
-                all_edits.append({"line": line_idx, "box": box, **ed})
-
-    return apply_line_replacements(greedy_reading, line_updates, all_edits, lm_model.sha256)
+            edits += [{"line": number, "box": box, **edit}
+                      for edit in guard_line_edits(text, beam_text, probs, steps, logits, model, sure_words, page_fits)]
+    return edits
 
 
 def gray_like_png(path: str):
@@ -745,7 +438,6 @@ def _ocr_with_capture(converter, gray, lm_model: GuidedLM | None, rotation: int 
     rec_sess = converter.ocr.rec
     vocab = converter.ocr.vocab
     orig_run = rec_sess.run
-    gate = lm_model.config.char_uncertain_gate
     captured: list[dict] = []
 
     def hooked_run(output_names, input_feed, run_options=None):
@@ -772,7 +464,7 @@ def _ocr_with_capture(converter, gray, lm_model: GuidedLM | None, rotation: int 
                         c_probs.append(pr)
                         c_steps.append(st)
                 text = "".join(chars)
-                keep_logits = logits[k, :n].copy() if min(c_probs) < gate else None
+                keep_logits = logits[k, :n].copy() if min(c_probs) < UNSURE_LINE else None
                 captured.append({"text": text, "conf": conf, "char_probs": c_probs, "char_steps": c_steps, "logits": keep_logits})
         return result
 
@@ -790,8 +482,7 @@ def read_page(
     turn: dict | None = None,
     *,
     lm_model: GuidedLM | None = None,
-    protected_words: set[str] | None = None,
-    guided_out: dict | None = None,
+    edits_out: list | None = None,
     rotation: int | None = None,
 ) -> dict:
     """One page read the way Tier 2 reads it: ``markdown``, ``lines`` and ``blocks`` of the reading.
@@ -800,8 +491,8 @@ def read_page(
     what Indra reports about the page: ``rotation`` (degrees the content was turned counter-clockwise, undone before
     the reading, so the boxes are in the upright frame), ``skew`` (degrees of tilt undone) and ``vertical``.
 
-    When ``lm_model`` and ``guided_out`` are supplied, ``guided_out`` is populated with the separate guarded
-    ``indra_tiny_lm`` candidate derived from the same CTC logits; the returned greedy reading is unchanged.
+    With ``lm_model`` and ``edits_out`` the guarded word edits of the reading that is kept (at its own rotation)
+    are appended to ``edits_out``; the greedy reading is unchanged.
 
     Indra misses some upside-down pages (it reports rotation 0 and reads noise at a low confidence). A page read at
     rotation 0 with a confidence under ``UPSIDE_DOWN_BELOW`` is read once more with the half turn given, and that
@@ -824,12 +515,8 @@ def read_page(
             fields.pop("words", None)
         lines.append(fields)
     greedy = {"markdown": page.markdown, "lines": lines, "blocks": page.blocks}
-    if lm_model is not None and guided_out is not None:
-        _, letters = latin_share("".join(ln["text"] for ln in lines))
-        if letters >= LATIN_LETTERS:
-            guided_out.update(_build_guided_candidate(greedy, captured, lm_model, protected_words))
-        else:
-            guided_out.update(apply_line_replacements(greedy, {}, [], lm_model.sha256))
+    if lm_model is not None and edits_out is not None and latin_share("".join(ln["text"] for ln in lines))[1] >= LATIN_LETTERS:
+        edits_out += _guided_edits(greedy, captured, lm_model)
     return greedy
 
 
@@ -848,17 +535,12 @@ def serve(threads: int, stdin=sys.stdin, stdout=sys.stdout,
     stdout.flush()
     for line in stdin:
         request = json.loads(line)
-        protected = {str(w).lower() for w in request.get("protected_words", ())}
         pages, guided_pages, errors = {}, {}, []
         for number, image in request["images"].items():
             try:
-                guided: dict = {}
-                pages[number] = read_page(
-                    converter, image, lm_model=lm_model, protected_words=protected,
-                    guided_out=guided if lm_model is not None else None,
-                )
-                if lm_model is not None:
-                    guided_pages[number] = guided
+                edits: list[dict] = []
+                pages[number] = read_page(converter, image, lm_model=lm_model, edits_out=edits if lm_model else None)
+                guided_pages[number] = edits
             except Exception as exc:  # one bad page is an error entry, not the end of the worker
                 errors.append(f"page {number}: {type(exc).__name__}: {exc}")
         reply = {"pages": pages, "errors": errors}
@@ -978,19 +660,16 @@ class IndraPool:
             self.workers.append(worker)
         return worker
 
-    def read(self, images: dict[int, Path], *, protected_words: set[str] | None = None,
-             guided_out: dict[int, dict] | None = None) -> tuple[dict[int, dict], list[str]]:
+    def read(self, images: dict[int, Path], *, edits_out: dict[int, list] | None = None) -> tuple[dict[int, dict], list[str]]:
         """Readings by page number for images by page number, and the errors for pages that failed."""
         worker = self._acquire()
         try:
             payload: dict = {"images": {str(number): str(path.resolve()) for number, path in images.items()}}
-            if protected_words:
-                payload["protected_words"] = sorted(protected_words)
             reply = worker.ask(payload)
             readings = {int(number): {key: page[key] for key in KEYS} for number, page in reply["pages"].items()}
-            if guided_out is not None and isinstance(reply.get("guided"), dict):
-                for number, gpage in reply["guided"].items():
-                    guided_out[int(number)] = gpage
+            if edits_out is not None and isinstance(reply.get("guided"), dict):
+                for number, edits in reply["guided"].items():
+                    edits_out[int(number)] = edits
             errors = [str(error) for error in reply["errors"]]
         except (KeyError, TypeError, ValueError, AttributeError, WorkerError) as exc:
             with self.lock:

@@ -34,10 +34,9 @@ class _FakeVocab:
 class _FakeModel:
     """Minimal pure-Python stand-in for GuidedLM to test every guard rule deterministically."""
 
-    def __init__(self, word_dfs: dict[str, int], config: iw.GuardConfig = iw.DEFAULT_GUARD):
+    def __init__(self, word_dfs: dict[str, int]):
         self.vocab = _FakeVocab()
         self.char_to_id = {ch: i + 1 for i, ch in enumerate(self.vocab.chars)}
-        self.config = config
         self._dfs = {k.lower(): v for k, v in word_dfs.items()}
         self.sha256 = "a" * 64
         self._np = None
@@ -51,6 +50,8 @@ class _FakeModel:
             return 5.0
         known = sum(self.word_df(w) >= 3 for w in toks) / len(toks)
         return 1.8 if known >= 0.5 else 4.2
+
+    fits = iw.GuidedLM.fits
 
 
 def _make_logits_for_line(vocab: _FakeVocab, text: str, per_char_p: list[float],
@@ -111,58 +112,34 @@ class PurePythonHelpersTests(unittest.TestCase):
             p = Path(tmp) / "m.npz"
             p.write_bytes(b"hello-lm")
             good = hashlib.sha256(b"hello-lm").hexdigest()
-            self.assertEqual(gr.verify_lm_file(p, good), good)
+            self.assertEqual(iw.verify_lm_file(p, good), good)
             with self.assertRaises(ValueError):
-                gr.verify_lm_file(p, "0" * 64)
+                iw.verify_lm_file(p, "0" * 64)
             with self.assertRaises(OSError):
-                gr.verify_lm_file(Path(tmp) / "missing.npz")
+                iw.verify_lm_file(Path(tmp) / "missing.npz")
 
     def test_bpk_protected_tokens_extracts_region_and_title(self):
         toks = gr.bpk_protected_tokens(
-            file_id="perda-kab-bantaeng_1_1984",
-            bpk_detail_url="https://peraturan.bpk.go.id/Details/123/perda-kab-bantaeng-no-1-tahun-1984-tentang-retribusi",
-            facts={"meta": {"Judul": "Peraturan Daerah Kabupaten Bantaeng", "Lokasi": "Kab. Bantaeng"}},
+            "perda-kab-bantaeng_1_1984",
+            "https://peraturan.bpk.go.id/Details/123/perda-kab-bantaeng-no-1-tahun-1984-tentang-retribusi",
         )
-        self.assertIn("bantaeng", toks)
-        self.assertIn("retribusi", toks)
-        self.assertIn("kabupaten", toks)
+        self.assertEqual({"perda", "kab", "bantaeng", "tentang", "retribusi", "tahun"}, toks)
 
-    def test_law_confident_words_and_filter_law_edits(self):
-        pages = [
-            {"tier": 2, "status": "auto_accepted", "candidates": {
-                "indra_tiny": {"lines": [
-                    {"text": "BUPATI BANTAENG DAN PUOD", "conf": 0.98, "box": [0, 0, 10, 10]},
-                    {"text": "garbled low conf line", "conf": 0.70, "box": [0, 20, 10, 30]},
-                ]}
-            }},
-        ]
-        conf_words = gr.law_confident_words(pages)
-        self.assertIn("bantaeng", conf_words)
-        self.assertIn("puod", conf_words)
-        self.assertNotIn("garbled", conf_words)
+    def test_law_words_trust_text_layers_and_repeated_clear_lines_only(self):
+        def page(*lines, conf=0.98):
+            return {"tier": 2, "status": "auto_accepted", "candidates": {
+                "indra_tiny": {"lines": [{"text": text, "conf": conf} for text in lines]}}}
 
-        greedy = {
-            "markdown": "PATEN DAKRAE BANTAENG",
-            "lines": [{"text": "PATEN DAKRAE BANTAENG", "conf": 0.85, "box": [0, 0, 100, 20]}],
-            "blocks": [{"label": "Text", "text": "PATEN DAKRAE BANTAENG"}],
-        }
-        guided = {
-            "markdown": "PATEN DAERAH BANTANG",
-            "lines": [{"text": "PATEN DAERAH BANTANG", "conf": 0.85, "box": [0, 0, 100, 20]}],
-            "blocks": [{"label": "Text", "text": "PATEN DAERAH BANTANG"}],
-            "model_sha256": "a" * 64,
-            "edits": [
-                {"line": 0, "token": 1, "box": [0, 0, 100, 20], "old": "DAKRAE", "new": "DAERAH", "min_p": 0.5, "support_p": 0.3},
-                {"line": 0, "token": 2, "box": [0, 0, 100, 20], "old": "BANTAENG", "new": "BANTANG", "min_p": 0.6, "support_p": 0.2},
-            ],
-        }
-        filtered = gr.filter_law_edits(greedy, guided, conf_words)
-        self.assertEqual(filtered["lines"][0]["text"], "PATEN DAERAH BANTAENG")
-        self.assertEqual(filtered["markdown"], "PATEN DAERAH BANTAENG")
-        self.assertEqual(len(filtered["edits"]), 1)
-        self.assertEqual(filtered["edits"][0]["old"], "DAKRAE")
-        # Greedy must remain untouched
-        self.assertEqual(greedy["lines"][0]["text"], "PATEN DAKRAE BANTAENG")
+        words = gr.law_words([
+            {"tier": 1, "status": "auto_accepted", "candidates": {"poppler": {"text": "Gedung SOEMARDJO"}}},
+            page("BUPATI BANTAENG DAN DAERAE", "KABUPATEN BANTAENG"),
+            page("garbled kopala line", conf=0.70),
+            page("garbled kopala line"),
+        ])
+        self.assertIn("soemardjo", words)    # a text layer vouches at once
+        self.assertIn("bantaeng", words)     # two clear lines show it
+        self.assertNotIn("daerae", words)    # a misread on one clear line does not protect itself
+        self.assertNotIn("kopala", words)    # one clear line, the other is unclear
 
     def test_invalid_guided_reading_validation(self):
         good = {
@@ -193,6 +170,92 @@ class PurePythonHelpersTests(unittest.TestCase):
         self.assertEqual(page["markdown"], "Daerah")
 
 
+def _line(text: str, row: int = 0) -> dict:
+    return {"text": text, "conf": 0.9, "box": [0, row * 10, 90, row * 10 + 9]}
+
+
+def _edit(line: int, token: int, old: str, new: str) -> dict:
+    return {"line": line, "token": token, "box": None, "old": old, "new": new, "min_p": 0.5, "support_p": 0.3}
+
+
+class ApplyEditsTests(unittest.TestCase):
+    def apply(self, texts, markdown, blocks, edits, protected=frozenset()):
+        reading = {"markdown": markdown, "lines": [_line(t, n) for n, t in enumerate(texts)],
+                   "blocks": [{"label": "Text", "text": b} for b in blocks]}
+        before = json.dumps(reading)
+        out = gr.apply_edits(reading, edits, "a" * 64, protected)
+        self.assertEqual(json.dumps(reading), before)   # the greedy reading is not changed
+        return out
+
+    def assertAgree(self, out, lines, markdown, blocks):
+        self.assertEqual([line["text"] for line in out["lines"]], lines)
+        self.assertEqual(out["markdown"], markdown)
+        self.assertEqual([block["text"] for block in out["blocks"]], blocks)
+
+    def test_an_edit_lands_at_its_own_line_when_a_short_line_also_sits_inside_an_earlier_one(self):
+        out = self.apply(["Dan Kopala Daerah", "Kopala"], "Dan Kopala Daerah Kopala", ["Dan Kopala Daerah\nKopala"],
+                         [_edit(1, 0, "Kopala", "Kepala")])
+        self.assertAgree(out, ["Dan Kopala Daerah", "Kepala"], "Dan Kopala Daerah Kepala", ["Dan Kopala Daerah\nKepala"])
+        self.assertEqual(len(out["edits"]), 1)
+
+    def test_an_edit_lands_at_its_own_line_when_the_same_line_is_printed_twice(self):
+        out = self.apply(["Kopala", "Daerah", "Kopala"], "Kopala\n\nDaerah\n\nKopala", ["Kopala", "Daerah", "Kopala"],
+                         [_edit(2, 0, "Kopala", "Kepala")])
+        self.assertAgree(out, ["Kopala", "Daerah", "Kepala"], "Kopala\n\nDaerah\n\nKepala", ["Kopala", "Daerah", "Kepala"])
+
+    def test_two_edits_on_one_line_keep_the_spacing(self):
+        out = self.apply(["Ke  Kopala  Daerae"], "Ke  Kopala  Daerae", ["Ke  Kopala  Daerae"],
+                         [_edit(0, 1, "Kopala", "Kepala"), _edit(0, 2, "Daerae", "Daerah")])
+        self.assertAgree(out, ["Ke  Kepala  Daerah"], "Ke  Kepala  Daerah", ["Ke  Kepala  Daerah"])
+
+    def test_pictures_and_joined_hyphen_lines_do_not_shift_the_edit(self):
+        blocks = [{"label": "Text", "text": "Kepa-\nla Daerae"}, {"label": "Picture", "text": ""},
+                  {"label": "Text", "text": "Kepala Daerae"}]
+        reading = {"markdown": "Kepala Daerae\n\n![](picture-0)\n\nKepala Daerae",
+                   "lines": [_line("Kepa-"), _line("la Daerae", 1), _line("Kepala Daerae", 2)], "blocks": blocks}
+        out = gr.apply_edits(reading, [_edit(2, 1, "Daerae", "Daerah")], "a" * 64)
+        self.assertEqual(out["markdown"], "Kepala Daerae\n\n![](picture-0)\n\nKepala Daerah")
+        self.assertEqual([b["text"] for b in out["blocks"]], ["Kepa-\nla Daerae", "", "Kepala Daerah"])
+
+    def test_an_edit_whose_line_is_not_in_the_markdown_is_dropped_everywhere(self):
+        out = self.apply(["Kopala", "Daerae"], "<table>Daerae</table>", ["Kopala", "Daerae"],
+                         [_edit(0, 0, "Kopala", "Kepala"), _edit(1, 0, "Daerae", "Daerah")])
+        self.assertAgree(out, ["Kopala", "Daerah"], "<table>Daerah</table>", ["Kopala", "Daerah"])
+        self.assertEqual([e["new"] for e in out["edits"]], ["Daerah"])
+
+    def test_blocks_that_do_not_lie_over_the_lines_leave_the_reading_as_it_is(self):
+        out = self.apply(["Kopala", "Daerah"], "Kopala Daerah", ["Kopala Daerah"], [_edit(0, 0, "Kopala", "Kepala")])
+        self.assertAgree(out, ["Kopala", "Daerah"], "Kopala Daerah", ["Kopala Daerah"])
+        self.assertEqual(out["edits"], [])
+
+    def test_protected_words_and_stale_edits_are_dropped(self):
+        out = self.apply(["Bantaeng Kopala"], "Bantaeng Kopala", ["Bantaeng Kopala"],
+                         [_edit(0, 0, "Bantaeng", "Bantang"), _edit(0, 1, "Kopale", "Kepala")], protected={"bantaeng"})
+        self.assertAgree(out, ["Bantaeng Kopala"], "Bantaeng Kopala", ["Bantaeng Kopala"])
+        self.assertEqual(out["edits"], [])
+
+
+class AttachTests(unittest.TestCase):
+    def test_attach_stores_a_candidate_beside_the_greedy_reading_and_protects_the_names_of_the_law(self):
+        def page(number, text, conf):
+            reading = {"markdown": text, "lines": [_line(text)], "blocks": [{"label": "Text", "text": text}]}
+            return {"page": number, "tier": 2, "status": "auto_accepted", "candidates": {"indra_tiny": reading}}
+
+        pages = [page(1, "BANTAENG DAERAE", 0.97), page(2, "BANTAENG", 0.97)]
+        for each in pages:
+            each["candidates"]["indra_tiny"]["lines"][0]["conf"] = 0.97
+        edits = {1: [_edit(0, 0, "BANTAENG", "BANTANG"), _edit(0, 1, "DAERAE", "DAERAH")], 2: []}
+        greedy = json.dumps(pages[0]["candidates"]["indra_tiny"])
+        problems = gr.attach(pages, edits, "b" * 64, "perda-kab-lain_1_1984", None)
+        self.assertEqual(problems, [])
+        self.assertEqual(json.dumps(pages[0]["candidates"]["indra_tiny"]), greedy)
+        candidate = pages[0]["candidates"][iw.GUIDED_ENGINE]
+        self.assertEqual(candidate["markdown"], "BANTAENG DAERAH")   # two clear lines show BANTAENG, one shows DAERAE
+        self.assertEqual([e["new"] for e in candidate["edits"]], ["DAERAH"])
+        self.assertIsNone(gr.invalid_guided_reading(candidate, "b" * 64))
+        self.assertEqual(pages[1]["candidates"][iw.GUIDED_ENGINE]["edits"], [])
+
+
 class GuardRuleTests(unittest.TestCase):
     def setUp(self):
         try:
@@ -211,7 +274,11 @@ class GuardRuleTests(unittest.TestCase):
     def _run(self, greedy: str, beam: str, probs: list[float], alt: dict | None = None, prot: set[str] | None = None):
         logits = _make_logits_for_line(self.model.vocab, greedy, probs, alt)
         steps = list(range(len(greedy)))
-        return iw.guard_line_edits(greedy, beam, probs, steps, logits, self.model, prot or set())
+        edits = iw.guard_line_edits(greedy, beam, probs, steps, logits, self.model, prot or set())
+        words = greedy.split()
+        for edit in edits:
+            words[edit["token"]] = edit["new"]
+        return " ".join(words), edits
 
     def test_fixes_visually_uncertain_supported_ocr_typo(self):
         g = "Jalan adalsh milik"
@@ -366,7 +433,7 @@ class BuildModelScriptTests(unittest.TestCase):
 
             out_npz = tmp_path / "model.npz"
             sidecar = mod.build_model(lines, word_df, trained_bpk, stats, vocab, out_npz, order=3, min_counts=(1, 1, 1))
-            self.assertEqual(sidecar["model_sha256"], gr.verify_lm_file(out_npz))
+            self.assertEqual(sidecar["model_sha256"], iw.verify_lm_file(out_npz))
             with np.load(out_npz, allow_pickle=False) as z:
                 self.assertEqual(int(z["digit_neutral"]), 1)
                 self.assertIn("word_hashes", z)

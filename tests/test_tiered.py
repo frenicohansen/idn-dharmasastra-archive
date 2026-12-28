@@ -44,7 +44,7 @@ class TieredPipelineTests(unittest.TestCase):
     def convert(self, pages, rasters, readings, item=None, model=MODEL):
         calls = []
 
-        def indra(path, numbers, args):
+        def indra(path, numbers, args, edits_out=None):
             calls.append(numbers)
             return {n: reading(readings[n]) for n in numbers if n in readings}, []
 
@@ -105,7 +105,7 @@ class TieredPipelineTests(unittest.TestCase):
             pdf_page_count=lambda path: sizes[path.name],
             poppler_pages=lambda path, count: [NATIVE, *([""] * (count - 1))],
             raster_coverage=lambda path, count: {n: float(n > 1) for n in range(1, count + 1)},
-            run_indra=lambda path, numbers, args: ({n: scan for n in numbers}, []),
+            run_indra=lambda path, numbers, args, edits_out=None: ({n: scan for n in numbers}, []),
         ), patch.object(pipeline.shutil, "which", return_value="/usr/bin/tool"), \
                 patch.object(pipeline, "load_packaged_router", return_value=(lm, model)) as load, \
                 patch.object(pipeline, "furniture_line_indices", wraps=pipeline.furniture_line_indices) as furniture, \
