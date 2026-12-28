@@ -42,6 +42,18 @@ On justified scans Indra 1.3.1 cuts a printed line into fragments at wide gaps, 
 
 Check: 330 random justified Tier 1 PP and UU pages were rendered at 300 DPI, read with Indra tiny and compared with the native text, split by regulation. The tuning half had 8 pages improved, 0 worse (sequence error 2.07% to 1.98%). A fresh held-out half had 7 improved, 0 worse and 103 unchanged (4.45% to 4.28%). A first draw of that half found one worse page, a typewriter scan where a fragment jumped a line above it. That led to the rule that a fragment only moves past lines printed below it. Stored scans: 14.8% of auto-accepted Indra prose pages change (PP 16.6%, UU/Perppu 13.0%, Perda 4.7%). Of 15 random changed stored pages checked against the scan, none moved text wrongly. Gaps that no neighbouring row spans stay unfixed, for example PP 13/2019 page 12.
 
+## Old spelling in `search_text`
+
+For laws before 1973, `export.historical_spelling` adds the modern form of a word (`djakarta` to `jakarta`, `jang` to `yang`) by one digraph table. That is a spelling rule, so two learned replacements were tried on 18 pre-1973 files that use old spelling (at least 8 `jang`; 19,807 tokens, 856 word types the modern vocabulary lacks, taken from 300 files after 1990):
+
+| Method | Tokens rescued | Word types |
+| --- | ---: | ---: |
+| Digraph table (present) | 772 (28.5%) | 146 |
+| Letter swaps learned from aligned pairs of old and modern words | 344 (12.7%) | 66 |
+| Nearest modern word by character trigrams | 1,170 (43.2%) | 394 |
+
+The trigram index finds more words but the words are often wrong (`jangan` to `tunjangan`, `kampungnya` to `kampung`, `pemil` to `pemilu`). Where it and the table both answered, they chose the same word for 76 of 94 types. A trigram index cannot bridge `j` and `y`, which is the main change. The learned swaps found only `j` to `y` above the noise floor, so they equal a subset of the table. Neither alternative is as good, so the table stays. The original spelling stays in `search_text` as well, so a wrong modern form costs only noise: the table rewrites 81 of the 2,035 test types that were already modern (`jatim`, `jika`), and the original still matches.
+
 ## Removed rules router
 
 A lexicon and rule router (`quality.py`, `--router rules`, a 3,752-word list mined from regulations outside this evaluation set) was removed because no word list covers all cases. The table is its result on the 12 pages, kept as history. `scripts/full_page_benchmark.py` now routes Indra readings with the packaged OCR router and Poppler text with the native router, and gives other engines no route.
