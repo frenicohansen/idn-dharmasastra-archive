@@ -19,6 +19,7 @@ EXPLANATION = re.compile(
     r"penjelasan(?:\s+(?:atas\b|umum\b|pasal demi pasal\b|undang[- ]undang\b).*)?\.?",
     re.IGNORECASE,
 )
+AMENDMENT_TITLE = re.compile(r"\bperubahan(?:\s+(?:pertama|ke\w+))?\s+atas\b", re.IGNORECASE)
 OWN_ANNEX = re.compile(
     r"(?:tercantum|dimuat|termuat)\s+(?:dalam|pada)\s+lampiran"
     r"(?:\s+(?:[ivxlcdm]+|\d+))?\s*(?:(?:qanun|peraturan|undang[- ]undang)"
@@ -250,9 +251,14 @@ def model_headings(pages: list[dict], model: heading_model.HeadingModel) -> dict
     found = {}
     if not any(page.get("selected_engine") == "indra_tiny" for page in pages):
         return found
+    title = " ".join(block["text"] for block in pages[0].get("blocks", []))
+    amending = AMENDMENT_TITLE.search(title.casefold().partition("menimbang")[0][:1600]) is not None
     for row in heading_model.rows(pages, exact_model_headings):
         if row.label != "Page-Header" and (result := model.find(row)):
-            found.setdefault((row.page, row.block), []).append((row, *result))
+            kind, review = result
+            # Number sequences in amendment quotations belong to the cited law.
+            if not (amending and kind in heading_model.NUMBERED):
+                found.setdefault((row.page, row.block), []).append((row, kind, review))
     return found
 
 

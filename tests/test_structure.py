@@ -16,9 +16,49 @@ def page(index, *blocks, status="needs_review"):
 
 
 class LegalStructureTests(unittest.TestCase):
+    def test_learned_heading_does_not_promote_amendment_quotation(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"pasal": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return "pasal", 0.99
+
+        source = page(1, ("Section-Header", "PERUBAHAN KETIGA ATAS UNDANG-UNDANG"),
+                      ("Section-Header", "Pasal I"), ("Text", "Pasa1 9"))
+        source["selected_engine"] = "indra_tiny"
+        for block in source["blocks"]:
+            block["bbox"] = [25, 30, 55, 40]
+        baseline = attach_legal_structure([source])
+        self.assertEqual(attach_legal_structure([source], model=FixtureModel()), baseline)
+
     def test_number_field_survives_heading_spacing_errors(self):
         self.assertEqual(printed_number("BA B XI", "bab"), "XI")
         self.assertEqual(printed_number("Paragraf5", "paragraf"), "5")
+
+    def test_learned_sequence_score_needs_both_clean_anchors(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"pasal": 0.99}
+            sequence = {"threshold": 0.8, "bias": 2.0, "weights": {}}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return "pasal", 0.94
+
+        source = page(1, ("Section-Header", "Pasal 5"), ("List-Group", "Pasal é."),
+                      ("Section-Header", "Pasal 7"), ("Text", "Posal 8"))
+        source["selected_engine"] = "indra_tiny"
+        for block in source["blocks"]:
+            block["bbox"] = [25, 30, 55, 40] if block["label"] != "Text" else [0, 50, 100, 60]
+        first, recovered, last = attach_legal_structure([source], model=FixtureModel())
+        self.assertEqual([first["label"], recovered["label"], last["label"]], ["Pasal 5", "Pasal é.", "Pasal 7"])
+        self.assertEqual(recovered["number_as_read"], "é")
+        self.assertEqual(recovered["review"]["number_implied_by_sequence"], 6)
+        self.assertEqual(recovered["review"]["base_score"], 0.94)
 
     def test_learned_heading_keeps_ocr_number_apart_from_sequence(self):
         class FixtureModel(HeadingModel):
