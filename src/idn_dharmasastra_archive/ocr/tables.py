@@ -71,7 +71,7 @@ class TableParser(HTMLParser):
             self.text.append(data)
 
 
-def parse_table(fragment: str) -> dict:
+def parse_table(fragment: str, *, check_amount_units: bool = True) -> dict:
     parser = TableParser()
     parser.feed(fragment)
     parser.close()
@@ -93,7 +93,7 @@ def parse_table(fragment: str) -> dict:
                 occupied_until[index] = row_index + cell["rowspan"]
             column = end
             column_count = max(column_count, end)
-            rate = COMBINED_RATE.fullmatch(cell["text"])
+            rate = COMBINED_RATE.fullmatch(cell["text"]) if check_amount_units else None
             if rate:
                 cell["review"] = {
                     "reason": "amount_and_rate_unit_in_one_cell", "status": "needs_review",

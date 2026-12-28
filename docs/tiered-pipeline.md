@@ -71,6 +71,17 @@ A finished batch gets `export/records.jsonl.gz` and a checked `export/corpus.sql
 
 `uv run python -m idn_dharmasastra_archive.ocr.colab_run --lanes N` converts the regional jenis on Colab high-RAM CPU sessions named `ocr-archive-<n>` while `archive_run` does the rest. Each lane takes a batch planned by `archive_run`, sends units of up to 48 regulations with their mapping files, downloads the originals on the session and returns the records. The driver verifies them (archive members must be plain `regulations/<id>.json` files for requested regulations whose inputs match the mapping) and installs them under `../dharmasastra-out/archive/<jenis>/batch-NNN` one atomic rename each. `archive_run` then exports and indexes the batch. A lost session costs one unit: the lane opens a new session with backoff and retries a smaller unit, and a unit that keeps killing sessions is charged to its regulations. A source that cannot be fetched is charged exactly as in `archive_run` and leaves no record. Colab refused a third CPU session on 28 December, so extra lanes wait. The driver stops starting units below 170 compute units, stops only the sessions it named (also on SIGTERM) and holds `.colab.lock`, which `archive_run --regional` also needs. A high-RAM CPU session costs 0.26 compute units per hour. `--out`, `--batch-size` and `--batches` exist for smoke runs.
 
+## Review ruled tables on the CPU
+
+Run the optional pass with Indra tiny 1.3.1 and a single inference thread. Supply a directory of regulation JSON records and their original PDFs, or point `--local-dir` at a verified source cache.
+
+```bash
+nice -n 10 uv run --with indra-ocr==1.3.1 python -m idn_dharmasastra_archive.ocr.ruled_tables \
+  run/regulations --local-dir originals --out review/regulations
+```
+
+The command writes copies to the output directory and checks each PDF against its record's SHA-256. Rerun the same command after interruption to reuse the page checkpoints. Pages with a detected grid get an `indra_tiny_ruled_v1` candidate with 300 DPI boxes, row and column spans, verbatim OCR, and per-cell review status. Same-slot agreement with the stored Indra table and sufficient fragment confidence marks a cell as `supported`. The table candidate still needs review. Export continues to use the page's selected engine.
+
 ## Export
 
 - `records.jsonl`: `clause` chunks (one per Pasal, else per page), `table_row` chunks and `figure` chunks. Each has a breadcrumb, `text`, `search_text`, quality fields and `sources` with `archive_url#page=N`.
