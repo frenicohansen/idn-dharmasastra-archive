@@ -9,7 +9,8 @@ Line: id, jenis, nomor, tahun, part, inner, inner_path, bpk_id, bpk_detail_url, 
 bytes, verified (true when the file was checked on archive.org). `part` is 1 for a regulation's
 first file, 2 for `<id>_2`, ... A file taken from an archive is `<work>_<part>_<inner>`: `part` is the
 archive's place among BPK's files, `inner` its number in it and `inner_path` its path inside; the
-BPK fields are the archive's. `bpk_id` is the number in the detail URL (/Details/<bpk_id>/...):
+BPK fields are the archive's. `nomor` is the number in the id, or, for a number BPK prints with a slash (148/PMK.02/2021,
+which the id has as 148-pmk-02-2021), the number as printed (`bpk_nomor` of the mapping). `bpk_id` is the number in the detail URL (/Details/<bpk_id>/...):
 the PDFs of one regulation share it.
 
 Usage: build-release [outdir]
@@ -37,7 +38,7 @@ def line(path: Path) -> dict:
     return {
         "id": e["id"],
         "jenis": path.relative_to(MAPPING).parts[0],
-        "nomor": m["nomor"] if m else None,
+        "nomor": e.get("bpk_nomor") or (m["nomor"] if m else None),   # the printed number when the id changed it
         "tahun": int(m["tahun"]) if m else None,
         "part": int(m["part"] or 1) if m else 1,
         "inner": int(m["inner"]) if m and m["inner"] else None,   # n-th file taken from the archive that is `part`

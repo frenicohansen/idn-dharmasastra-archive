@@ -221,10 +221,21 @@ def unpack(content: bytes, fmt: str, dest: Path) -> list[tuple[str, Path]]:
 def permanent_tag(e: Exception) -> str | None:
     msg = str(e)
     if isinstance(e, ValueError) and msg.startswith(("invalid id", "invalid regulation id")):
-        return "invalid-id"
+        return "no-id"
     if "Uploaded content is unacceptable" in msg:
         return "rejected"
     return None
+
+
+# Tags that a run looks at again without --retry-skipped. invalid-id is what runs wrote before a
+# number with a slash (148/PMK.02/2021) could make an id; they are read once more and get no-id
+# when the number still cannot make one.
+RETRY_TAGS = {"invalid-id"}
+
+
+def left_alone(listing: Listing, retry_skipped: bool) -> bool:
+    """Whether a run passes over this regulation because an earlier run tagged it."""
+    return bool(listing.tag) and listing.tag not in RETRY_TAGS and not retry_skipped
 
 
 REJECTED_SYNTAX = "Syntax error detected in pdf data"
@@ -322,7 +333,7 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
     file takes the archive's place (<work>_<n>.<ext>); several are <work>_<n>_<k>.<ext> (n: the
     archive's place among BPK's files, k: counted in path order). The
     regulation gets the tag "archive" when an archive could not be extracted or held files that
-    are not PDF, Office or RTF. Other tags: no-metadata, no-files."""
+    are not PDF, Office or RTF. Other tags: no-metadata, no-files, no-id (the number cannot make an id)."""
     detail_url = BASE + listing.path
     # the listing path names the year (/Details/4947/pp-no-29-tahun-2009): no request for a dead item
     if (m := re.search(r"-tahun-(\d{4})$", listing.path)) and item_is_dark(item_for(jenis, m[1])):
@@ -336,6 +347,7 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
     if done.get(work, detail_url) != detail_url:   # two regulations, one id: never overwrite
         return [f"skip {detail_url}: id {work} is taken by {done[work]}"], ""
     year = d["meta"]["Tahun"]
+    nomor = d["meta"]["Nomor"] if "/" in d["meta"]["Nomor"] else None   # the id is only a form of it
     lines: list[str] = []
     tag = ""
     with tempfile.TemporaryDirectory() as tmp:
@@ -388,6 +400,7 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
             entry = {
                 "id": file_id,
                 "bpk_id": int(re.search(r"/Details/(\d+)", detail_url)[1]),   # shared by the files of a regulation
+                **({"bpk_nomor": nomor} if nomor else {}),   # the number as printed, when the id changes it (148/PMK.02/2021)
                 "bpk_detail_url": detail_url,
                 "bpk_url": f["url"],
                 "bpk_filename": f["filename"],
@@ -452,7 +465,7 @@ def main() -> int:
     ap.add_argument("--rescan", action="store_true",
                     help="walk the listing of BPK again from page 1, not just its front (finds late additions)")
     ap.add_argument("--retry-skipped", action="store_true",
-                    help="look again at regulations tagged in data/listing (no-files, invalid-id, archive, ...)")
+                    help="look again at regulations tagged in data/listing (no-files, no-id, archive, ...)")
     ap.add_argument("--shard", type=shard_spec, default=(0, 1),
                     help="i/n: work only on the scopes (a jenis, or a region of a regional jenis) that hash to i of n; "
                          "n archivers with i = 0 … n-1 never touch the same regulation")
@@ -477,7 +490,7 @@ def main() -> int:
             done = mapped(jenis)
             done_urls = set(done.values())
             for region, listing in walk(session, jenis, regions, args):
-                if listing.tag and not args.retry_skipped:
+                if left_alone(listing, args.retry_skipped):
                     continue
                 if BASE + listing.path in done_urls and not listing.tag:
                     continue

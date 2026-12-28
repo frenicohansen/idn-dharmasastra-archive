@@ -3,6 +3,7 @@ the id of each regulation."""
 
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 import unicodedata
@@ -23,6 +24,7 @@ CENTRAL = dict(JENIS_ID)   # the four whose ids come from the citation (Bentuk S
 REGIONAL_JENIS = {"perda": 19, "qanun": 34, "perdasus-papua": 35, "perda-istimewa": 38,
                   "pergub": 20, "perbup": 23, "perwali": 30}
 REGIONAL: set[str] = set(REGIONAL_JENIS)
+SLASH_DIGEST = 6           # hex digits that close a slash number too long for its id (slash_number)
 SLUG_MAX = 72              # characters of a jenis slug; the item name peraturan-indonesia-<slug>-<year> stays within archive.org's 100
 
 
@@ -157,8 +159,32 @@ def load_regions(path: Path = Path("data/regions.yaml")) -> dict[int, str]:
     return {int(k): v for k, v in yaml.safe_load(path.read_text()).items()}
 
 
+def slash_number(nomor: str, room: int) -> str:
+    """'148/pmk.02/2021' -> '148-pmk-02-2021': the alphanumeric parts of a number BPK prints with a
+    slash, joined by '-'. A plain number never has a '-' in its id and this always has one, so the
+    two cannot be the same id; the exact number is kept in the mapping (bpk_nomor) and in the
+    facts. ``room``: characters the id has left for it; a longer one is cut at a part and ends in
+    a digest of the whole, so it stays the same on every run."""
+    ascii_nomor = unicodedata.normalize("NFKD", nomor).encode("ascii", "ignore").decode()
+    parts = re.findall(r"[a-z0-9]+", ascii_nomor)
+    if len(parts) < 2:
+        raise ValueError(f"invalid id: the number {nomor!r} has a slash but fewer than two parts")
+    joined = "-".join(parts)
+    if len(joined) <= room:
+        return joined
+    digest = hashlib.sha1(joined.encode()).hexdigest()[:SLASH_DIGEST]
+    kept = ""
+    for part in parts:
+        if len(kept) + len(part) + 1 + SLASH_DIGEST + 1 > room:
+            break
+        kept = f"{kept}-{part}" if kept else part
+    if not kept:
+        raise ValueError(f"invalid id: no room for the number {nomor!r} after its type")
+    return f"{kept}-{digest}"
+
+
 def work_id(meta: dict, jenis: str, region: str | None = None) -> str:
-    from .naming import validate_id
+    from .naming import ID_MAX, validate_id
 
     # the citation names the type of the four central ones; a regional one carries its region
     # (two regions both have a perda no. 5 of 2026); the others are named by their jenis
@@ -168,13 +194,19 @@ def work_id(meta: dict, jenis: str, region: str | None = None) -> str:
         bentuk = f"{jenis}-{region}"
     else:
         bentuk = jenis
+    tahun = meta.get("Tahun", "")
     # BPK's Nomor is mostly "5" but also "Nomor 5", "6 Tahun 2020", "4.a": keep what is the number
     nomor = meta.get("Nomor", "").lower()
     nomor = re.sub(r"^nomor\s*", "", nomor)
     nomor = re.sub(r"\s*tahun\s*\d{4}$", "", nomor)
-    nomor = re.sub(r"(?<=\d)\.(?=[a-z])", "", nomor)
-    nomor = re.sub(r"\s+", "", nomor)
-    return validate_id(f"{bentuk}_{nomor}_{meta.get('Tahun', '')}")
+    if "/" in nomor:   # 148/PMK.02/2021
+        nomor = slash_number(nomor, ID_MAX - len(f"{bentuk}__{tahun}"))
+    else:
+        nomor = re.sub(r"(?<=\d)\.(?=[a-z])", "", nomor)
+        nomor = re.sub(r"\s+", "", nomor)
+        if "-" in nomor:   # the hyphen form is the slash number's alone: "4-5" and "4/5" would be one id
+            raise ValueError(f"invalid id: the number {nomor!r} has a hyphen but no slash")
+    return validate_id(f"{bentuk}_{nomor}_{tahun}")
 
 
 # ---- records -------------------------------------------------------------------------------
