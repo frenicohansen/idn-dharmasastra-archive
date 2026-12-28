@@ -1,19 +1,22 @@
 """One pass over finished records that rereads each original PDF once.
 
-A finished record can still lack three things that need its PDF again: an Indra reading for a page the
-learned native check rejects (``reroute`` counts these as ``needs_ocr_pages``), ruled-table candidates for
-pages whose saved Indra reading has a Table block, and a render of each page named in a GPU page list.
-``uv run records-pass`` plans the work from the records alone, so a regulation with nothing to do fetches
-nothing. For the others it fetches and hash-checks the PDFs of one shard, does all three jobs per page,
-deletes the PDFs and writes the records back. Readings are only added: nothing already under ``candidates``
-changes, and a page's tier is chosen again only where Indra has just read it.
+A finished record lacks things that only its PDF holds. Every page lacks its PDF facts (``page_facts``: ink map,
+ruling lines, word positions, page size). Some pages lack an Indra reading because the learned native check
+rejects their text layer (``reroute`` counts these as ``needs_ocr_pages``) or because the ink map shows that the
+text layer holds only a header or footer. Pages whose saved Indra reading has a Table block lack ruled-table
+candidates, and pages named in a GPU page list lack a render for the vLLM runner.
+
+``uv run records-pass`` plans the work from the records alone. It fetches and hash-checks the PDFs of one shard,
+does every job of every page from one render, deletes the PDFs and writes the records back. A PDF whose pages all
+have their facts and need nothing else is not fetched. Readings are only added: nothing already under
+``candidates`` changes, and a page is routed again only where Indra has just read it.
 
 It reuses ``archive_run.Run`` for shards, scratch, retries and the failure ledger, and ``colab_run``'s driver
-and lanes with ``--lanes N``. A lane's session gets the plan, not the records, and returns readings and page
+and lanes with ``--lanes N``. A lane's session gets the plan, not the records, and returns facts, readings and page
 renders that the driver checks and applies exactly as the local run does.
 
-GPU renders go to ``<out>/gpu-bundles/*.zip``, one per shard, in the layout ``scripts/colab_tier3_runner.py``
-reads. Rerun the export and the index of each output directory afterwards.
+GPU renders go to ``<out>/records-pass/gpu-bundles/*.zip``, one per shard, in the layout
+``scripts/colab_tier3_runner.py`` reads. Rerun the export and the index of each output directory afterwards.
 """
 
 from __future__ import annotations
@@ -40,23 +43,26 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from . import colab_run
+from . import colab_run, page_facts
 from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
                           write_atomic)
 from .indra_worker import gray_like_png, read_page
 from .router_ml import load_packaged_router
 from .ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
-from .sources import INDRA_VERSION, invalid_page, write_record, year_of
+from .sources import INDRA_VERSION, capture, invalid_page, pdf_page_count, write_record, year_of
 from .state import StateStore, jenis_of
 from .structure import attach_legal_structure
 from .tables import attach_tables
 from .tiered import VLM, needs_indra, ocr_furniture, queue_entry, render_page, route_ocr, set_view, summarize, write_queue
 
 INDRA = "indra_tiny"
+KEY = page_facts.KEY
 GPU_PAGE_BYTES = 600_000   # one 300 DPI PNG, to size shards and to keep a lane's result under its limit
 LANE_RESULT_BYTES = 2**30
+CHUNK_PAGES = 20           # pages one reader task handles with one Poppler call each for text and render
 PNG = b"\x89PNG\r\n\x1a\n"
 RESULT_MEMBER = re.compile(r"results/(\d+)\.json|pages/([^/]+)_p(\d+)\.png|failures\.json")
+JOBS = ("facts", "indra", "tables", "gpu")
 UNIT = f"""
 set -e
 rm -f /content/result.tgz
@@ -74,29 +80,32 @@ def has_table(reading: dict) -> bool:
 def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]) -> dict | None:
     """Work by file id for the PDFs of ``record`` that need rereading, or None when nothing does.
 
-    ``indra`` lists pages with no engine to take them, ``tables`` pages with a saved Table block and no ruled
-    candidate that were not already examined, and ``gpu`` pages of the GPU list that are queued, or will be
-    once Indra has read them, and have no render yet. ``examined`` holds ``(step, sha256, page)``."""
+    ``facts`` lists pages without ``pdf_facts``, ``indra`` pages with no engine to take them, ``tables`` pages with
+    a saved Table block, no ruled candidate and no note that the ruled reader looked, and ``gpu`` pages of the GPU
+    list that are queued, or will be once Indra has read them, and have no render yet. ``examined`` holds
+    ``("gpu", sha256, page)`` for renders already bundled."""
     work = {}
     for file in record["files"]:
         if file.get("format") != "pdf" or file.get("status") != "processed":
             continue
         year, sha = year_of(file["id"]), file["sha256"]
-        indra, tables, gpu_pages = [], [], []
+        lists = {job: [] for job in JOBS}
         for page in file["pages"]:
             number, candidates = page["page"], page["candidates"]
+            if KEY not in page:
+                lists["facts"].append(number)
             wants_indra = needs_indra(page, year)
             if wants_indra:
-                indra.append(number)
+                lists["indra"].append(number)
             elif (INDRA in candidates and has_table(candidates[INDRA]) and RULED not in candidates
-                  and ("ruled", sha, number) not in examined):
-                tables.append(number)
+                  and "ruled_tables" not in page):
+                lists["tables"].append(number)
             if (f"{file['id']}:p{number}" in gpu and ("gpu", sha, number) not in examined and VLM not in candidates
                     and page["status"] != "failed" and (wants_indra or page["status"] == "tier3_queued")):
-                gpu_pages.append(number)
-        if indra or tables or gpu_pages:
+                lists["gpu"].append(number)
+        if any(lists.values()):
             entry = {key: file[key] for key in ("id", "format", "sha256", "archive_url")}
-            work[file["id"]] = {"entry": entry, "indra": indra, "tables": tables, "gpu": gpu_pages}
+            work[file["id"]] = {"entry": entry, **lists}
     return work or None
 
 
@@ -114,38 +123,49 @@ def plan_path(path: str) -> tuple[int, str, dict | None]:
     return record["bpk_id"], record["files"][0]["id"] if record["files"] else "", work
 
 
+def empty_outcome() -> dict:
+    return {"indra": {}, "ruled": {}, "png": set(), "facts": {}, "poppler": None, "errors": []}
+
+
 def remaining(work: dict, outcome: dict) -> dict | None:
     """``work`` less what ``outcome`` delivered, or None when nothing is left."""
     left = {}
     for file_id, item in work.items():
-        got = outcome.get(file_id, {"indra": {}, "ruled": {}, "png": set()})
-        rest = {"entry": item["entry"], "indra": [n for n in item["indra"] if n not in got["indra"]],
+        got = outcome.get(file_id) or empty_outcome()
+        rest = {"entry": item["entry"], "facts": [n for n in item["facts"] if n not in got["facts"]],
+                "indra": [n for n in item["indra"] if n not in got["indra"]],
                 "tables": [n for n in item["tables"] if n not in got["ruled"]],
                 "gpu": [n for n in item["gpu"] if n not in got["png"]]}
-        if rest["indra"] or rest["tables"] or rest["gpu"]:
+        if any(rest[job] for job in JOBS):
             left[file_id] = rest
     return left or None
 
 
 def merge_outcome(total: dict, new: dict) -> dict:
     for file_id, got in new.items():
-        have = total.setdefault(file_id, {"indra": {}, "ruled": {}, "png": set(), "errors": []})
+        have = total.setdefault(file_id, empty_outcome())
         have["indra"].update(got["indra"])
         have["ruled"].update(got["ruled"])
+        have["facts"].update(got["facts"])
         have["png"] |= got["png"]
+        have["poppler"] = got["poppler"] or have["poppler"]
         have["errors"].extend(got["errors"])
     return total
 
 
 def check_outcome(work: dict, outcome: dict) -> None:
-    """Reject an outcome with anything the plan did not ask for or a reading that is not usable."""
+    """Reject an outcome with anything the plan did not ask for or a reading or fact that is not usable.
+
+    A page the plan only wanted facts for may also come back with an Indra reading, because its ink map showed
+    that the text layer leaves the body unread, and with a ruled candidate for that reading."""
     for file_id, got in outcome.items():
         item = work.get(file_id)
         if item is None:
             raise ValueError(f"unplanned file {file_id}")
-        planned_tables = set(item["tables"]) | set(item["indra"])
-        if not set(got["indra"]) <= set(item["indra"]) or not set(got["ruled"]) <= planned_tables:
-            raise ValueError(f"{file_id}: readings for pages that were not planned")
+        asked = set(item["facts"]) | set(item["indra"])
+        if (not set(got["facts"]) <= set(item["facts"]) or not set(got["indra"]) <= asked
+                or not set(got["ruled"]) <= asked | set(item["tables"])):
+            raise ValueError(f"{file_id}: results for pages that were not planned")
         if not got["png"] <= set(item["gpu"]):
             raise ValueError(f"{file_id}: renders of pages that were not planned")
         for number, reading in got["indra"].items():
@@ -154,20 +174,28 @@ def check_outcome(work: dict, outcome: dict) -> None:
         for number, reading in got["ruled"].items():
             if reading is not None and not (isinstance(reading, dict) and isinstance(reading.get("tables"), list)):
                 raise ValueError(f"{file_id} page {number}: invalid ruled-table reading")
+        for number, facts in got["facts"].items():
+            if problem := page_facts.invalid_facts(facts):
+                raise ValueError(f"{file_id} page {number}: facts {problem}")
 
 
 def outcome_to_json(outcome: dict) -> dict:
     return {file_id: {"indra": {str(n): v for n, v in got["indra"].items()},
                       "ruled": {str(n): v for n, v in got["ruled"].items()},
+                      "facts": {str(n): v for n, v in got["facts"].items()}, "poppler": got["poppler"],
                       "png": sorted(got["png"]), "errors": got["errors"]} for file_id, got in outcome.items()}
 
 
 def outcome_from_json(data: object) -> dict:
     try:
-        return {file_id: {"indra": {int(n): v for n, v in got["indra"].items()},
-                          "ruled": {int(n): v for n, v in got["ruled"].items()},
-                          "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}
-                for file_id, got in data.items()}
+        result = {file_id: {"indra": {int(n): v for n, v in got["indra"].items()},
+                            "ruled": {int(n): v for n, v in got["ruled"].items()},
+                            "facts": {int(n): v for n, v in got["facts"].items()}, "poppler": got["poppler"],
+                            "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}
+                  for file_id, got in data.items()}
+        if not all(got["poppler"] is None or isinstance(got["poppler"], str) for got in result.values()):
+            raise TypeError("poppler")
+        return result
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"unreadable outcome: {exc!r}") from None
 
@@ -175,15 +203,21 @@ def outcome_from_json(data: object) -> dict:
 def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tuple[dict, dict]]]:
     """Add what ``outcome`` delivered to ``record`` in place.
 
-    Indra readings go to pages that had none and those pages are routed again with the furniture of the whole
-    file. Ruled candidates are added by ``ruled_tables.add_candidate``. Returns the counts and the
-    ``(file, page)`` of every rendered page that is queued for Tier 3."""
+    Facts go under their own key on the page. Indra readings go to pages that had none and those pages are routed
+    again with the furniture of the whole file. Ruled candidates are added by ``ruled_tables.add_candidate`` and
+    every page the ruled reader looked at is noted in ``ruled_tables``, so that "none found" differs from "not
+    run". Returns the counts and the ``(file, page)`` of every rendered page that is queued for Tier 3."""
     stats, queued = Counter(), []
     for file in record["files"]:
         got = outcome.get(file["id"])
         if got is None:
             continue
         pages = {page["page"]: page for page in file["pages"]}
+        for number, facts in got["facts"].items():
+            pages[number][KEY] = facts
+        if got["facts"]:
+            file[KEY] = {"poppler": got["poppler"], "dpi": page_facts.DPI}
+            stats["facts_pages"] += len(got["facts"])
         added = []
         for number, reading in got["indra"].items():
             page = pages[number]
@@ -200,11 +234,28 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
             stats["indra_pages"] += len(added)
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
+            pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
         queued += [(file, pages[number]) for number in sorted(got["png"])
                    if pages[number]["status"] == "tier3_queued" and VLM not in pages[number]["candidates"]]
     if stats["indra_pages"]:
         summarize(record)
     return stats, queued
+
+
+def page_jobs(item: dict, info: dict) -> dict[str, dict]:
+    """The jobs of every page of one file's work, as the reader takes them.
+
+    ``info`` is what the record knows of the pages: ``boxes`` (Indra line boxes) and ``saved`` (the reading, for a
+    page that gets ruled tables) of a page with an Indra reading, ``flag`` for a Tier 1 page without one."""
+    lists = {job: set(item[job]) for job in JOBS}
+    jobs = {}
+    for number in sorted(set().union(*lists.values())):
+        extra = info.get(str(number), {})
+        jobs[str(number)] = {"facts": number in lists["facts"], "indra": number in lists["indra"],
+                             "saved": extra.get("saved") if number in lists["tables"] else None,
+                             "gpu": number in lists["gpu"], "flag": bool(extra.get("flag")),
+                             "boxes": extra.get("boxes")}
+    return jobs
 
 
 # --- reading: the part that runs under ``uv run --with indra-ocr`` ----------------------------------------------
@@ -231,74 +282,158 @@ def cpu() -> float:
     return times.user + times.system + times.children_user + times.children_system
 
 
-def read_task(job: dict) -> dict:
-    """Do the jobs of one page: Indra reading, ruled tables, GPU render. Each failure is an entry in ``errors``."""
-    result = {"file_id": job["file_id"], "page": job["page"], "errors": [], "seconds": Counter()}
-    pdf, number, seconds = Path(job["pdf"]), job["page"], result["seconds"]
-    with tempfile.TemporaryDirectory() as temp:
-        reading = job["saved"]
-        if job["indra"] or reading is not None:
+def render_gray(pdf: Path, numbers: list[int], temp: Path) -> dict[int, object]:
+    """The pages ``numbers`` at the facts' DPI as gray arrays, from one Poppler call."""
+    import cv2
+
+    capture(["pdftoppm", "-f", str(min(numbers)), "-l", str(max(numbers)), "-r", str(page_facts.DPI), "-gray",
+             str(pdf.resolve()), str(temp / "g")], timeout=300)
+    grays = {}
+    for path in temp.glob("g-*.pgm"):
+        number = int(path.stem.split("-")[1])
+        if number in numbers:
+            grays[number] = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+        path.unlink()
+    return grays
+
+
+def line_boxes(reading: dict | None) -> list[list[int]]:
+    return [line["box"] for line in (reading or {}).get("lines", ()) if len(line.get("box") or ()) == 4]
+
+
+def read_chunk(task: dict) -> dict:
+    """Do the jobs of up to ``CHUNK_PAGES`` pages of one PDF, rendering each page once.
+
+    A page that needs the 300 DPI render for Indra or ruled tables gets its facts from that render shrunk to the
+    facts' DPI; the others are rendered at that DPI by one Poppler call. Returns ``{"pages": {n: result}}``. A
+    page that fails has its errors and none of its results."""
+    import cv2
+
+    pdf, seconds, results = Path(task["pdf"]), Counter(), {}
+    jobs, cause = task["pages"], None
+    with tempfile.TemporaryDirectory() as directory:
+        temp = Path(directory)
+        words, small = {}, {}
+        asked = [job["page"] for job in jobs if job["facts"]]
+        if asked:
             try:
                 begun = cpu()
-                image = render_page(pdf, number, Path(temp), png=False)
-                seconds["render"] += cpu() - begun
-                if job["indra"]:
+                words = page_facts.read_words(pdf, min(asked), max(asked))
+                seconds["words"] += cpu() - begun
+                direct = [job["page"] for job in jobs if job["facts"] and not (job["indra"] or job["saved"])]
+                if direct:
                     begun = cpu()
-                    reading = read_page(engines()["read"], str(image))
+                    small = render_gray(pdf, direct, temp)
+                    seconds["facts_render"] += cpu() - begun
+            except Exception as exc:  # the pages of this chunk fail one by one below
+                cause = f"{type(exc).__name__}: {exc}"
+        for job in jobs:
+            number = job["page"]
+            result = results[number] = {"errors": []}
+            try:
+                reading, gray300 = job["saved"], None
+
+                def render300():
+                    begun = cpu()
+                    image = render_page(pdf, number, temp, png=False)
+                    gray = gray_like_png(str(image))
+                    seconds["render"] += cpu() - begun
+                    return gray
+
+                def read_indra(gray):
+                    begun = cpu()
+                    found = read_page(engines()["read"], gray)
                     seconds["indra"] += cpu() - begun
-                    if problem := invalid_page(reading):
+                    if problem := invalid_page(found):
                         raise ValueError(f"Indra reading {problem}")
-                    result["indra"] = reading
-                if reading is not None and (not job["indra"] or has_table(reading)):
+                    return found
+
+                def facts_of(boxes):
                     begun = cpu()
-                    result["ruled"] = review_candidate(read_tables(gray_like_png(str(image)), engines()["ruled"]),
+                    gray = small.get(number)
+                    if gray is None:
+                        if gray300 is None:
+                            raise ValueError(cause or "no render")
+                        shrink = page_facts.DPI / 300
+                        gray = cv2.resize(gray300, (round(gray300.shape[1] * shrink), round(gray300.shape[0] * shrink)),
+                                          interpolation=cv2.INTER_AREA)
+                    found = page_facts.page_facts(gray, task["sizes"].get(str(number), "0.0 0.0 0"),
+                                                  words.get(number), boxes)
+                    seconds["facts"] += cpu() - begun
+                    return found
+
+                if job["indra"] or reading is not None:
+                    gray300 = render300()
+                if job["indra"]:
+                    reading = result["indra"] = read_indra(gray300)
+                if job["facts"]:
+                    facts = facts_of(job["boxes"] if job["boxes"] is not None else line_boxes(reading))
+                    if job["flag"] and not job["indra"] and page_facts.image_body({KEY: facts}):
+                        seconds["flagged_pages"] += 1
+                        gray300 = render300()
+                        reading = result["indra"] = read_indra(gray300)
+                        facts = {**facts_of(line_boxes(reading)), "ink_layer": facts["ink_layer"]}
+                    result["facts"] = facts
+                if reading is not None and (job["saved"] is not None or has_table(reading)):
+                    begun = cpu()
+                    result["ruled"] = review_candidate(read_tables(gray300, engines()["ruled"]),
                                                        reading["markdown"], reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                result["errors"].append(f"{job['file_id']} page {number}: {type(exc).__name__}: {exc}")
-        if job["gpu"]:
-            try:
-                begun = cpu()
-                png = render_page(pdf, number, Path(temp), png=True)
-                if png.read_bytes()[:8] != PNG:
-                    raise ValueError("not a PNG")
-                shutil.move(png, Path(job["pages"]) / f"{job['file_id']}_p{number}.png")
-                seconds["png"] += cpu() - begun
-                result["png"] = True
-            except Exception as exc:
-                result["errors"].append(f"{job['file_id']} page {number}: render failed: {type(exc).__name__}: {exc}")
-    return result
+                for key in ("indra", "facts", "ruled"):
+                    result.pop(key, None)
+                result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
+            if job["gpu"]:
+                try:
+                    begun = cpu()
+                    png = render_page(pdf, number, temp, png=True)
+                    if png.read_bytes()[:8] != PNG:
+                        raise ValueError("not a PNG")
+                    shutil.move(png, Path(task["pages_dir"]) / f"{task['file_id']}_p{number}.png")
+                    seconds["png"] += cpu() - begun
+                    result["png"] = True
+                except Exception as exc:
+                    result["errors"].append(f"{task['file_id']} page {number}: render failed: {type(exc).__name__}: {exc}")
+    return {"pages": results, "seconds": seconds}
 
 
 def read_spec(spec: dict) -> dict[int, dict]:
-    """The outcome by regulation of a shard's spec: pages spread over ``spec['workers']`` processes."""
+    """The outcome by regulation of a shard's spec: chunks of pages spread over ``spec['workers']`` processes."""
     pages = Path(spec["out"]) / "pages"
     pages.mkdir(parents=True, exist_ok=True)
-    jobs = []
+    version = page_facts.poppler_version()
+    tasks, owners = [], []
     for bpk_id, files in spec["regulations"].items():
         for file_id, item in files.items():
-            numbers = sorted({*item["indra"], *map(int, item["saved"]), *item["gpu"]})
-            for number in numbers:
-                jobs.append({"bpk_id": bpk_id, "file_id": file_id, "page": number, "pdf": item["pdf"],
-                             "indra": number in item["indra"], "saved": item["saved"].get(str(number)),
-                             "gpu": number in item["gpu"], "pages": str(pages)})
-    outcomes: dict[int, dict] = {}
+            sizes, pdf = {}, Path(item["pdf"]).resolve()
+            if any(job["facts"] for job in item["pages"].values()):
+                sizes = page_facts.page_sizes(capture(["pdfinfo", "-f", "1", "-l", str(pdf_page_count(pdf)), "-box",
+                                                      str(pdf)], timeout=120))
+            numbers = sorted(int(number) for number in item["pages"])
+            for start in range(0, len(numbers), CHUNK_PAGES):
+                chunk = numbers[start:start + CHUNK_PAGES]
+                tasks.append({"pdf": str(pdf), "file_id": file_id, "pages_dir": str(pages),
+                              "pages": [{**item["pages"][str(n)], "page": n} for n in chunk],
+                              "sizes": {str(n): sizes[n] for n in chunk if n in sizes}})
+                owners.append((bpk_id, file_id))
+    outcomes: dict[str, dict] = {}
     seconds, begun = Counter(), time.perf_counter()
     context = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(spec["workers"], mp_context=context) as pool:
-        for job, result in zip(jobs, pool.map(read_task, jobs, chunksize=4)):
+        for (bpk_id, file_id), result in zip(owners, pool.map(read_chunk, tasks, chunksize=1)):
             seconds.update(result["seconds"])
-            got = outcomes.setdefault(job["bpk_id"], {}).setdefault(
-                job["file_id"], {"indra": {}, "ruled": {}, "png": set(), "errors": []})
-            got["errors"] += result["errors"]
-            if "indra" in result:
-                got["indra"][job["page"]] = result["indra"]
-            if "ruled" in result:
-                got["ruled"][job["page"]] = result["ruled"]
-            if result.get("png"):
-                got["png"].add(job["page"])
+            got = outcomes.setdefault(bpk_id, {}).setdefault(file_id, empty_outcome())
+            got["poppler"] = version
+            for number, one in result["pages"].items():
+                got["errors"] += one["errors"]
+                for key in ("indra", "ruled", "facts"):
+                    if key in one:
+                        got[key][number] = one[key]
+                if one.get("png"):
+                    got["png"].add(number)
     print("reader: " + ", ".join(f"{key} {value:.1f} cpu-s" for key, value in sorted(seconds.items()))
-          + f"; {len(jobs)} pages in {time.perf_counter() - begun:.1f} s on {spec['workers']} processes", flush=True)
+          + f"; {sum(len(task['pages']) for task in tasks)} pages in {time.perf_counter() - begun:.1f} s on "
+            f"{spec['workers']} processes", flush=True)
     return outcomes
 
 
@@ -370,14 +505,29 @@ class Pass(Run):
     def finalize(self, batch: Path, members: list[Regulation]) -> None:
         pass
 
-    def saved(self, reg: Regulation, work: dict) -> dict[str, dict[str, dict]]:
-        """The saved Indra readings, by file and page, of the pages that get ruled-table candidates."""
+    def page_info(self, reg: Regulation, work: dict) -> dict[str, dict[str, dict]]:
+        """What the record knows about the pages of ``work``, by file and page, for ``page_jobs``: the Indra line
+        boxes and the saved reading of a page that has one, and ``flag`` for a Tier 1 page that has none."""
         record = json.loads((self.scan / reg.path).read_text(encoding="utf-8"))
-        wanted = {file_id: set(item["tables"]) for file_id, item in work.items()}
-        return {file["id"]: {str(page["page"]): {"markdown": page["candidates"][INDRA]["markdown"],
-                                                  "lines": page["candidates"][INDRA].get("lines", [])}
-                             for page in file["pages"] if page["page"] in wanted.get(file["id"], ())}
-                for file in record["files"] if file["id"] in wanted}
+        info = {}
+        for file in record["files"]:
+            item = work.get(file["id"])
+            if item is None:
+                continue
+            wanted, tables = set(item["facts"]) | set(item["tables"]), set(item["tables"])
+            pages = info[file["id"]] = {}
+            for page in file["pages"]:
+                if page["page"] not in wanted:
+                    continue
+                reading = page["candidates"].get(INDRA)
+                if reading is not None:
+                    pages[str(page["page"])] = {"boxes": line_boxes(reading)}
+                    if page["page"] in tables:
+                        pages[str(page["page"])]["saved"] = {"markdown": reading["markdown"],
+                                                             "lines": reading.get("lines", [])}
+                elif page["selected_engine"] == "poppler" and page["status"] != "failed":
+                    pages[str(page["page"])] = {"flag": True}
+        return info
 
     def stage(self, batch: Path, shard: list[Regulation], local: Path, cache: Path,
               failed: dict[int, str]) -> dict[int, dict]:
@@ -405,10 +555,9 @@ class Pass(Run):
             self.fetched += fetched
             spec = {"workers": self.workers, "out": str(out), "regulations": {}}
             for reg in members:
-                saved = self.saved(reg, groups[reg.bpk_id])
+                info = self.page_info(reg, groups[reg.bpk_id])
                 spec["regulations"][reg.bpk_id] = {
-                    file_id: {"pdf": str(local / f"{file_id}.pdf"), "indra": item["indra"],
-                              "saved": saved.get(file_id, {}), "gpu": item["gpu"]}
+                    file_id: {"pdf": str(local / f"{file_id}.pdf"), "pages": page_jobs(item, info.get(file_id, {}))}
                     for file_id, item in groups[reg.bpk_id].items()}
             (scratch / "spec.json").write_text(json.dumps(spec))
             env = dict(os.environ, TMPDIR=str(scratch), PYTHONUNBUFFERED="1")
@@ -424,8 +573,7 @@ class Pass(Run):
                     failed[reg.bpk_id] = f"no readable outcome: {exc}"
             elapsed = time.monotonic() - begun
             self.keep(members, outcomes, out / "pages", failed)
-            jobs = sum(len(item[key]) for reg in members for item in groups[reg.bpk_id].values()
-                       for key in ("indra", "tables", "gpu"))
+            jobs = sum(len(item["pages"]) for files in spec["regulations"].values() for item in files.values())
             log(f"shard of {len(members)} regulations: {jobs} page jobs, fetched {fetched / 1e6:.1f} MB in "
                 f"{staged:.1f} s, read {elapsed - staged:.1f} s, applied {time.monotonic() - begun - elapsed:.1f} s")
 
@@ -516,8 +664,7 @@ class LocalPass(Pass):
     def mark(self, work: dict, outcome: dict) -> None:
         for file_id, got in outcome.items():
             sha = work[file_id]["entry"]["sha256"]
-            self.db.executemany("INSERT OR IGNORE INTO examined VALUES(?, ?, ?)",
-                                [("ruled", sha, n) for n in got["ruled"]] + [("gpu", sha, n) for n in got["png"]])
+            self.db.executemany("INSERT OR IGNORE INTO examined VALUES(?, ?, ?)", [("gpu", sha, n) for n in got["png"]])
 
     def bundle(self, bundled: list[tuple[int, dict, dict]], pages: Path) -> None:
         """One zip in the layout the vLLM runner reads: ``pages/*.png`` and ``tier3_queue.json`` with an ``image``."""
@@ -543,8 +690,8 @@ class UnitPass(Pass):
         super().__init__(*args, **options)
         self.units = units
 
-    def saved(self, reg: Regulation, work: dict) -> dict:
-        return self.units[reg.bpk_id]["saved"]
+    def page_info(self, reg: Regulation, work: dict) -> dict:
+        return self.units[reg.bpk_id]["info"]
 
     def keep(self, members: list[Regulation], outcomes: dict[int, dict], pages: Path, failed: dict[int, str]) -> None:
         results = self.root / "results"
@@ -627,7 +774,7 @@ class PassLane(colab_run.Lane):
 
     def pack(self, groups: dict[int, dict], unit: list[Regulation], target: Path) -> None:
         run = self.driver.run
-        items = [{"reg": asdict(reg), "work": groups[reg.bpk_id], "saved": run.saved(reg, groups[reg.bpk_id])}
+        items = [{"reg": asdict(reg), "work": groups[reg.bpk_id], "info": run.page_info(reg, groups[reg.bpk_id])}
                  for reg in unit]
         with tarfile.open(target, "w:gz") as tar:
             data = json.dumps(items).encode()
@@ -652,7 +799,7 @@ class PassLane(colab_run.Lane):
         for bpk_id, error in failed.items():
             if bpk_id not in {item["bpk_id"] for item in failures}:
                 driver.fail(by_id[bpk_id], error)
-        return counts["indra_pages"] + counts["ruled_candidates"]
+        return counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
 
 
 def remote(unit_file: Path, result: Path, scratch: Path) -> int:
@@ -707,9 +854,9 @@ def describe(run: Pass, members: list[Regulation]) -> str:
     for reg in members:
         for item in run.works[reg.bpk_id].values():
             counts["files"] += 1
-            counts.update({key: len(item[key]) for key in ("indra", "tables", "gpu")})
-    return (f"{len(members)} regulations, {counts['files']} PDFs, {counts['indra']} Indra pages, "
-            f"{counts['tables']} table pages, {counts['gpu']} GPU renders")
+            counts.update({key: len(item[key]) for key in JOBS})
+    return (f"{len(members)} regulations, {counts['files']} PDFs, {counts['facts']} pages for facts, "
+            f"{counts['indra']} Indra pages, {counts['tables']} table pages, {counts['gpu']} GPU renders")
 
 
 def lock(path: Path, message: str):
@@ -717,6 +864,7 @@ def lock(path: Path, message: str):
     try:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
+        handle.close()
         raise SystemExit(message) from None
     return handle
 

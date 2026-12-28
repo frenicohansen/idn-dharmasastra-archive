@@ -31,6 +31,7 @@ import yaml
 from . import indra_worker, office
 from .indra_worker import IndraPool, WorkerError
 from .native_ml import assess_native_page, load_packaged_native
+from .page_facts import image_body
 from .quality import CLAUSE, assess_page
 from .reading_order import restore_order
 from .router_ml import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
@@ -559,9 +560,11 @@ def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str],
 
 
 def native_page(page: dict, year: int) -> dict | None:
-    """The quality of a page that Tier 1 accepts from its Poppler reading, or None."""
+    """The quality of a page that Tier 1 accepts from its Poppler reading, or None.
+
+    A page whose PDF facts say the text layer leaves much of the ink unread is not accepted."""
     candidates = page["candidates"]
-    if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD:
+    if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD and not image_body(page):
         quality = native_quality(candidates["poppler"]["text"], year, page["raster_axis_coverage"])
         if quality["route"] == "accept_native":
             return quality
