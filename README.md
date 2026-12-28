@@ -12,7 +12,7 @@ The workflow `.github/workflows/archive-bpk.yml` (manual run) does, for one type
 1. Walks BPK's listing (the pages already walked are kept in `data/listing/<jenis>.txt`, or
    `data/listing/<jenis>/<region>.txt` for regional types, so a run only reads what is new) and downloads each regulation's PDFs.
 2. Uploads each PDF to archive.org.
-3. Commits one mapping file per PDF to this repo.
+3. Commits one mapping file per PDF to this repo, and the facts BPK prints on the regulation's page (title, dates, status, relations to other regulations) to `data/facts`, see [Facts](#facts-from-the-bpk-page).
 
 Regulations that already have a mapping are skipped, so runs resume. A run stops starting new
 regulations after 5 h 25 min (GitHub stops jobs at 6 h), commits, and starts the next run by
@@ -20,7 +20,7 @@ itself while work is left. A run that fails does not chain.
 
 ## Ids and layout
 
-Ids are `<jenis>_<nomor>_<tahun>`, e.g. `uu_4_2009` or `peraturan-menteri-keuangan_12_2020`. Regional ids carry the region, since every region has its own no. 5: `perda-kab-kudus_5_2026`. Regional types are walked one region at a time with BPK's `entitas` filter; `data/regions.yaml` maps each entitas id to its slug (`517: kab-aceh-timur`). Two regulations never share an id: the second is reported and left out. A
+Ids are `<jenis>_<nomor>_<tahun>`, e.g. `uu_4_2009` or `peraturan-menteri-keuangan_12_2020`. Regional ids carry the region, since every region has its own no. 5: `perda-kab-kudus_5_2026`. Regional types are walked one region at a time with BPK's `entitas` filter; `data/regions.yaml` maps each entitas id to its slug (`517: kab-aceh-timur`). A number BPK prints with a slash (`148/PMK.02/2021`) has its alphanumeric parts joined by `-`: `peraturan-menteri-keuangan_148-pmk-02-2021_2021`. The id of a plain number never has a `-` in its number and this one always has, so the two kinds cannot be the same id; the number as printed goes into the mapping as `bpk_nomor` (and into `nomor` of the release). A number so long that the id would pass 100 characters is cut at a part and ends in 6 hex digits of a digest of the whole number, the same on every run. A number with a `-` and no slash, or a slash and no second part, has no id (tag `no-id`). Two regulations never share an id: the second is reported and left out. A
 regulation with several files gets `uu_4_2009_2`, `uu_4_2009_3`, … in BPK's order. Every file keeps its real extension (`uu_4_2009_2.docx`, `…_3.xlsx`), found from its first bytes, and sits in the same item as the PDFs, right after the main file in the item's alphabetical list. A `.zip`, `.rar` or `.7z` is not uploaded itself: its files are, one level deep. A single file takes the archive's own place among BPK's files (`perda-kab-pekalongan_1_2018.pdf`, or `…_2.pdf` after a main PDF); several are `<id>_<n>_<k>.<ext>` (`n`: the archive's place, `k`: counted in path order), e.g. `perda-kab-pekalongan_1_2018_1_2.docx`. Their mapping files carry `inner_path` (the path inside the archive) and the archive's BPK url, name and `bpk_sha256`, so the files of one archive share them. Password-protected, damaged or oversized archives (500 MB, 300 files) are skipped and the regulation tagged `archive`; so are files in them that are not PDF, Office or RTF, and archives in archives. Extracting needs 7-Zip (`7zz`).
 
 | What | Where |
@@ -29,12 +29,14 @@ regulation with several files gets `uu_4_2009_2`, `uu_4_2009_3`, … in BPK's or
 | file in the item | `<id>.<ext>` (`pdf`, `docx`, `xlsx`, …) |
 | download URL | `https://archive.org/download/peraturan-indonesia-<jenis>-<tahun>/<id>.<ext>` |
 | mapping | `data/mapping/<jenis>/<tahun>/<id>.yaml` |
+| facts of the BPK page | `data/facts/<jenis>.jsonl`, or `data/facts/<jenis>/<region>.jsonl` |
 
 A mapping file:
 
 ```yaml
 id: uu_4_2009
 bpk_id: 38578   # the number in bpk_detail_url; the PDFs of one regulation share it
+bpk_nomor: 148/PMK.02/2021   # only when the number has a slash: the number as printed (the id has 148-pmk-02-2021)
 bpk_detail_url: https://peraturan.bpk.go.id/Details/38578/uu-no-4-tahun-2009
 bpk_url: https://peraturan.bpk.go.id/Download/...
 bpk_filename: ...
@@ -63,9 +65,37 @@ Try `limit=1` first.
 
 When a run leaves a regulation alone for good, its line in `data/listing` gets a tag after the path
 (`/Details/… no-files`), so later runs do not fetch it again: `no-metadata`, `no-files` (BPK has no
-file), `invalid-id` (the number cannot make an id), `rejected` (archive.org refuses the content),
+file), `no-id` (the number cannot make an id, see above; runs before the slash ids wrote `invalid-id`, which the next run reads again once), `rejected` (archive.org refuses the content),
 `archive` (uploaded, except an archive that could not be extracted, or files in one that were left out). Network errors, rate limits and Cloudflare are
 not tagged and are tried again. `retry_skipped` looks at the tagged ones again, `rescan` drops all tags.
+
+## Facts from the BPK page
+
+The archiver opens each regulation's page on BPK and keeps what is printed there, as printed, in `data/facts`. It is a folder of its own beside `data/mapping`, because everything that reads the mapping takes every `*.yaml` under it. One file per scope of `data/listing` (a type, or a region of a regional type): the shards of a run own disjoint scopes, so no two write the same file, and `.gitattributes` makes git keep both sides when two appends to one file meet in a rebase. One JSON line per page read, appended; with several lines for a regulation the last is the newest.
+
+```json
+{"bpk_id":50205,"path":"/Details/50205/uu-no-17-tahun-1965","read_at":"2026-12-28T10:00:00+00:00",
+ "meta":{"Judul":"Undang-undang (UU) Nomor 17 Tahun 1965 tentang …","T.E.U.":"Indonesia, Pemerintah Pusat",
+         "Tanggal Penetapan":"23 Agustus 1965","Tanggal Pengundangan":"23 Agustus 1965","Tanggal Berlaku":"23 Agustus 1965",
+         "Sumber":"LN. 1965/ No. 79 , TLN NO. 2776 , LL SETNEG : 20 HLM","Status":"Tidak Berlaku","…":"…"},
+ "relations":{"Dicabut dengan":[{"bpk_id":47432,"citation":"UU No. 5 Tahun 1973","tentang":"Badan Pemeriksa Keuangan"}],
+              "Mencabut":[{"bpk_id":53742,"citation":"PERPU No. 7 Tahun 1963","tentang":"…"}]},
+ "uji_materi":null}
+```
+
+- `meta`: every labelled field of the page under BPK's own label, value as printed: no date is parsed and no word interpreted. `Judul` is the title, `T.E.U.` and `Lokasi` the issuing body, `Tanggal Penetapan`, `Tanggal Pengundangan` and `Tanggal Berlaku` the dates of enactment, promulgation and effect, `Sumber` the gazette numbers, `Status` the status. A label that is missing was not printed; `""` was printed empty. BPK is not always right (a perda that prints as a perbup, a date that differs from the print): publish `Status` as "according to BPK on `read_at`".
+- `relations`: the headings as BPK prints them (`Mengubah`, `Diubah dengan`, `Mencabut`, `Dicabut dengan`, `Menetapkan`, …), each with the regulations it lists: `bpk_id` of the link (`null` for a citation that has none) and the citation and title as printed. **`null` means BPK printed "Belum Tersedia" (not available): unknown, never "no relations".** A heading that is not there is unknown too. `uji_materi` (constitutional court rulings, with their operative text `amar`) reads the same way.
+- The abstract of the page is not kept. A page that is not the layout this reads (no STATUS section, a section that neither lists nor says "Belum Tersedia", no labelled fields) saves nothing and is logged `facts FAIL …`; the regulation is archived all the same.
+
+About 1.2 KB a line, so 310,000 regulations are some 370 MB of text in about 1,100 files, and a fraction of that in git, which compresses it.
+
+### Backfill for what is archived already
+
+```bash
+xvfb-run -a uv run --extra bpk backfill-facts [jenis] [--limit N] [--budget-minutes M]
+```
+
+Reads the page of every regulation in `data/mapping` that has no facts yet, one at a time, 3 seconds apart (`--delay` cannot go lower), through the same browser session as `archive-bpk` and no other way. Each page is saved as it is read, so a stop loses nothing and the next run goes on where this one ended. It stops by itself, exit status 1, when Cloudflare challenges the session again after its one clearance, when the site answers with anything but a page or "gone" (403, 429, 5xx), or when 5 pages in a row cannot be read. Commit `data/facts` afterwards. Do not run it while `archive-bpk` works on the same type.
 
 ## Using the mapping from another repo
 
@@ -78,7 +108,7 @@ https://github.com/frenicohansen/idn-dharmasastra-archive/releases/latest/downlo
 ```
 
 One JSON object per line: `id`, `jenis`, `nomor`, `tahun`, `part` (1, or 2 for `<id>_2`, …), `inner` and `inner_path` (for a file taken from an archive: its number and path in it; `part` is then the archive's),
-`bpk_id` (the number in the detail URL; every PDF of a regulation shares it, so group by it),
+`nomor` is the number printed on BPK when the id changed it (`148/PMK.02/2021` for `…_148-pmk-02-2021_2021`). `bpk_id` (the number in the detail URL; every PDF of a regulation shares it, so group by it),
 `bpk_detail_url` (the regulation's page on BPK, the lookup key), `bpk_url` (the PDF on BPK, where
 it came from; it may stop working, so do not rely on it staying live), `bpk_filename`,
 `archive_url`, `format` (`pdf`, `docx`, …), `sha256`, `bytes`, `verified` (checked on archive.org). `SHA256SUMS` is in the release too.
@@ -103,4 +133,7 @@ uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda 
 
 ## License
 
-See [LICENSE](LICENSE).
+- **Code** (everything outside `data/`): [Apache-2.0](LICENSE).
+- **Data** (`data/`, such as the mapping files): [CC0 1.0](data/LICENSE).
+
+The regulations themselves are not covered by copyright (Law 28/2014 on Copyright, Article 42).

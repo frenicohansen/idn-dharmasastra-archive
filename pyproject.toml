@@ -3,6 +3,8 @@ name = "idn-dharmasastra-archive"
 version = "0.1.0"
 description = "Archive Indonesian regulation PDFs from peraturan.bpk.go.id on archive.org"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     { name = "Hansen Frenico", email = "16384641+frenicohansen@users.noreply.github.com" }
 ]
@@ -18,6 +20,7 @@ bpk = ["scrapling[fetchers]>=0.5.1", "curl-cffi>=0.17.0"]
 
 [project.scripts]
 archive-bpk = "idn_dharmasastra_archive.archive_bpk:main"
+backfill-facts = "idn_dharmasastra_archive.backfill_facts:main"
 verify-mapping = "idn_dharmasastra_archive.verify_mapping:main"
 build-release = "idn_dharmasastra_archive.build_release:main"
 tiered-laws = "idn_dharmasastra_archive.ocr.tiered:main"
