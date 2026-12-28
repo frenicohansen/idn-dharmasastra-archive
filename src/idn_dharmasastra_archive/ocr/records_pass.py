@@ -48,7 +48,7 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from . import colab_run, page_facts, second_reader
+from . import colab_run, orientation, page_facts, second_reader
 from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
                           write_atomic)
 from .indra_worker import gray_like_png, read_page
@@ -84,7 +84,8 @@ def has_table(reading: dict) -> bool:
 
 
 def wants_second(page: dict, model_sha256: str) -> bool:
-    """The page's text is an Indra reading (not one queued for Tier 3) and it has no second reading by the model with ``model_sha256``."""
+    """The page's text is an Indra reading (not one queued for Tier 3) with no second reading by the model with
+    ``model_sha256``."""
     reading = page["candidates"].get(INDRA)
     return (reading is not None and page["selected_engine"] == INDRA and page["status"] in ("auto_accepted", "needs_review")
             and (page.get("second_reading") or {}).get("model_sha256") != model_sha256
@@ -142,7 +143,8 @@ def plan_path(path: str) -> tuple[int, str, dict | None]:
 
 
 def empty_outcome() -> dict:
-    return {"indra": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "poppler": None, "errors": []}
+    return {"indra": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {}, "turn": {},
+            "poppler": None, "errors": []}
 
 
 def remaining(work: dict, outcome: dict) -> dict | None:
@@ -167,6 +169,8 @@ def merge_outcome(total: dict, new: dict) -> dict:
         have["ruled"].update(got["ruled"])
         have["facts"].update(got["facts"])
         have["second"].update(got["second"])
+        have["orientation"].update(got["orientation"])
+        have["turn"].update(got["turn"])
         have["png"] |= got["png"]
         have["poppler"] = got["poppler"] or have["poppler"]
         have["errors"].extend(got["errors"])
@@ -188,6 +192,13 @@ def check_outcome(work: dict, outcome: dict) -> None:
             raise ValueError(f"{file_id}: results for pages that were not planned")
         if not set(got["second"]) <= set(item["second"]) | asked:
             raise ValueError(f"{file_id}: second readings for pages that were not planned")
+        if not set(got["orientation"]) <= set().union(*(item[job] for job in JOBS)) | asked:
+            raise ValueError(f"{file_id}: orientations for pages that were not planned")
+        for number, value in got["orientation"].items():
+            if problem := orientation.invalid(value):
+                raise ValueError(f"{file_id} page {number}: orientation {problem}")
+        if not set(got["turn"]) <= got["png"] or not set(got["turn"].values()) <= {90, 180, 270}:
+            raise ValueError(f"{file_id}: turns of pages that were not rendered, or not quarter turns")
         if not got["png"] <= set(item["gpu"]):
             raise ValueError(f"{file_id}: renders of pages that were not planned")
         for number, reading in got["indra"].items():
@@ -208,7 +219,9 @@ def outcome_to_json(outcome: dict) -> dict:
     return {file_id: {"indra": {str(n): v for n, v in got["indra"].items()},
                       "ruled": {str(n): v for n, v in got["ruled"].items()},
                       "facts": {str(n): v for n, v in got["facts"].items()},
-                      "second": {str(n): v for n, v in got["second"].items()}, "poppler": got["poppler"],
+                      "second": {str(n): v for n, v in got["second"].items()},
+                      "orientation": {str(n): v for n, v in got["orientation"].items()},
+                      "turn": {str(n): v for n, v in got["turn"].items()}, "poppler": got["poppler"],
                       "png": sorted(got["png"]), "errors": got["errors"]} for file_id, got in outcome.items()}
 
 
@@ -217,7 +230,9 @@ def outcome_from_json(data: object) -> dict:
         result = {file_id: {"indra": {int(n): v for n, v in got["indra"].items()},
                             "ruled": {int(n): v for n, v in got["ruled"].items()},
                             "facts": {int(n): v for n, v in got["facts"].items()},
-                            "second": {int(n): v for n, v in got.get("second", {}).items()}, "poppler": got["poppler"],
+                            "second": {int(n): v for n, v in got.get("second", {}).items()},
+                            "orientation": {int(n): v for n, v in got.get("orientation", {}).items()},
+                            "turn": {int(n): v for n, v in got.get("turn", {}).items()}, "poppler": got["poppler"],
                             "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}
                   for file_id, got in data.items()}
         if not all(got["poppler"] is None or isinstance(got["poppler"], str) for got in result.values()):
@@ -233,7 +248,9 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
     Facts go under their own key on the page. Indra readings go to pages that had none and those pages are routed
     again with the furniture of the whole file. Ruled candidates are added by ``ruled_tables.add_candidate`` and
     every page the ruled reader looked at is noted in ``ruled_tables``, so that "none found" differs from "not
-    run". Returns the counts and the ``(file, page)`` of every rendered page that is queued for Tier 3."""
+    run". An orientation goes beside the Indra reading it describes and is kept once. Returns the counts and the
+    ``(file, page, turn)`` of every rendered page that is queued for Tier 3, ``turn`` being the degrees its image was
+    turned upright (0 when it was not)."""
     stats, queued = Counter(), []
     for file in record["files"]:
         got = outcome.get(file["id"])
@@ -259,6 +276,10 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
             file["outline"] = attach_legal_structure(file["pages"])
             file["table_links"] = attach_tables(file["pages"])
             stats["indra_pages"] += len(added)
+        for number, value in got["orientation"].items():   # what is true of the Indra reading, kept once
+            if INDRA in pages[number]["candidates"] and "orientation" not in pages[number]:
+                pages[number]["orientation"] = value
+                stats["orientation_pages"] += 1
         for number, reading in got["second"].items():
             if INDRA in pages[number]["candidates"]:   # beside the reading it is about, never in its place
                 pages[number]["second_reading"] = reading
@@ -266,7 +287,7 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
-        queued += [(file, pages[number]) for number in sorted(got["png"])
+        queued += [(file, pages[number], got["turn"].get(number, 0)) for number in sorted(got["png"])
                    if pages[number]["status"] == "tier3_queued" and VLM not in pages[number]["candidates"]]
     if stats["indra_pages"]:
         summarize(record)
@@ -277,8 +298,9 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
     """The jobs of every page of one file's work, as the reader takes them.
 
     ``info`` is what the record knows of the pages: ``boxes`` (Indra line boxes) and ``saved`` (the reading, for a
-    page that gets ruled tables) of a page with an Indra reading, ``lines`` (its lines, for a second reading),
-    ``flag`` for a Tier 1 page without one."""
+    page that gets ruled tables) of a page with an Indra reading, ``lines`` (its lines, for a second reading and
+    the turn), ``orient`` when the page has no ``orientation`` yet and ``orientation`` when it has, ``flag`` for a
+    Tier 1 page without a reading."""
     lists = {job: set(item[job]) for job in JOBS}
     jobs = {}
     for number in sorted(set().union(*lists.values())):
@@ -287,7 +309,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "saved": extra.get("saved") if number in lists["tables"] else None,
                              "gpu": number in lists["gpu"], "flag": bool(extra.get("flag")),
                              "boxes": extra.get("boxes"), "second": number in lists["second"],
-                             "lines": extra.get("lines") if number in lists["second"] else None}
+                             "lines": extra.get("lines"), "orient": bool(extra.get("orient")),
+                             "orientation": extra.get("orientation")}
     return jobs
 
 
@@ -340,6 +363,27 @@ def line_boxes(reading: dict | None) -> list[list[int]]:
     return [line["box"] for line in (reading or {}).get("lines", ()) if len(line.get("box") or ()) == 4]
 
 
+def turn_upright(png: Path, result: dict, job: dict) -> int:
+    """Turn the GPU render of a page upright, in place, when its turn is clear; returns the degrees (clockwise), 0 for none.
+
+    The orientation is what Indra reported in this visit or what the record keeps. A page that is upright, or whose
+    orientation is not known, is not read or written again: its file stays as ``pdftoppm`` made it."""
+    import cv2
+    import numpy
+
+    lines = result["indra"]["lines"] if "indra" in result else job["lines"]
+    known = result.get("orientation") or job["orientation"]
+    if not known or not known["rotation"] or not lines:
+        return 0
+    gray = cv2.imread(str(png), cv2.IMREAD_GRAYSCALE)
+    degrees = orientation.gpu_turn(known, gray, lines)
+    if degrees:
+        image = cv2.imread(str(png), cv2.IMREAD_UNCHANGED)
+        if not cv2.imwrite(str(png), numpy.ascontiguousarray(numpy.rot90(image, -degrees // 90))):
+            raise ValueError("cannot write the turned render")
+    return degrees
+
+
 def read_chunk(task: dict) -> dict:
     """Do the jobs of up to ``CHUNK_PAGES`` pages of one PDF, rendering each page once.
 
@@ -381,10 +425,12 @@ def read_chunk(task: dict) -> dict:
 
                 def read_indra(gray):
                     begun = cpu()
-                    found = read_page(engines()["read"], gray)
+                    turn = {}
+                    found = read_page(engines()["read"], gray, turn)
                     seconds["indra"] += cpu() - begun
                     if problem := invalid_page(found):
                         raise ValueError(f"Indra reading {problem}")
+                    result["orientation"] = {**turn, "by": "indra"}
                     return found
 
                 def read_second(gray, lines):
@@ -413,13 +459,19 @@ def read_chunk(task: dict) -> dict:
                     seconds["facts"] += cpu() - begun
                     return found
 
-                if job["indra"] or job["second"] or reading is not None:
+                if job["indra"] or job["second"] or job["orient"] or reading is not None:
                     gray300 = render300()
                 if job["indra"]:
                     reading = result["indra"] = read_indra(gray300)
                     read_second(gray300, reading["lines"])
                 elif job["second"]:
                     read_second(gray300, job["lines"])
+                if job["orient"] and not job["indra"] and job["lines"]:   # a reading made before orientations were kept
+                    result["orientation"] = orientation.derive(gray300, job["lines"])
+                    if result["orientation"]["rotation"]:   # the boxes point at a turn: only Indra's own report counts
+                        turn = {}
+                        read_page(engines()["read"], gray300, turn)
+                        result["orientation"] = {**turn, "by": "indra"}
                 if job["facts"]:
                     facts = facts_of(job["boxes"] if job["boxes"] is not None else line_boxes(reading))
                     if job["flag"] and not job["indra"] and page_facts.image_body({KEY: facts}):
@@ -435,7 +487,7 @@ def read_chunk(task: dict) -> dict:
                                                        reading["markdown"], reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                for key in ("indra", "facts", "ruled", "second"):
+                for key in ("indra", "facts", "ruled", "second", "orientation"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             if job["gpu"]:
@@ -444,6 +496,14 @@ def read_chunk(task: dict) -> dict:
                     png = render_page(pdf, number, temp, png=True)
                     if png.read_bytes()[:8] != PNG:
                         raise ValueError("not a PNG")
+                    turned = turn_upright(png, result, job)
+                    if turned:
+                        result["turn"] = turned
+                    if not (job["indra"] or job["facts"] or job["second"] or job["saved"] is not None):
+                        # The render is all this visit does for the page, and a retry after a failed record write would
+                        # not repeat it (the render is already bundled): the record must not hold more than that retry
+                        # would give it, so the orientation only decided the turn.
+                        result.pop("orientation", None)
                     shutil.move(png, Path(task["pages_dir"]) / f"{task['file_id']}_p{number}.png")
                     seconds["png"] += cpu() - begun
                     result["png"] = True
@@ -482,11 +542,13 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "ruled", "facts", "second"):
+                for key in ("indra", "ruled", "facts", "second", "orientation"):
                     if key in one:
                         got[key][number] = one[key]
                 if one.get("png"):
                     got["png"].add(number)
+                    if one.get("turn"):
+                        got["turn"][number] = one["turn"]
     flagged = seconds.pop("flagged_pages", 0)
     print("reader: " + ", ".join(f"{key} {value:.1f} cpu-s" for key, value in sorted(seconds.items()))
           + f"; {sum(len(task['pages']) for task in tasks)} pages, {flagged} flagged by the ink map, in "
@@ -566,15 +628,17 @@ class Pass(Run):
 
     def page_info(self, reg: Regulation, work: dict) -> dict[str, dict[str, dict]]:
         """What the record knows about the pages of ``work``, by file and page, for ``page_jobs``: the Indra line
-        boxes and the saved reading of a page that has one, and ``flag`` for a Tier 1 page that has none."""
+        boxes, lines and orientation and the saved reading of a page that has one, and ``flag`` for a Tier 1 page that
+        has none."""
         record = json.loads((self.scan / reg.path).read_text(encoding="utf-8"))
         info = {}
         for file in record["files"]:
             item = work.get(file["id"])
             if item is None:
                 continue
-            wanted = set(item["facts"]) | set(item["tables"]) | set(item["second"])
-            tables, second = set(item["tables"]), set(item["second"])
+            tables, second, gpu = set(item["tables"]), set(item["second"]), set(item["gpu"])
+            wanted = set(item["facts"]) | tables | second | gpu
+            rendered = tables | second | gpu   # these pages are rendered at 300 DPI, so their turn can be derived
             pages = info[file["id"]] = {}
             for page in file["pages"]:
                 if page["page"] not in wanted:
@@ -582,9 +646,14 @@ class Pass(Run):
                 reading = page["candidates"].get(INDRA)
                 if reading is not None:
                     pages[str(page["page"])] = {"boxes": line_boxes(reading)}
-                    if page["page"] in second:
-                        pages[str(page["page"])]["lines"] = [{"text": line["text"], "box": line["box"]}
-                                                             for line in reading["lines"]]
+                    if page["page"] in rendered:
+                        pages[str(page["page"])]["lines"] = [
+                            {"text": line["text"], "conf": line.get("conf", 0.0), "box": line["box"]}
+                            for line in reading["lines"]]
+                        if "orientation" in page:
+                            pages[str(page["page"])]["orientation"] = page["orientation"]
+                        else:
+                            pages[str(page["page"])]["orient"] = True
                     if page["page"] in tables:
                         pages[str(page["page"])]["saved"] = {"markdown": reading["markdown"],
                                                              "lines": reading.get("lines", [])}
@@ -737,7 +806,7 @@ class LocalPass(Pass):
                     continue
                 stats.update(counts)
                 changed[reg.bpk_id] = (self.scan / reg.path, record)
-                bundled += [(record["bpk_id"], file, page) for file, page in queued]
+                bundled += [(record["bpk_id"], file, page, turn) for file, page, turn in queued]
             self.bundle(bundled, pages)
             for bpk_id in changed:
                 self.mark(self.works[bpk_id], outcomes[bpk_id])
@@ -766,12 +835,14 @@ class LocalPass(Pass):
             sha = work[file_id]["entry"]["sha256"]
             self.db.executemany("INSERT OR IGNORE INTO examined VALUES(?, ?, ?)", [("gpu", sha, n) for n in got["png"]])
 
-    def bundle(self, bundled: list[tuple[int, dict, dict]], pages: Path) -> None:
-        """One zip in the layout the vLLM runner reads: ``pages/*.png`` and ``tier3_queue.json`` with an ``image``."""
+    def bundle(self, bundled: list[tuple[int, dict, dict, int]], pages: Path) -> None:
+        """One zip in the layout the vLLM runner reads: ``pages/*.png`` and ``tier3_queue.json`` with an ``image``.
+
+        An image that was turned upright says so in its entry (``turn``, degrees clockwise); the source link stays."""
         if not bundled:
             return
-        entries = [{**queue_entry(bpk_id, file, page), "image": f"pages/{file['id']}_p{page['page']}.png"}
-                   for bpk_id, file, page in bundled]
+        entries = [{**queue_entry(bpk_id, file, page), "image": f"pages/{file['id']}_p{page['page']}.png",
+                    **({"turn": turn} if turn else {})} for bpk_id, file, page, turn in bundled]
         name = hashlib.sha256("\n".join(entry["page_key"] for entry in entries).encode()).hexdigest()[:16]
         target = self.root / "gpu-bundles" / f"bundle-{name}.zip"
         target.parent.mkdir(parents=True, exist_ok=True)

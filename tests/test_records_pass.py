@@ -95,7 +95,7 @@ def second(lines, text=lambda line: line["text"]):
 
 
 def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=lambda line: line["text"],
-                during_second=lambda number: None, second_fail=()):
+                during_second=lambda number: None, second_fail=(), turned=None):
     """Stand in for the reader: a plausible result for every job the spec asks for."""
     spec = json.loads(Path(spec_file).read_text())
     out = Path(spec["out"])
@@ -113,6 +113,9 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
                     continue
                 if job["indra"] or (job["flag"] and number in image_body):
                     got["indra"][number] = reading(TABLE if number == 4 else SCAN, "Table" if number == 4 else "Text")
+                if number in got["indra"] or (job["orient"] and (job["facts"] or job["second"] or job["saved"] is not None)):
+                    got["orientation"][number] = {"rotation": (turned or {}).get(number, 0), "skew": 0.0,
+                                                  "vertical": False, "by": "indra"}
                 if spec.get("second_model") and number in second_fail and (job["second"] or number in got["indra"]):
                     got["errors"].append(f"{file_id} page {number}: second reading failed: boom")
                 elif spec.get("second_model") and (job["second"] or number in got["indra"]):
@@ -126,8 +129,10 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
                 elif number in got["indra"] and number == 4:
                     got["ruled"][number] = RULED
                 if job["gpu"]:
-                    (out / "pages" / f"{file_id}_p{number}.png").write_bytes(PNG)
+                    (out / "pages" / f"{file_id}_p{number}.png").write_bytes(PNG + (b" turned" if number in (turned or {}) else b""))
                     got["png"].add(number)
+                    if number in (turned or {}):
+                        got["turn"][number] = turned[number]
         (out / f"{bpk_id}.json").write_text(json.dumps(rp.outcome_to_json(outcome)))
 
 
@@ -285,8 +290,20 @@ class OutcomeTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=outcome):
                 rp.check_outcome(self.work(), outcome)
 
+    def test_orientations_and_turns_are_checked(self):
+        up = {"rotation": 0, "skew": 0.5, "vertical": False, "by": "indra"}
+        rp.check_outcome(self.work(), self.outcome(orientation={1: up, 2: {**up, "by": "boxes"}, 3: up, 5: up},
+                                                   turn={3: 90}))
+        for bad in ({9: up}, {1: {**up, "rotation": 45}}, {1: {**up, "by": "guess"}}, {1: None}):
+            with self.assertRaises(ValueError, msg=bad):
+                rp.check_outcome(self.work(), self.outcome(orientation=bad))
+        for bad in ({1: 90}, {3: 45}, {3: 0}, {9: 90}):   # a turn needs a render, and a quarter turn
+            with self.assertRaises(ValueError, msg=bad):
+                rp.check_outcome(self.work(), self.outcome(turn=bad))
+
     def test_the_json_form_round_trips(self):
-        outcome = self.outcome(errors=["x"])
+        outcome = self.outcome(errors=["x"], orientation={1: {"rotation": 90, "skew": None, "vertical": None,
+                                                                "by": "boxes"}}, turn={3: 90})
         self.assertEqual(rp.outcome_from_json(json.loads(json.dumps(rp.outcome_to_json(outcome)))), outcome)
 
 
@@ -349,6 +366,34 @@ class RunTests(Setup):
         self.assertEqual(listing[0]["sha256"], "a" * 64)
         self.assertIn("pp_1_2001:p4", [item["page_key"] for item in
                                        json.loads((self.scan / "pp/tier3_queue.json").read_text())])
+
+    def test_the_orientation_indra_reports_is_kept_once_and_a_turn_is_noted_in_the_bundle(self):
+        self.reader = lambda spec_file: fake_reader(spec_file, turned={2: 180, 4: 90})
+        self.go(self.runner(gpu=["pp_1_2001:p4", "pp_1_2001:p3"]))
+        pages = {page["page"]: page for page in self.read("pp", 1)["files"][0]["pages"]}
+        self.assertEqual(pages[2]["orientation"], {"rotation": 180, "skew": 0.0, "vertical": False, "by": "indra"})
+        self.assertEqual(pages[3]["orientation"]["rotation"], 0)
+        self.assertNotIn("orientation", pages[1])   # a page Indra did not read has none
+        self.assertNotIn("orientation", pages[4])   # its render is bundled once, so a retry could not give it one again
+        with zipfile.ZipFile(sorted((self.scan / "records-pass/gpu-bundles").glob("*.zip"))[0]) as bundle:
+            item = json.loads(bundle.read("tier3_queue.json"))[0]
+            self.assertEqual((item["turn"], item["image"], item["page_key"]), (90, "pages/pp_1_2001_p4.png", "pp_1_2001:p4"))
+            self.assertEqual(bundle.read(item["image"]), PNG + b" turned")
+
+    def test_an_upright_page_has_no_turn_in_the_bundle_and_keeps_its_bytes(self):
+        self.go(self.runner(gpu=["pp_1_2001:p4"]))
+        with zipfile.ZipFile(sorted((self.scan / "records-pass/gpu-bundles").glob("*.zip"))[0]) as bundle:
+            self.assertNotIn("turn", json.loads(bundle.read("tier3_queue.json"))[0])
+            self.assertEqual(bundle.read("pages/pp_1_2001_p4.png"), PNG)
+
+    def test_a_stored_orientation_is_never_replaced(self):
+        self.go(self.runner())
+        record = self.read("pp", 1)
+        record["files"][0]["pages"][2]["orientation"] = {"rotation": 90, "skew": None, "vertical": None, "by": "boxes"}
+        (self.scan / "pp/regulations/1.json").write_text(json.dumps(record))
+        self.reader = lambda spec_file: fake_reader(spec_file, turned={3: 180})
+        self.go(self.runner(second_model=self.model))
+        self.assertEqual(self.read("pp", 1)["files"][0]["pages"][2]["orientation"]["rotation"], 90)
 
     def test_a_second_run_does_nothing_and_fetches_nothing(self):
         self.go(self.runner(gpu=["pp_1_2001:p4"]))
@@ -633,7 +678,9 @@ class SecondTests(Setup):
         self.assertTrue(jobs["3"]["second"])
         self.assertEqual([line["text"] for line in jobs["3"]["lines"]],
                          [line["text"] for line in self.record["files"][0]["pages"][2]["candidates"]["indra_tiny"]["lines"]])
-        self.assertTrue(all(set(line) == {"text", "box"} for line in jobs["3"]["lines"]))
+        self.assertTrue(all(set(line) == {"text", "conf", "box"} for line in jobs["3"]["lines"]))
+        self.assertTrue(jobs["3"]["orient"])
+        self.assertIsNone(jobs["3"]["orientation"])
         self.assertFalse(jobs["2"]["second"])
         self.assertIsNone(jobs["2"]["lines"])
 
@@ -658,10 +705,10 @@ class SecondTests(Setup):
                 self.assertEqual(new["candidates"][engine], saved)
             self.assertEqual({k: v for k, v in new.items() if k not in ("second_reading", "candidates", "markdown", "lines",
                                                                        "blocks", "status", "tier", "selected_engine",
-                                                                       "quality", "ruled_tables")},
+                                                                       "quality", "ruled_tables", "orientation")},
                              {k: v for k, v in old.items() if k not in ("second_reading", "candidates", "markdown", "lines",
                                                                        "blocks", "status", "tier", "selected_engine",
-                                                                       "quality", "ruled_tables")})
+                                                                       "quality", "ruled_tables", "orientation")})
         pages = {page["page"]: page for page in after["files"][0]["pages"]}
         for number in (2, 3):   # 2 was read by Indra in this pass, 3 had its reading
             reading_of = pages[number]["second_reading"]

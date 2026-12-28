@@ -24,9 +24,15 @@ import subprocess
 import sys
 import tempfile
 import threading
+import unicodedata
 from pathlib import Path
 
 KEYS = ("markdown", "lines", "blocks")
+LATIN_SHARE = 0.8      # a reading is clear Latin script when at least this share of its letters is Latin,
+LATIN_LETTERS = 30     # there are at least this many Latin letters (a page with less is too little to judge),
+MIN_CONF = 0.7         # and its mean line confidence is at least this. The turn of a page needs all three.
+UPSIDE_DOWN_BELOW = 0.92   # a page Indra reads at rotation 0 with a mean confidence under this is read once more upside down
+UPSIDE_DOWN_GAIN = 0.05    # and that second reading is kept when its confidence is this much higher
 
 
 class WorkerError(RuntimeError):
@@ -48,13 +54,46 @@ def gray_like_png(path: str):
     return cv2.imdecode(encoded, cv2.IMREAD_GRAYSCALE)
 
 
-def read_page(converter, image) -> dict:
+def latin_share(text: str) -> tuple[float, int]:
+    """The share of Latin letters among the letters of ``text`` and how many Latin letters there are."""
+    letters = [char for char in text if char.isalpha()]
+    latin = sum(unicodedata.name(char, "").startswith("LATIN") for char in letters)
+    return (latin / len(letters) if letters else 0.0), latin
+
+
+def confidence(page) -> float:
+    """The mean confidence of the lines of an Indra page, each weighted by its characters."""
+    chars = sum(len(line.text) for line in page.lines)
+    return sum(line.conf * len(line.text) for line in page.lines) / chars if chars else 0.0
+
+
+def reads_as_latin(page) -> bool:
+    """A reading of clear Latin script, long enough and confident."""
+    share, letters = latin_share("".join(line.text for line in page.lines))
+    return share >= LATIN_SHARE and letters >= LATIN_LETTERS and confidence(page) >= MIN_CONF
+
+
+def read_page(converter, image, turn: dict | None = None) -> dict:
     """One page read the way Tier 2 reads it: ``markdown``, ``lines`` and ``blocks`` of the reading.
 
-    ``image`` is the path of a raw PPM, or the gray page ``gray_like_png`` made of one."""
-    page = converter.ocr(gray_like_png(image) if isinstance(image, str) else image)
+    ``image`` is the path of a raw PPM, or the gray page ``gray_like_png`` made of one. A ``turn`` dict is filled with
+    what Indra reports about the page: ``rotation`` (degrees the content was turned counter-clockwise, undone before
+    the reading, so the boxes are in the upright frame), ``skew`` (degrees of tilt undone) and ``vertical``.
+
+    Indra misses some upside-down pages (it reports rotation 0 and reads noise at a low confidence). A page read at
+    rotation 0 with a confidence under ``UPSIDE_DOWN_BELOW`` is read once more with the half turn given, and that
+    reading replaces the first when it is clearly more confident and is clear Latin script. An upright page reads
+    worse upside down, and an upright Arabic or Chinese page that Indra reads as noise stays as it is."""
+    gray = gray_like_png(image) if isinstance(image, str) else image
+    page = converter.ocr(gray)
     if page.source == "error":
         raise ValueError(page.note)
+    if page.rotation == 0 and not page.vertical and confidence(page) < UPSIDE_DOWN_BELOW:
+        again = converter.ocr(gray, rotation=180)
+        if again.source != "error" and confidence(again) >= confidence(page) + UPSIDE_DOWN_GAIN and reads_as_latin(again):
+            page = again
+    if turn is not None:
+        turn.update(rotation=int(page.rotation), skew=float(page.skew), vertical=bool(page.vertical))
     lines = []
     for item in page.lines:
         fields = dataclasses.asdict(item)

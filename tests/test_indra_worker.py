@@ -4,11 +4,12 @@ import tempfile
 import textwrap
 import threading
 import unittest
+from dataclasses import dataclass
 from pathlib import Path
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import tiered
-from idn_dharmasastra_archive.ocr.indra_worker import IndraPool, WorkerError
+from idn_dharmasastra_archive.ocr.indra_worker import IndraPool, WorkerError, read_page
 
 # A stand-in that speaks the worker protocol without Indra. MODE picks its behavior.
 FAKE = textwrap.dedent('''
@@ -92,6 +93,81 @@ class PoolTests(unittest.TestCase):
             self.pool("garbage").read({1: Path("a.ppm")})
         with self.assertRaises(WorkerError):
             self.pool("hang", timeout=1).read({1: Path("a.ppm")})
+
+
+@dataclass
+class _Line:
+    text: str
+    conf: float
+    box: tuple = (0, 0, 10, 10)
+    words: list | None = None
+
+
+LATIN = "Pasal 1 Dalam peraturan ini yang dimaksud dengan daerah adalah"
+
+
+class _Page:
+    def __init__(self, conf, rotation=0, vertical=False, source="engine", text=LATIN):
+        self.lines = [_Line(text, conf)] if conf is not None else []
+        self.rotation, self.skew, self.vertical, self.source, self.note = rotation, 0.5, vertical, source, "bad"
+        self.markdown, self.blocks = f"read at {conf}", []
+
+
+class _Converter:
+    """Reads a page at one confidence, and upside down (``rotation=180``) at another; counts the readings."""
+
+    def __init__(self, plain, upside_down, rotation=0, vertical=False, text=LATIN):
+        self.plain, self.upside_down, self.rotation, self.vertical, self.text, self.calls = (
+            plain, upside_down, rotation, vertical, text, [])
+
+    def ocr(self, gray, rotation=None):
+        self.calls.append(rotation)
+        if rotation == 180:
+            return _Page(self.upside_down, rotation=180, text=self.text)
+        return _Page(self.plain, rotation=self.rotation, vertical=self.vertical)
+
+
+class ReadPageTests(unittest.TestCase):
+    def read(self, converter):
+        turn = {}
+        return read_page(converter, object(), turn), turn
+
+    def test_a_confident_page_is_read_once(self):
+        converter = _Converter(0.97, 0.99)
+        reading, turn = self.read(converter)
+        self.assertEqual((converter.calls, reading["markdown"], turn), ([None], "read at 0.97", {"rotation": 0, "skew": 0.5, "vertical": False}))
+
+    def test_an_upside_down_page_is_read_again_and_the_better_reading_kept(self):
+        converter = _Converter(0.68, 0.88)
+        reading, turn = self.read(converter)
+        self.assertEqual((converter.calls, reading["markdown"], turn["rotation"]), ([None, 180], "read at 0.88", 180))
+
+    def test_an_upright_page_of_low_confidence_keeps_its_reading(self):
+        for upside_down in (0.4, 0.70, 0.72):   # worse, or better by less than the gain
+            converter = _Converter(0.68, upside_down)
+            reading, turn = self.read(converter)
+            self.assertEqual((converter.calls, reading["markdown"], turn["rotation"]), ([None, 180], "read at 0.68", 0))
+
+    def test_a_better_reading_that_is_not_clear_latin_script_is_not_taken(self):
+        for text in ("条約第一条の規定により、締約国は次のとおり合意した" * 2, "Pasal 1", "ءذا نشأ أي نزاع بين الطرفين المتعاقدين"):
+            converter = _Converter(0.5, 0.9, text=text)
+            reading, turn = self.read(converter)
+            self.assertEqual((reading["markdown"], turn["rotation"]), ("read at 0.5", 0), text)
+        converter = _Converter(0.5, 0.65)   # Latin and better, but not confident enough to be real text
+        self.assertEqual(self.read(converter)[0]["markdown"], "read at 0.5")
+
+    def test_pages_indra_turned_or_found_vertical_are_not_read_again(self):
+        for converter in (_Converter(0.5, 0.9, rotation=90), _Converter(0.5, 0.9, vertical=True)):
+            self.read(converter)
+            self.assertEqual(converter.calls, [None])
+
+    def test_a_page_indra_cannot_read_is_an_error(self):
+        class Broken(_Converter):
+            def ocr(self, gray, rotation=None):
+                return _Page(None, source="error")
+
+        with self.assertRaises(ValueError):
+            self.read(Broken(0, 0))
 
 
 class RunIndraTests(unittest.TestCase):

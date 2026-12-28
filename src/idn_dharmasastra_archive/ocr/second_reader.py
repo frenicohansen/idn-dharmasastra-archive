@@ -20,6 +20,8 @@ import math
 import re
 from pathlib import Path
 
+from . import orientation
+
 ENGINE = "pp_ocrv5_latin_mobile"
 MODEL_SHA256 = "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498"
 MODEL_NAME = "latin_PP-OCRv5_mobile_rec.onnx"
@@ -189,35 +191,15 @@ class SecondReader:
         return results
 
 
-def box_ink(gray, boxes) -> float:
-    """The share of dark pixels inside the boxes. Text lines hold ink where the page's own frame is."""
-    import numpy
-
-    high, wide = gray.shape[:2]
-    dark = (gray < min(180, numpy.percentile(gray, 10) + 60)).astype(numpy.float32)
-    table = numpy.pad(dark.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
-    ink = area = 0.0
-    for x0, y0, x1, y1 in boxes:
-        x0, y0, x1, y1 = max(0, int(x0)), max(0, int(y0)), min(wide, int(x1)), min(high, int(y1))
-        if x1 > x0 and y1 > y0:
-            ink += table[y1, x1] - table[y0, x1] - table[y1, x0] + table[y0, x0]
-            area += (x1 - x0) * (y1 - y0)
-    return ink / area if area else 0.0
-
-
 def upright(gray, lines: list[dict]):
     """The page in the frame its stored line boxes were measured in.
 
     Indra turns a sideways page by quarter turns before it reads, and the stored boxes keep that frame.
-    The frame is the quarter turn whose boxes hold the most ink, judged on a quarter-size copy.
+    The frame is the quarter turn whose boxes hold the most ink (``orientation.quarter_turns``).
     """
-    import cv2
     import numpy
 
-    small = cv2.resize(gray, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
-    boxes = [[value / 4 for value in line["box"]] for line in lines]
-    scores = [box_ink(numpy.rot90(small, -turns), boxes) for turns in range(4)]
-    turns = int(numpy.argmax(scores))
+    turns, _ = orientation.quarter_turns(gray, lines)
     return gray if turns == 0 else numpy.ascontiguousarray(numpy.rot90(gray, -turns))
 
 
