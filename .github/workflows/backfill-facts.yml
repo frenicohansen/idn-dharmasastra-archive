@@ -1,0 +1,56 @@
+name: Backfill BPK facts
+
+# Reads the BPK page of every regulation that was archived before the archiver kept the page's
+# facts, and commits them to data/facts. backfill-facts skips regulations that have facts, so each
+# scheduled run goes on where the last one ended. It asks for one page at a time, 3 s apart, and
+# stops as soon as the site refuses. Delete this workflow once a run prints "0 regulation(s)
+# without facts".
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Max pages to read (0 = until the time is up)"
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backfill-facts
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - name: Install (browser for BPK)
+        run: |
+          sudo apt-get install -y -qq xvfb >/dev/null
+          uv sync --extra bpk
+          uv run --extra bpk scrapling install
+      - name: Read the pages
+        env:
+          BPK_STATE_FILE: ${{ runner.temp }}/bpk-state.json
+          PYTHONUNBUFFERED: "1"
+          LIMIT: ${{ inputs.limit || '0' }}
+        run: xvfb-run -a uv run --extra bpk backfill-facts --limit "$LIMIT" --budget-minutes 320
+      - name: Commit facts
+        if: always()   # keep what was read even when the site refused or the run timed out
+        run: |
+          [ -d data/facts ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/facts
+          git diff --cached --quiet && exit 0
+          git commit -qm "feat(facts): add facts of regulations archived earlier"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q && exit 0
+            sleep $((i * 20))
+          done
+          echo "::error::could not push the facts"
+          exit 1
