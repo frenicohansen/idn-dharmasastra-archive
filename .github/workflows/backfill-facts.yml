@@ -2,12 +2,11 @@ name: Backfill BPK facts
 
 # Reads the BPK page of every regulation that was archived before the archiver kept the page's
 # facts, and commits them to data/facts. backfill-facts skips regulations that have facts, so each
-# scheduled run goes on where the last one ended. It asks for one page at a time, 3 s apart, and
+# run goes on where the last one ended. A run starts the next one itself, an hour after its own start (GitHub
+# skipped the hourly schedule), and stops doing so when it saved nothing or nothing is left. It asks for one page at a time, 3 s apart, and
 # stops as soon as the site refuses (its pass lasts about 30 minutes, so a run ends as failed then). Delete this workflow once a run prints "0 regulation(s)
 # without facts".
 on:
-  schedule:
-    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       limit:
@@ -16,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to start the next run
 
 concurrency:
   group: backfill-facts
@@ -26,6 +26,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 345
     steps:
+      - name: Note the start
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref_name }}   # the tip when the job starts: a run that waited sees the last run's facts
@@ -40,7 +42,8 @@ jobs:
           BPK_STATE_FILE: ${{ runner.temp }}/bpk-state.json
           PYTHONUNBUFFERED: "1"
           LIMIT: ${{ inputs.limit || '0' }}
-        run: xvfb-run -a uv run --extra bpk backfill-facts --limit "$LIMIT" --budget-minutes 320
+        shell: bash   # with pipefail, so that tee does not hide a failure
+        run: xvfb-run -a uv run --extra bpk backfill-facts --limit "$LIMIT" --budget-minutes 320 | tee "$RUNNER_TEMP/facts.log"
       - name: Commit facts
         if: always()   # keep what was read even when the site refused or the run timed out
         run: |
@@ -56,3 +59,16 @@ jobs:
           done
           echo "::error::could not push the facts"
           exit 1
+      - name: Start the next run an hour after this one
+        if: ${{ !cancelled() && (inputs.limit || '0') == '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r saved left < <(sed -nE 's/^done ([0-9]+) saved, ([0-9]+) left.*/\1 \2/p' "$RUNNER_TEMP/facts.log") || true
+          if [ "${saved:-0}" -eq 0 ] || [ "${left:-0}" -eq 0 ]; then
+            echo "Saved ${saved:-0}, left ${left:-unknown}: not starting another run"
+            exit 0
+          fi
+          wait=$((STARTED + 3600 - $(date +%s)))
+          [ "$wait" -le 0 ] || sleep "$wait"
+          gh workflow run backfill-facts.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
