@@ -6,7 +6,8 @@ import re
 from statistics import median
 
 ARTICLE = re.compile(r"pasal\s+(\d+\s?[a-z]?|[ivxlcdm]+)\.?\s*", re.IGNORECASE)
-ARTICLE_INITIAL_CONFUSION = re.compile(r"tasal\s+([0-9]{1,4})\.?", re.IGNORECASE)
+MISREAD_ARTICLE = re.compile(r"[^\W\d_]{2,}\s+(\d{1,4})\.?")
+OTHER_HEADING = re.compile(r"(?:bab|bagian|paragraf|lampiran|penjelasan)\b", re.IGNORECASE)
 CHAPTER = re.compile(r"bab\s+([ivxlcdm]+|\d+|pertama|ke\w+)(?:[-–.]?\s+.+|\.)?", re.IGNORECASE)
 FUSED_CHAPTER = re.compile(r"BAB(?:[IVXLCDM]+|\d+)")
 PART = re.compile(r"bagian\s+(ke\s*\w+|pertama)\s*\.?", re.IGNORECASE)
@@ -53,6 +54,41 @@ def leading_centered_headings(page: dict, block: dict, lines: list[tuple[int, st
                 found.append((kind, title, position))
                 break
     return found
+
+
+def line_confidence(page: dict, title: str) -> float | None:
+    for line in page.get("lines", []):
+        if line.get("text", "").strip() == title and line.get("conf") is not None:
+            return line["conf"]
+    return None
+
+
+def misread_article(page: dict, block: dict, later: list[dict], previous_article: int) -> dict | None:
+    """Flag a heading block that is shaped like an article heading but does not read as one.
+
+    The shape is one word and a number, with the number the one after the last article, so it is
+    probably Pasal with a slipped letter. The evidence is the block's position and the number
+    sequence: a Section-Header block, one line, whose number comes next, and either the page then
+    prints the article after it, or the line's OCR confidence is below the page's median. The
+    heading keeps the text as read.
+    """
+    title = block["text"].strip()
+    match = MISREAD_ARTICLE.fullmatch(title)
+    if (block["label"] != "Section-Header" or not match or OTHER_HEADING.match(title)
+            or int(match[1]) != previous_article + 1):
+        return None
+    following = [ARTICLE.fullmatch(item["text"].strip()) for item in later if item["label"] == "Section-Header"]
+    evidence = []
+    if any(item and item[1].isdigit() and int(item[1]) == previous_article + 2 for item in following):
+        evidence.append("next_article_follows")
+    confidences = [line["conf"] for line in page.get("lines", []) if line.get("conf") is not None]
+    confidence = line_confidence(page, title)
+    if confidence is not None and confidences and confidence < median(confidences):
+        evidence.append("low_confidence")
+    if not evidence:
+        return None
+    return {"reason": "possible_misread_article_heading", "original": title, "number": int(match[1]),
+            "evidence": evidence, "confidence": confidence}
 
 
 def headings(page: dict, block: dict, first_content: bool) -> list[tuple[str, str, int]]:
@@ -205,17 +241,11 @@ def attach_legal_structure(pages: list[dict]) -> list[dict]:
             if block["label"] == "Page-Footer" or not block["text"].strip():
                 continue
             found = headings(page, block, first_content)
-            correction = None
-            if not found and block["label"] == "Section-Header" and previous_article:
-                match = ARTICLE_INITIAL_CONFUSION.fullmatch(block["text"].strip())
-                if match and int(match[1]) == previous_article[0] + 1 and any(
-                    later["label"] == "Section-Header"
-                    and later["text"].strip().casefold().rstrip(".") == f"pasal {int(match[1]) + 1}"
-                    for later in page["blocks"][block_index + 1:]
-                    if re.fullmatch(ARTICLE, later["text"].strip())
-                ):
-                    correction = block["text"].strip()
-                    found = [("article", f"Pasal {match[1]}", 1)]
+            misread = None
+            if not found and previous_article:
+                misread = misread_article(page, block, page["blocks"][block_index + 1:], previous_article[0])
+                if misread:
+                    found = [("article", misread["original"], 1)]
             if block["label"] == "Page-Header":
                 if not found or any(
                     node["type"] == "article"
@@ -243,10 +273,10 @@ def attach_legal_structure(pages: list[dict]) -> list[dict]:
                     "page": page["page"], "line": line, "status": "needs_review",
                     "parent": active[-1][1] if active else None,
                 }
-                if correction is not None:
-                    node["review"] = {"reason": "possible_heading_initial_ocr_error", "original": correction}
-                if decimal and check_sequence:
-                    number = int(decimal[0])
+                if misread:
+                    node["review"] = {key: value for key, value in misread.items() if key != "number"}
+                number = int(decimal[0]) if decimal else misread["number"] if misread else None
+                if number is not None and check_sequence:
                     if previous_article and number > previous_article[0] + 1:
                         node["review"] = {
                             "reason": "possible_article_number_gap",
