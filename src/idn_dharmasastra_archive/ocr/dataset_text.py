@@ -30,6 +30,7 @@ REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*[.:]?", "penjelasan": r"\s*[.:]?", "ba
         "bagian": r"\s+(\w+(?:\s\w+)?)\s*\.?", "paragraf": rf"\s+{NUMBER}\s*\.?", "pasal": rf"\s+{NUMBER}\s*\.?"}
 # also printed with a quotation mark before it in an amending law, and letter-spaced: "Pasal 11, B A B II
 HEAD = {kind: re.compile(r"[\"'“”„]?" + r"\s?".join(kind) + rest, re.I) for kind, rest in REST.items()}
+MISSED = 3   # headings in a row that may all be misread
 LEVEL = {"lampiran": 1, "penjelasan": 1, "bab": 2, "bagian": 3, "paragraf": 4, "pasal": 5}
 MARK = re.compile(r"(\(\s*(?:\d{1,3}[a-z]?|[a-z])\s*\)|[a-z]\.(?=\s)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,3}\))\s*(?=\S)")
 # "7/Pd/?4", "Pasal é huruf d": a number the reader could not read
@@ -87,10 +88,16 @@ def heading(text: str) -> tuple[str, str] | None:
     return None
 
 
-def misread_article(text: str, expected: int) -> tuple[str, str] | None:
-    """"Paeal 29" on a line of its own, right after article 28. The text stays as it was read."""
-    match = re.fullmatch(r"([^\W\d_]{4,6})\W{0,3}(\d{1,3})\W{0,3}", text)
-    if match and int(match[2]) == expected and SequenceMatcher(None, letters(match[1]), "pasal").ratio() >= 0.6:
+def misread_article(text: str, expected: int, next_article: int | None) -> tuple[str, str] | None:
+    """One word and the number of the article that must come next ("Paeal 29" after article 28).
+
+    The word is not judged. The number has to be the expected one and the next article heading that reads
+    cleanly has to be the one after it (or a few later, when the following heading is misread too), so
+    "Gambar 1." or "Ayat (3)" stay as they are. A line whose word is the fixed heading with stray marks
+    ("Pasal 33…", "Pasal 9,") needs no second witness. The text stays as it was read."""
+    match = re.fullmatch(r"([^\W\d_]+)[\s.:]{0,3}(\d{1,3})[^\w()\[\]]{0,3}", text)
+    if match and int(match[2]) == expected and (
+            letters(match[1]) == "pasal" or next_article is not None and expected < next_article <= expected + MISSED):
         return "pasal", match[2]
     return None
 
@@ -636,6 +643,14 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
         if body:
             margins[body[0].height == 1].append(right_margin(body))
     article = 0
+    strict, next_article = {}, {}   # the clean heading of each line, and the number of the next clean article heading
+    ordered = [l for n in sorted(pages) for l in pages[n] if not l.table and not l.pre]
+    ahead = None
+    for l in reversed(ordered):
+        strict[id(l)] = heading(l.text)
+        next_article[id(l)] = ahead
+        if strict[id(l)] and strict[id(l)][0] == "pasal" and strict[id(l)][1].isdigit():
+            ahead = int(strict[id(l)][1])
     for n in sorted(pages):
         lines = pages[n]
         if starts.get(n):
@@ -665,7 +680,7 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
             beside = [o for o in lines[max(0, at - 1):at + 2] if o is not l and not o.table]
             centred = not MARK.match(l.text) and is_centred(l, left, right) and not any(
                 abs(o.x0 - l.x0) <= (1 if by_characters else l.height * 0.6) for o in beside)
-            found = heading(l.text) or misread_article(l.text, article + 1)
+            found = strict[id(l)] or misread_article(l.text, article + 1, next_article[id(l)])
             if found and found[0] == "penjelasan":   # as a title only: the word also heads table columns
                 under = [abs(o.x0 + o.x1 - l.x0 - l.x1) <= 4 * l.height for o in lines[at + 1:at + 4]]
                 if not (at <= 5 and (centred or any(under[:1])) or len(under) == 3 and all(under)):

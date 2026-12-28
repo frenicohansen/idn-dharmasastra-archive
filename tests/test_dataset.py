@@ -146,6 +146,24 @@ class TextLayer(unittest.TestCase):
         self.assertEqual([["article_number_skipped"]], doubts(evidence))
         self.assertEqual("doubtful", evidence[0]["quality"])
 
+    def test_a_misread_article_heading_needs_the_number_and_a_witness_not_a_known_spelling(self):
+        article = "                    {}\n\nIzin diberikan oleh bupati kepada pemohon.\n\n"
+        regulation, _ = build(digital(1, article.format("Pasal 1") + article.format("Xqzal 2") + article.format("Pasal 3")))
+        self.assertEqual([("pasal", "1"), ("pasal", "2"), ("pasal", "3")], kinds(regulation))
+        self.assertIn("Xqzal 2", regulation["text"])
+        regulation, _ = build(digital(1, article.format("Pasal 1") + article.format("Gambar 2") + article.format("Pasal 2")))
+        self.assertEqual([("pasal", "1"), ("pasal", "2")], kinds(regulation))
+
+    def test_misread_article_shape_number_and_witness(self):
+        for line, expected, next_article, found in (
+            ("Paeal 29", 29, 30, True), ("Paeal 29", 29, 32, True), ("Paeal 29", 29, 33, False),
+            ("Paeal 29", 29, None, False), ("Paeal 30", 29, 30, False), ("Ayat (3)", 3, 4, False),
+            ("Pasal 33…", 33, None, True), ("Pasal28", 28, None, True), ("Gambar 1.", 1, 1, False),
+            ("Angka 2 yang", 2, 3, False),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(found, text.misread_article(line, expected, next_article) is not None)
+
     def test_letter_l_read_as_a_one_makes_the_page_doubtful(self):
         items = "\n".join(f"{mark}. barang {mark}{mark};" for mark in "abcdefghijk1")
         _, evidence = build(digital(1, "                    Pasal 1\n\nBarang itu adalah:\n" + items))
