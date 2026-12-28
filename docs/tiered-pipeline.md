@@ -130,8 +130,18 @@ With `--lanes N` the lanes of `colab_run` send a session the plan and the saved 
 `build-dataset OUT RECORD_DIR...` writes the open dataset: `index.csv`, `regulations/<type>.jsonl.gz` and `pages/<type>.jsonl.gz`. The README describes them for users. It reads `regulations/*.json` at any depth under the record directories and joins `data/facts` of the current directory.
 
 - Every character of the chosen reading must be in the text or under `removed`. If one is missing, the regulation is left out, printed, and the exit status is 1.
-- `OUT/build.sqlite` keeps what is built. A regulation is built again when its record, its facts or the code changed.
+- `OUT/build.sqlite` keeps what is built. A regulation is built again when its record, its facts, the file labels or the code changed.
 - The checks in `ocr/dataset_text.py` can turn an accepted page into `doubtful`, never the other way round.
+
+### Which law a file belongs to
+
+BPK attaches one file to more than one law, and one archive of many laws to the law of its first entry. `ocr/file_owner.py` compares every file with its law by the number and year printed on its first pages and by BPK's title. The laws come from `data/mapping` of the current directory, and `build-dataset` reads it when the folder is there.
+
+- A number and year is a digit shape with its place, never a word: `3 ... 2022` on one or two lines, with any one word between. A title-like shape is in capitals, fills its line and has the word BPK prints there, which is learned from the titles (`Known.title_word`). A date or a citation is not one.
+- Every reading of page 1 counts (text layer, Indra, the VLM), and pages 2 and 3 only while page 1 prints none. Outcomes: `belongs_here`, `belongs_to_another_law` (with `belongs_to`, the bpk_id, when the law is known), `covers_several_laws` (the titles of this law and of another law that shares the file are printed at the top of pages) and `cannot_tell`.
+- Only a file that something else claims can belong to another law: the laws that share its SHA-256 are tried first, then a known law of the same type and region that the first page prints, then an unknown law, for a file that is shared or a member of an archive. A file nobody else claims is the law's own, however its number reads.
+- `belongs_to_another_law` files stay out of the text, the structure and the tables of the regulation. They are listed under `files_of_other_laws` with the label, `archive_url`, `bpk_url` and `sha256`, and their pages are in the pages file with `left_out`. A regulation whose every file belongs to another law has no text, no file and no page, only that list. `cannot_tell` and `covers_several_laws` files stay in the text with `owner` on the file. `index.csv` counts them in `files_of_other_laws` and `files_cannot_tell`.
+- The type is a word that characters do not tell: a Perbup and a Perda of one region with the same number and year are told apart only when their titles differ enough.
 
 ## Search
 
