@@ -133,6 +133,25 @@ vLLM 0.36.0 with float32 on a Colab T4, the same pinned checkpoint, greedy, 1540
 - The loop stop: C_g054 takes 110.6 s to hit 4096 tokens alone and 12.6 s when cut at 363 tokens. Without masking tables the loop test fired on 20 of the other 94 pages, all of them with tables, so tables are masked and the test applies only to reads that did not end on their own. With the mask only C_g054 fires.
 - vLLM's own repeat stop (`repetition_detection`, 16 repeats of 4 to 64 tokens) is only a shortcut: the loop test decides what is kept. It has not been run on a GPU yet.
 
+## Score stored readings
+
+`evaluate-ocr` scores readings that are already stored, so it needs no OCR and no GPU, and one call compares any change with the last run. Its references are small public regulation text in `docs/examples/ocr-eval/`: the whole-table references of two samples (`tables2.txt`, 12 tables, and `tables3.txt`, 8), the 288 checked lines, and the pilot's grades. The readings are scratch output and come from paths. Rows of the 12 held-out documents are dropped by `file_id` and `bpk_id`, and the report counts what it dropped.
+
+```bash
+w=../dharmasastra-out/.work
+uv run evaluate-ocr --tables2 $w/tables2/predictions --tables3 $w/tables3 \
+  --lines $w/training/eval/baseline.json --pilot $w/gpu-pilot/tier/guard-set.json \
+  --baseline docs/examples/ocr-eval/expected.json
+```
+
+Each part runs only when its readings are given. `--json` prints the full report, `--baseline` prints only the figures that moved since an earlier `--json` report, and `expected.json` holds the figures of the merged code.
+
+- **Tables:** exact non-empty cells, values in a printed numeric slot that differ (and how many changed their digits), cells where both sides hold digits that differ, and missing and invented tokens, for the current, split and combined readings. An arm with no table falls back to the current reading. It also counts the cells the split and combined rules accept and how many of those are wrong.
+- **Lines:** CER, exact numbers, dates and article references, and lines whose digit runs differ, per engine and subset.
+- **Pilot:** `vlm_guard` runs on the stored GPU and CPU text of each page, so a guard change shows here. Decisions are counted by the grade a person gave the page.
+
+It reproduces the figures of the reports it was built from: tables2 (122, 223 of 396 exact cells, 96 and 74 wrong values, 72 of 235 cells accepted with 1 wrong), tables3 (107, 241 and 250 of 324, 44, 20 and 20 digit errors, 126 of 265 cells accepted with none wrong), the line evaluation (3.77% CER, 161 of 172 numbers, 7 of 7 dates for Indra) and the guard table above. The pilot's first report counted 1 `agree` and 16 `needs_review` on the 17 grade A pages because it ran the guard before the crest-marker and repetition changes. The same stored text now gives 12 and 5, and 85 `agree`, 8 `needs_review` and 2 rejects on all 95 pages, the figures of the [guard section](#on-95-pages-from-the-vllm-run).
+
 ## Distill an ML router
 
 Use finished conversion records to fit the character language model and sample scanned pages. Set `records` to a conversion output directory or its `regulations` subdirectory. Repeat `--records-dir` to combine outputs. Keep the model and bundle under `/tmp/dharmasastra-triage/`.

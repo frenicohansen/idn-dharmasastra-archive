@@ -1,0 +1,102 @@
+@A01
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+|||||||||atas produk yang dihasilkan secara periodik 5. Memiliki dokumen SOP proses kalibrasi periodik untuk peralatan quality control 6. Memiliki dokumen berupa SOP evakuasi bencana, termasuk penataan rambu keselamatan kerja 7. Memiliki sertifikat|||
+@A03
+No|Nomenklatur PB UMKU|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|Masa Berlaku|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)
+||produk (obat) yang paling banyak diproduksi di fasilitas yang akan diajukan perpanjangan Sertifikat CPOB; dan 4. Perkembangan tindakan perbaikan dan pencegahan berdasarkan hasil pengawasan CPOB terakhir.|||||
+|2) Persetujuan gudang di luar lokasi pabrik|1. Daftar perubahan bermakna sejak pengawasan CPOB terakhir; 2. Daftar penyimpangan sejak pengawasan CPOB terakhir; dan 3. Perkembangan tindakan perbaikan dan tindakan pencegahan berdasarkan hasil pengawasan CPOB terakhir.|1. Perpanjangan Sertifikat CPOB yang tidak memerlukan inspeksi = 10 Hari 2. Perpanjangan Sertifikat CPOB yang memerlukan inspeksi = 35 Hari||Maksimal 5 tahun||
+@A11
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+~2x1~|~2x1~|~2x1~|~2x1~||||dan Beracun (B3) b. Sarana IPAL (Instalasi Pengolahan Air Limbah) untuk menampung dan menetralisir limbah cairan dari hasil sisa kegiatan produksi|||~2x1~||
+^|^|^|^|- Menengah|Menengah Tinggi|NIB dan Sertifikat Standar|1. Memiliki dokumen rencana penggunaan jenis, spesifikasi, jumlah, dan asal dari bahan baku,|7 Hari|1. Memiliki bukti penyampaian wajib Data Industri tervalidasi setiap 6 (enam) bulan sekali sesuai|^|Seluruhnya|Menteri/ Kepala Badan
+@A14
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+|||||||||kalibrasi periodik untuk peralatan quality control 6. Memiliki dokumen hasil uji laboratorium independen secara periodik untuk produk yang dihasilkan 7. Memiliki dokumen berupa SOP evakuasi bencana, termasuk penataan rambu keselamatan kerja|||
+@A17
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+|||||||kan di dalam ruangan dan dampak- nya terhadap lingku- ngan luar pabrik e. Area Pengawa- san Mutu 1) Labora- torium pengawa- san mutu harus terpisah dari area produksi 2) Area penguji- an kimia,|||||
+@A24
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+|||||||||pengangkut- an, sesuai peraturan perundang- undangan 3. Pencantuman spesifikasi, komposisi bahan dan/atau care label pada produk atau kemasan yang membuktikan dilaksanakan- nya pelayanan minimal pada pelanggan 4. Memiliki dokumen hasil kalibrasi peralatan quality control secara periodik atau|||
+@B03
+NO|URAIAN|APBN TAHUN ANGGARAN|NILAI
+34.|Instalasi Gardu Distribusi yang berlokasi tersebar di Provinsi Kalimantan Barat, hasil kegiatan Satuan Kerja Listrik Perdesaan Kalimantan Barat|2014|Rp7.466.182.759,00
+35.|Instalasi Gardu Distribusi yang berlokasi tersebar di Provinsi Kalimantan Barat, hasil kegiatan Satuan Kerja Listrik Perdesaan Kalimantan Barat|2015|Rp6.321.022.966,00
+36.|Instalasi Gardu Distribusi yang berlokasi tersebar di Provinsi Kalimantan Selatan, hasil kegiatan Satuan Kerja Listrik Perdesaan Kalimantan Selatan|2014|Rp9.052.755.000,00
+37.|Instalasi Gardu Distribusi yang berlokasi tersebar di Provinsi Kalimantan Selatan, hasil kegiatan Satuan Kerja Listrik Perdesaan Kalimantan Selatan|2015|Rp5.213.096.000,00
+38.|Instalasi Gardu Distribusi yang berlokasi tersebar di Provinsi Kalimantan Tengah, hasil kegiatan Satuan Kerja Listrik Perdesaan Kalimantan Tengah|2014|Rp10.457.952.250,00
+39.|Instalasi Gardu Distribusi yang berlokasi tersebar di Provinsi Kalimantan Tengah, hasil kegiatan Satuan Kerja Listrik Perdesaan Kalimantan Tengah|2015|Rp8.126.518.000,00
+40.|Instalasi Gardu Distribusi yang berlokasi tersebar di Provinsi Kalimantan Timur, hasil kegiatan Satuan Kerja Listrik Perdesaan Kalimantan Timur|2014|Rp10.621.272.200,00
+@C04
+1|2|3
+||
+31|1.181.600|1.323.400
+32|1.193.600|1.336.900
+33|1.205.700|1.350.400
+34|1.217.700|1.363.900
+35|1.229.700|1.377.300
+36|1.241.700|1.390.800
+37|1.253.800|1.404.300
+38|1.265.800|1.417.700
+39|1.277.800|1.431.200
+40|1.289.900|1.444.700
+41|1.301.900|1.458.200
+42|1.313.900|1.471.600
+43|1.326.000|1.485.200
+44|1.338.000|1.498.600
+45|1.350.000|1.512.000
+46|1.362.100|1.525.600
+47|1.374.100|1.539.000
+48|1.386.100|1.552.500
+49|1.398.200|1.566.000
+50|1.410.200|1.579.500
+51|1.422.200|1.592.900
+52|1.434.200|1.606.400
+||
+@C06
+JENIS PENERIMAAN NEGARA BUKAN PAJAK|SATUAN|TARIF
+XI. JASA TEKNOLOGI BAHAN BAKAR DAN REKAYASA DESAIN||
+A. Perusahaan minyak dan gas||
+1. Piping||
+a. Gambar/modeling design|per pekerjaan per jam|Rp 112.000,00
+b. Analisis desain|per pekerjaan per jam|Rp 448.000,00
+2. Struktur||
+a. Gambar/modeling design|per pekerjaan per jam|Rp 112.000,00
+b. Analisis desain|per pekerjaan per jam|Rp 448.000,00
+3. Equipment||
+a. Gambar/modeling design|per pekerjaan per jam|Rp 112.000,00
+b. Analisis desain|per pekerjaan per jam|Rp 299.000,00
+@D02
+No|Kode|Uraian|Akun|Uraian Akun|Jumlah 2020
+416|095|DEWAN PERWAKILAN DAERAH (DPD)|131111|Tanah|0
+417|095|DEWAN PERWAKILAN DAERAH (DPD)|133111|Gedung dan Bangunan|0
+418|095|DEWAN PERWAKILAN DAERAH (DPD)|137211|Akumulasi Penyusutan Gedung dan Bangunan|0
+~1x5~|^|^|^|^|0
+419|100|KOMISI YUDISIAL RI|131111|Tanah|0
+420|100|KOMISI YUDISIAL RI|133111|Gedung dan Bangunan|0
+421|100|KOMISI YUDISIAL RI|137211|Akumulasi Penyusutan Gedung dan Bangunan|0
+~1x5~|^|^|^|^|0
+422|103|BADAN NASIONAL PENANGGULANGAN BENCANA|131111|Tanah|0
+423|103|BADAN NASIONAL PENANGGULANGAN BENCANA|133111|Gedung dan Bangunan|0
+424|103|BADAN NASIONAL PENANGGULANGAN BENCANA|137211|Akumulasi Penyusutan Gedung dan Bangunan|0
+~1x5~|^|^|^|^|0
+425|104|BADAN NASIONAL PENEMPATAN DAN PERLINDUNGAN TENAGA KERJA INDONESIA|131111|Tanah|811.041.900
+426|104|BADAN NASIONAL PENEMPATAN DAN PERLINDUNGAN TENAGA KERJA INDONESIA|133111|Gedung dan Bangunan|2.532.011.414
+@E16
+Piutang Bukan Pajak pada BA 999.99 UAPBUN TK DJKN|31 Desember 2024 (Audited)|31 Desember 2023 (Audited)
+ii. Aset Kredit eks Kelolaan PT PPA|100.789.774.362.132|98.650.243.861.984
+iii. Piutang eks BDL|9.489.829.403.284|9.804.621.066.581
+b) Piutang pemanfaatan sewa BMN pada KKKS|27.559.163.426|31.685.892.655
+Jumlah|211.984.900.696.273|211.580.985.087.285
+@E18
+Koreksi Nilai Aset Non Revaluasi|31 Desember 2023 (Audited)|31 Desember 2022 (Audited)
+1.Koreksi Nilai Aset Tetap Non Revaluasi|62.559.753.652.634|(68.024.459.762.604)
+2.Koreksi Nilai Aset Lainnya Non Revaluasi|(5.494.721.601.883)|1.369.550.410.667
+3.Penyesuaian Konsolidasi|(83.313.803.470)|5.701.893.036.000
+Jumlah|56.981.718.247.281|(60.953.016.315.937)

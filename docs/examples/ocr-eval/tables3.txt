@@ -1,0 +1,66 @@
+@A02
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+|||||||ketentuan peraturan perundang- undangan di bidang perpajakan 2. Koperasi a. Surat Permohonan b. Nomor Induk Berusaha c. Salinan kartu tanda penduduk pengurus koperasi dilengkapi dengan salinan kartu tanda penduduk anggota koperasi|||||
+@A12
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+|||||||||ketentuan peraturan perundang- undangan. 3. Menjalankan kegiatan usaha sesuai dengan persyaratan dan standar yang telah ditetapkan. 4. Surat pernyataan memiliki Penanggung Jawab Teknis Obat Hewan (PJTOH yang dilengkapi dengan pernyataan dari PJTOH, ijazah PJTOH,|||
+@A13
+No|Kode KBLI|Judul KBLI|Ruang Lingkup|Skala Usaha|Tingkat Risiko|Perizinan Berusaha|Persyaratan|Jangka Waktu Penerbitan|Kewajiban|PB UMKU|Parameter|Kewenangan
+(1)|(2)|(3)|(4)|(5)|(6)|(7)|(8)|(9)|(10)|(11)|(12)|(13)
+|||||||terpa- sang pada data usaha 3. Memiliki dokumen struktur organisasi SDM minimal terdiri dari: a. Pimpinan perusaha- an b. Bagian produksi dan/atau quality control c. Bagian pemasaran 5. Memiliki dokumen bagan alur:||termasuk penataan rambu keselamatan kerja 6. Memiliki sertifikat Sistem Manajemen Mutu (ISO 9001)|||
+@B01
+NO|URAIAN|APBN TAHUN ANGGARAN|NILAI
+21.|Instalasi Jaringan Listrik Tegangan Menengah (JTM) yang berlokasi tersebar di Provinsi Banten, hasil kegiatan Satuan Kerja Listrik Perdesaan Banten|2015|Rp20.423.625.650,00
+22.|Instalasi Jaringan Listrik Tegangan Menengah (JTM) yang berlokasi tersebar di Provinsi Jawa Barat, hasil kegiatan Satuan Kerja Listrik Perdesaan Jawa Barat|2014|Rp30.498.184.800,00
+23.|Instalasi Jaringan Listrik Tegangan Menengah (JTM) yang berlokasi tersebar di Provinsi Jawa Barat, hasil kegiatan Satuan Kerja Listrik Perdesaan Jawa Barat|2015|Rp33.405.318.605,00
+24.|Instalasi Jaringan Listrik Tegangan Menengah (JTM) yang berlokasi tersebar di Provinsi Jawa Tengah dan Provinsi Daerah Istimewa Yogyakarta, hasil kegiatan Satuan Kerja Listrik Perdesaan Jawa Tengah dan Daerah Istimewa Yogyakarta|2014|Rp19.794.677.771,00
+25.|Instalasi Jaringan Listrik Tegangan Menengah (JTM) yang berlokasi tersebar di Provinsi Jawa Tengah dan Provinsi Daerah Istimewa Yogyakarta, hasil kegiatan Satuan Kerja Listrik Perdesaan Jawa Tengah dan Daerah Istimewa Yogyakarta|2015|Rp9.121.924.900,00
+26.|Instalasi Jaringan Listrik Tegangan Menengah (JTM) yang berlokasi tersebar di Provinsi Jawa Timur, hasil kegiatan|2014|Rp28.087.516.585,00
+@C05
+JENIS PENERIMAAN NEGARA BUKAN PAJAK|SATUAN|TARIF
+5. Pembuatan model propeller dari bahan bronze dengan diameter 10 cm|per unit|Rp 21.000.000,00
+6. Pembuatan model propeller dari bahan bronze dengan diameter 20 cm|per unit|Rp 26.000.000,00
+7. Pembuatan model propeller dari bahan bronze dengan diameter 30 cm|per unit|Rp 32.100.000,00
+8. Pembuatan model bangunan lepas pantai type fixed (statis)|per paket|Rp 95.000.000,00
+9. Pembuatan model bangunan lepas pantai type fixed dengan super structure (bangunan atas)|per paket|Rp 132.000.000,00
+10. Pembuatan model bangunan lepas pantai type floating (terapung) dengan mooring (penambatan)|per paket|Rp 175.000.000,00
+11. Pembuatan model bangunan lepas pantai type floating termasuk mooring dan super structure (bangunan atas)|per paket|Rp 204.500.000,00
+12. Pembuatan model kapal/bangunan kelautan khusus|per paket|Rp 83.500.000,00
+@D03
+Kode Akun|Uraian Akun|APBN|Realisasi 2023|% thd APBN|Realisasi 2022|Kenaikan/penurunan|% Kenaikan/ penurunan
+|Negara dari Pengelola Barang||||||
+425141|Pendapatan atas Pengelolaan BMN yang Berasal dari KKKS|6.688.000|213.735.355.165|3.195.803, 76%|251.840.175.563|(38.104.820.398)|-15,13%
+425142|Pendapatan atas Pengelolaan BMN yang Berasal dari Kontraktor PKP2B|117.389.786.000|528.386.930.575|450,11%|352.188.146.613|176.198.783.962|50,03%
+425143|Pendapatan atas Pemanfaatan Aset Properti|2.366.044.000|637.160.330|26,93%|2.099.951.416|(1.462.791.086)|-69,66%
+425144|Pendapatan Atas Aset Saham dan Surat Berharga Lain||2.577.149.393||548.127.671|2.029.021.722|370,17%
+425145|Pendapatan Kompensasi Aset Bekas Milik Asing/Tionghoa|7.000.000.000|3.057.175.007|43,67%|7.469.190.983|(4.412.015.976)|-59,07%
+@R01
+~2x1~No.|~2x1~Uraian|~2x1~Saldo Awal|~1x2~MUTASI|^|~2x1~Saldo Akhir
+^|^|^|TAMBAH|KURANG|^
+1|2|3|5|6|7
+1|Utang Perhitungan Fihak Ketiga (PFK)|4.114.602,00|5.331.729,00|8.643.781,00|802.550,00
+2|Pendapatan diterima dimuka|267.337.060,49|522.591.752,07|486.699.501,53|303.229.311,03
+3|Hutang Bunga|0|||-
+4|Hutang Jasa Bank|0|||-
+5|Bagian Lancar Utang Dalam Negeri-Pemerintah Pusat|0|||-
+6|Utang Belanja|48.699.563.477,31|246.568.734.291,04|220.585.913.714,58|74.682.384.053,77
+7|Utang Jangka Pendek Lainnya|228.747.705,00|6.875.500,00|12.351.000,00|223.272.205,00
+|Jumlah|49.199.762.844,80|247.103.533.272,11|221.093.607.997,11|75.209.688.119,80
+@R27
+~3x1~No|~3x1~Kode|~3x1~Urusan / Bidang Urusan / Program / Kegiatan / Sub Kegiatan|~3x1~Indikator Program / Kegiatan / Sub Kegiatan|~1x8~Capaian Kinerja Dan Kerangka Pendanaan|^|^|^|^|^|^|^
+^|^|^|^|~2x1~Target 2026|~1x5~Pagu Indikatif Belanja (Rp)|^|^|^|^|~2x1~Lokasi|~2x1~Sumber Dana
+^|^|^|^|^|Operasi|Modal|Tidak Terduga|Transfer|Total|^|^
+1|2|3|4|5|6|7|8|9|10|11|12
+|||Jumlah Laporan Hasil Pembinaan Pelayanan Keluarga Berencana dan Kesehatan Reproduksi di Fasilitas Kesehatan Termasuk Jaringan dan Jejaringnya|20 Laporan|0,00|0,00|0,00|0,00|0,00|Kab. Bolaang Mongondow Utara, Semua Kecamatan, Semua Kel/Desa|Dana Bagi Hasil (DBH)
+786|2.14.03.2.03.0010|Peningkatan Kompetensi Tenaga Pelayanan Keluarga Berencana dan Kesehatan Reproduksi|||||||||
+|||Jumlah Tenaga Pelayanan yang Mengikuti Peningkatan Kompetensi Tenaga Pelayanan Keluarga Berencana dan Kesehatan Reproduksi|30 Orang|0,00|0,00|0,00|0,00|0,00|Kab. Bolaang Mongondow Utara, Semua Kecamatan, Semua Kel/Desa|PENDAPATAN ASLI DAERAH (PAD)
+|2.14.03.2.04|Pemberdayaan dan Peningkatan Peran Serta Organisasi Kemasyarakatan Tingkat Daerah Kabupaten/Kota dalam Pelaksanaan Pelayanan dan Pembinaan Kesertaan Ber-KB|-|-|||||||
+787|2.14.03.2.04.0006|Pelaksanaan dan Pengelolaan Program Bangga Kencana di Kampung Keluarga Berkualitas|||||||||
+|||Jumlah Kampung Keluarga Berkualitas yang mengikuti Pelaksanaan dan Pengelolaan Program Bangga Kencana (Pembangunan Keluarga, Kependudukan, dan Keluarga Berencana)|35 Kampung|30.000.000,00|0,00|0,00|0,00|30.000.000,00|Kab. Bolaang Mongondow Utara, Semua Kecamatan, Semua Kel/Desa|DAK Non Fisik-B OKKB-BOKB Dana Alokasi Umum (DAU)
+788|2.14.03.2.04.0007|Integrasi Pembangunan Lintas Sektor di Kampung KB|||||||||
+|||Jumlah Dokumen Hasil Integrasi Pembangunan Lintas Sektor di Kampung KB|5 Dokumen|0,00|0,00|0,00|0,00|0,00|Kab. Bolaang Mongondow Utara, Semua Kecamatan, Semua Kel/Desa|DAK Non Fisik-B OKKB-BOKB
+|2.14.04|PROGRAM PEMBERDAYAAN DAN PENINGKATAN KELUARGA SEJAHTERA (KS)|-|-|||||||
+|2.14.04.2.01|Pelaksanaan Pembangunan Keluarga Melalui Pembinaan Ketahanan dan Kesejahteraan Keluarga|-|-|||||||
+789|2.14.04.2.01.0017|Promosi dan Sosialisasi Kelompok Kegiatan Ketahanan dan Kesejahteraan Keluarga (BKB, BKR, BKL, PPKS, PIK-R dan Usaha Peningkatan Pendapatan Keluarga Akseptor (UPPKA))|||||||||

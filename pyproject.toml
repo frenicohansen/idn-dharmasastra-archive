@@ -23,6 +23,7 @@ build-release = "idn_dharmasastra_archive.build_release:main"
 tiered-laws = "idn_dharmasastra_archive.ocr.tiered:main"
 export-laws = "idn_dharmasastra_archive.ocr.export:main"
 search-laws = "idn_dharmasastra_archive.ocr.search:main"
+evaluate-ocr = "idn_dharmasastra_archive.ocr.evaluate:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
