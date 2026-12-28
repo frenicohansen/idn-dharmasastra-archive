@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 import re
 from statistics import median
 
@@ -247,17 +248,54 @@ def list_structure(text: str, indents: dict[int, float] | None = None, tolerance
     return []
 
 
+def model_reading(row: heading_model.Row, model: heading_model.HeadingModel) -> tuple[str, int | None] | None:
+    """The heading kind and number a line reads as, from the exact parser or else the model's best class."""
+    if row.exact:
+        return row.exact, row.number
+    if not heading_model.eligible(row):
+        return None
+    kind, _ = model.score(row)
+    if kind == "none":
+        return None
+    return kind, heading_model.numeral(heading_model.printed_number(row.text, kind)) if kind in heading_model.NUMBERED else None
+
+
+def is_catchword(row: heading_model.Row, kind: str, body: dict[int, list[heading_model.Row]],
+                 model: heading_model.HeadingModel) -> bool:
+    """The last text line of a page that repeats a heading the next page opens with.
+
+    "Opens" is the next page's first three text lines, so a letterhead above the heading does not hide
+    it. The opening's reading may itself be garbled, so only kind and number are compared, and a number
+    either side could not read matches. Layout decides, not spelling: a printed catchword is often
+    misread more than the heading it announces.
+    """
+    lines, following = body.get(row.page), body.get(row.page + 1)
+    if not lines or lines[-1] is not row or not following:
+        return False
+    number = heading_model.numeral(heading_model.printed_number(row.text, kind)) if kind in heading_model.NUMBERED else None
+    for line in following[:3]:
+        if (opening := model_reading(line, model)) and opening[0] == kind and (
+                number is None or opening[1] is None or number == opening[1]):
+            return True
+    return False
+
+
 def model_headings(pages: list[dict], model: heading_model.HeadingModel) -> dict:
     found = {}
     if not any(page.get("selected_engine") == "indra_tiny" for page in pages):
         return found
     title = " ".join(block["text"] for block in pages[0].get("blocks", []))
     amending = AMENDMENT_TITLE.search(title.casefold().partition("menimbang")[0][:1600]) is not None
-    for row in heading_model.rows(pages, exact_model_headings):
+    data = heading_model.rows(pages, exact_model_headings)
+    body = defaultdict(list)   # the text lines of each page, without header, footer, page number and stray marks
+    for row in data:
+        if row.label not in {"Page-Header", "Page-Footer"} and sum(c.isalpha() for c in row.text) >= 3:
+            body[row.page].append(row)
+    for row in data:
         if row.label != "Page-Header" and (result := model.find(row)):
             kind, review = result
             # Number sequences in amendment quotations belong to the cited law.
-            if not (amending and kind in heading_model.NUMBERED):
+            if not (amending and kind in heading_model.NUMBERED) and not is_catchword(row, kind, body, model):
                 found.setdefault((row.page, row.block), []).append((row, kind, review))
     return found
 

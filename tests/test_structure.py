@@ -34,6 +34,37 @@ class LegalStructureTests(unittest.TestCase):
         baseline = attach_legal_structure([source])
         self.assertEqual(attach_legal_structure([source], model=FixtureModel()), baseline)
 
+    def test_catchword_at_page_foot_is_not_a_learned_heading(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"pasal": 0.9, "bab": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return ("none", 1.0) if row.text.startswith(("isi", "ss")) else ("bab" if row.text.startswith("BA") else "pasal", 0.99)
+
+        def build(foot, opening, letterhead=(), speck=()):
+            first = page(1, ("Section-Header", "Pasal 1"), ("Text", "isi satu dua"), ("Text", foot),
+                         *speck, ("Page-Footer", "1"))
+            second = page(2, ("Page-Header", "Perda"), *(("Text", line) for line in letterhead),
+                          ("Text", opening), ("Text", "isi dua tiga"))
+            for current in (first, second):
+                current["selected_engine"] = "indra_tiny"
+                for block in current["blocks"]:
+                    block["bbox"] = [25, 30, 55, 40]
+            return [node["label"] for node in attach_legal_structure([first, second], model=FixtureModel())]
+
+        self.assertEqual(build("Paacl 3 .", "Pasal 3"), ["Pasal 1", "Pasal 3"])   # exact opening, garbled catchword
+        self.assertEqual(build("Paacl 3 .", "Pasai 3"), ["Pasal 1", "Pasai 3"])   # both garbled: the opening stays, the catchword goes
+        self.assertEqual(build("Paacl 3 .", "Pasai Z"), ["Pasal 1", "Pasai Z"])   # the opening's number cannot be read
+        self.assertEqual(build("Paacl 3 .", "Pasal 4"), ["Pasal 1", "Paacl 3 .", "Pasal 4"])   # another number
+        self.assertEqual(build("Paacl 3 .", "isi baru"), ["Pasal 1", "Paacl 3 ."])   # no heading on the next page
+        self.assertEqual(build("Paacl 3 .", "Pasal 3", letterhead=("isi kop", "isi kop dua")), ["Pasal 1", "Pasal 3"])
+        self.assertEqual(build("Paacl 3 .", "Pasal 3", letterhead=("isi kop",) * 3), ["Pasal 1", "Paacl 3 .", "Pasal 3"])
+        self.assertEqual(build("Paacl 3 .", "Pasal 3", speck=(("Text", "ss( 3 )."),)), ["Pasal 1", "Pasal 3"])
+        self.assertEqual(build("BAB 3", "Pasal 3"), ["Pasal 1", "BAB 3", "Pasal 3"])   # another kind
+
     def test_number_field_survives_heading_spacing_errors(self):
         self.assertEqual(printed_number("BA B XI", "bab"), "XI")
         self.assertEqual(printed_number("Paragraf5", "paragraf"), "5")
