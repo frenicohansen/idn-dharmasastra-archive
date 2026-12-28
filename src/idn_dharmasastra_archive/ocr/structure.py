@@ -8,16 +8,17 @@ from statistics import median
 
 from . import heading_model
 
-ARTICLE = re.compile(r"pasal\s+(\d+\s?[a-z]?|[ivxlcdm]+)\.?\s*", re.IGNORECASE)
+PASAL, BAB, BAGIAN, PARAGRAF, LAMPIRAN, PENJELASAN = heading_model.KINDS   # the six fixed words
+ARTICLE = re.compile(rf"{PASAL}\s+(\d+\s?[a-z]?|[ivxlcdm]+)\.?\s*", re.IGNORECASE)
 MISREAD_ARTICLE = re.compile(r"[^\W\d_]{2,}\s+(\d{1,4})\.?")
-OTHER_HEADING = re.compile(r"(?:bab|bagian|paragraf|lampiran|penjelasan)\b", re.IGNORECASE)
-CHAPTER = re.compile(r"bab\s+([ivxlcdm]+|\d+|pertama|ke\w+)(?:[-–.]?\s+.+|\.)?", re.IGNORECASE)
-FUSED_CHAPTER = re.compile(r"BAB(?:[IVXLCDM]+|\d+)")
-PART = re.compile(r"bagian\s+(ke\s*\w+|pertama)\s*\.?", re.IGNORECASE)
-PARAGRAPH = re.compile(r"paragraf\s+(\d+|[ivxlcdm]+)\s*\.?", re.IGNORECASE)
-ANNEX = re.compile(r"lampiran\b", re.IGNORECASE)
+OTHER_HEADING = re.compile(rf"(?:{BAB}|{BAGIAN}|{PARAGRAF}|{LAMPIRAN}|{PENJELASAN})\b", re.IGNORECASE)
+CHAPTER = re.compile(rf"{BAB}\s+([ivxlcdm]+|\d+|pertama|ke\w+)(?:[-–.]?\s+.+|\.)?", re.IGNORECASE)
+FUSED_CHAPTER = re.compile(BAB.upper() + r"(?:[IVXLCDM]+|\d+)")
+PART = re.compile(rf"{BAGIAN}\s+(ke\s*\w+|pertama)\s*\.?", re.IGNORECASE)
+PARAGRAPH = re.compile(rf"{PARAGRAF}\s+(\d+|[ivxlcdm]+)\s*\.?", re.IGNORECASE)
+ANNEX = re.compile(rf"{LAMPIRAN}\b", re.IGNORECASE)
 EXPLANATION = re.compile(
-    r"penjelasan(?:\s+(?:atas\b|umum\b|pasal demi pasal\b|undang[- ]undang\b).*)?\.?",
+    rf"{PENJELASAN}(?:\s+(?:atas\b|umum\b|pasal demi pasal\b|undang[- ]undang\b).*)?\.?",
     re.IGNORECASE,
 )
 AMENDMENT_TITLE = re.compile(r"\bperubahan(?:\s+(?:pertama|ke\w+))?\s+atas\b", re.IGNORECASE)
