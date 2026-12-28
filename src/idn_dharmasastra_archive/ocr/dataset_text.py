@@ -25,18 +25,15 @@ from .state import base_jenis, jenis_of
 from .tiered import annotate
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"
-HEAD = {
-    "lampiran": re.compile(rf"lampiran(?:\s+{NUMBER})?\s*[.:]?", re.I),
-    "penjelasan": re.compile(r"penjelasan\s*[.:]?", re.I),
-    "bab": re.compile(rf"bab\s*{NUMBER}\s*\.?", re.I),
-    "bagian": re.compile(r"bagian\s+(\w+(?:\s\w+)?)\s*\.?", re.I),
-    "paragraf": re.compile(rf"paragraf\s+{NUMBER}\s*\.?", re.I),
-    "pasal": re.compile(rf"pasal\s+{NUMBER}\s*\.?", re.I),
-}
+REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*[.:]?", "penjelasan": r"\s*[.:]?", "bab": rf"\s*{NUMBER}\s*\.?",
+        "bagian": r"\s+(\w+(?:\s\w+)?)\s*\.?", "paragraf": rf"\s+{NUMBER}\s*\.?", "pasal": rf"\s+{NUMBER}\s*\.?"}
+# also printed with a quotation mark before it in an amending law, and letter-spaced: "Pasal 11, B A B II
+HEAD = {kind: re.compile(r"[\"'“”„]?" + r"\s?".join(kind) + rest, re.I) for kind, rest in REST.items()}
 LEVEL = {"lampiran": 1, "penjelasan": 1, "bab": 2, "bagian": 3, "paragraf": 4, "pasal": 5}
 MARK = re.compile(r"(\(\s*(?:\d{1,3}[a-z]?|[a-z])\s*\)|[a-z]\.(?=\s)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,3}\))\s*(?=\S)")
 # "7/Pd/?4", "Pasal é huruf d": a number the reader could not read
-UNREADABLE = re.compile(r"\d\?\d|[/.-]\?\d|\d\?[/-]|\b[Pp]asal (?![ivxlcdmIVXLCDM]\b)[^\W\d_](?=[\s,])")
+UNREADABLE = re.compile(r"\d\?\d|[/.-]\?\d|\d\?[/-]|[©®]|\b[Pp]asal (?![ivxlcdmIVXLCDM]\b)[^\W\d_](?=[\s,])")
+AMOUNTS = re.compile(r"(?:(?<!\S)\d{1,3}(?:\.\d{3})+(?:,\d+)?(?:\s+|$)){2}")   # two amounts side by side: a table row
 DOTTED = re.compile(r"(?:…|\s\.|\.\s?\.)\s*$")   # "Pasal 5 ...", the way a catchword ends
 SMALL = re.compile(r"\W*\w{0,3}\W*")   # a list mark, a colon, a stray sign: not a column of its own
 KIND = {".a": "huruf", ".1": "angka", ")a": "huruf-kurung", ")1": "angka-kurung"}
@@ -312,6 +309,7 @@ def text_layer_lines(page: dict) -> list[Line]:
             raw = raw.expandtabs().rstrip()
             lines.append(Line(raw, len(raw) - len(raw.lstrip()), y, len(raw), y + 1, page["page"]))
     mark_layout_columns(lines)
+    grow_tables(lines)
     return lines
 
 
@@ -338,8 +336,9 @@ def mark_layout_columns(lines: list[Line]) -> None:
         if 2 * lined_up < len(wide) and flush >= 0.6 * len(cut):
             continue
         for c, _ in gutters:
-            left = sum(not SMALL.fullmatch(row[:c].strip()) for row in window)
-            if left >= 3 and sum(bool(row[c:].strip()) for row in window) >= 3:
+            # "Mengingat  :  Pasal 5" is a label and its text, not two columns
+            left = sum(not SMALL.fullmatch(row[:c].strip()) and row[:c].rstrip()[-1:] != ":" for row in window)
+            if left >= 3 and sum(row[c:].strip()[:1] not in ("", ":") for row in window) >= 3:
                 for line in lines[i:i + span]:
                     line.pre = True
                 break
@@ -357,6 +356,51 @@ def mark_layout_columns(lines: list[Line]) -> None:
         if b - a <= reach and not any(titled[a:b]):
             for line in lines[a:b]:
                 line.pre = True
+
+
+def grow_tables(lines: list[Line]) -> None:
+    """Give a table the lines next to it that stand in its columns, such as a row whose label runs over four lines."""
+    def cells(line):
+        return [match.span() for match in re.finditer(r"\S+(?: \S+)*", line.raw)]
+
+    at = 0
+    while at < len(lines):
+        end = at
+        while end < len(lines) and lines[end].pre:
+            end += 1
+        rows = [cells(line) for line in lines[at:end]]
+        if sum(len(row) > 1 for row in rows) < 3:
+            at = max(end, at + 1)
+            continue
+        used = Counter(c for row in rows if len(row) > 1 for a, b in row for c in range(a, b))
+        rare = 0.1 * sum(len(row) > 1 for row in rows)
+        filled = "".join("x" if used[c] > rare else " " for c in range(max(used) + 1))
+        columns = [match.span() for match in re.finditer(r"x+(?: x+)*", filled)]
+
+        def grow(at, step):
+            """The first line from ``at`` on that is not in the table."""
+            waiting = []   # labels a blank line away from the table: they need a row of it behind them
+            while 0 <= at < len(lines) and not lines[at].pre:
+                line, near = lines[at], lines[at - step]
+                gap = max(line.y0 - near.y1, near.y0 - line.y1)   # in lines
+                held = [[k for k, (a, b) in enumerate(columns) if x < b and a < y] for x, y in cells(line)]
+                if gap > 3 or len(columns) < 3 or heading(line.text) or any(len(each) != 1 for each in held):
+                    break
+                row = len({each[0] for each in held}) > 1
+                if not row and (held[0][0] == 0 or not letters(line.text)):   # a sentence or a page number
+                    break
+                waiting.append(line)
+                if row or gap < 1 and len(waiting) == 1:
+                    for line in waiting:
+                        line.pre = True
+                    waiting = []
+                at += step
+            return at - step * len(waiting)
+
+        size = end - at
+        end, at = grow(end, 1), grow(at - 1, -1) + 1
+        if end - at == size:   # else once more, with the columns of the larger table
+            at = end
 
 
 def page_lines(page: dict, doubts: list[str]) -> list[Line]:
@@ -388,7 +432,8 @@ def page_lines(page: dict, doubts: list[str]) -> list[Line]:
                 continue
             out.extend(merged(row) for row in rows)
     loose = [l for l in out if not l.table and not l.pre and not letters(l.text) and re.search(r"\d", l.text)]
-    if len(loose) > 5:   # more than page numbers: a chart's or a broken table's figures, read as lines of text
+    amounts = [l for l in out if not l.table and not l.pre and AMOUNTS.search(l.text)]
+    if len(loose) > 5 or amounts:   # a chart's or a broken table's figures, read as lines of text
         doubts.append("figures_without_table")
     lines = []
     for line in out:   # "Pasal" and its number read as two lines
@@ -460,7 +505,8 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
                     continue
                 key, reason, pair = letters(l.text), None, None
                 wide = len(re.findall(r"\S\s{3,}(?=\S)", l.raw))
-                in_columns = l.table or l.pre and wide or wide >= 2 and len(key) > 12
+                head = l.pre and key and any(o.pre and 0 <= o.y0 - l.y1 < 1 for o in pages[n])   # of a table under it
+                in_columns = l.table or l.pre and (wide or head) or wide >= 2 and len(key) > 12
                 if in_columns or heading(l.text):
                     break
                 if offsets[number.get(id(l))] >= 2 or re.fullmatch(r"[-–—=]+\s*\d{1,4}\s*[-–—=]+", l.text):
@@ -611,9 +657,10 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
             centred = not MARK.match(l.text) and is_centred(l, left, right) and not any(
                 abs(o.x0 - l.x0) <= (1 if by_characters else l.height * 0.6) for o in beside)
             found = heading(l.text) or misread_article(l.text, article + 1)
-            if found and found[0] == "penjelasan" and (at > 5 or not (centred or any(
-                    abs(o.x0 + o.x1 - l.x0 - l.x1) <= 2 * l.height for o in lines[at + 1:at + 2]))):
-                found = None   # only as the title of a page: the word also heads table columns
+            if found and found[0] == "penjelasan":   # as a title only: the word also heads table columns
+                under = [abs(o.x0 + o.x1 - l.x0 - l.x1) <= 4 * l.height for o in lines[at + 1:at + 4]]
+                if not (at <= 5 and (centred or any(under[:1])) or len(under) == 3 and all(under)):
+                    found = None
             if (found and previous and previous[1] and previous[0].page == n and previous[0].text[-1:] not in ".;:"
                     and l.x0 >= previous[0].x0 - (1 if by_characters else l.height * 0.6)
                     and not is_centred(l, left, right)):
@@ -652,7 +699,7 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
             following = lines[at + 1].text.split() if at + 1 < len(lines) else []
             need = len(following[0]) + 1 if following else 8
             full = l.x1 + need * letter > edge + letter
-            entry = re.search(r"\.{5,}\s*\d[\d.,]{4,}$", l.text)   # "Penerimaan ....... 1.573.069.000,00" is complete
+            entry = re.search(r"\.{4,}\s*\d[\d.,]{4,}$", l.text)   # "Penerimaan ....... 1.573.069.000,00" is complete
             previous = None if found or entry else (l, full, centred)
             fresh = False
     return out

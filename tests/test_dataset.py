@@ -79,6 +79,39 @@ class TextLayer(unittest.TestCase):
         self.assertEqual(1, len(regulation["tables"]))
         self.assertIn("2     Pelayanan parkir            per jam      13.500", regulation["text"])
 
+    def test_row_with_a_label_over_many_lines_stays_in_its_table(self):
+        rows = ["No    Uraian tarif retribusi      Satuan       Besaran"]
+        for n, wrapped in ((1, 0), (2, 0), (3, 0), (4, 0), (5, 5), (6, 5)):
+            rows.append(f"{n}     Pelayanan pasar             per hari     12.{n}00")
+            rows.extend(["      untuk umum"] * wrapped)
+        body = "\n".join(rows)
+        regulation, _ = build(digital(1, body + "\n\nKetentuan ini berlaku."))
+        self.assertEqual(1, len(regulation["tables"]))
+        self.assertEqual(f"```\n{body}\n```\n\nKetentuan ini berlaku.", regulation["text"])
+
+    def test_label_and_its_text_after_a_colon_are_not_a_table(self):
+        regulation, _ = build(digital(1, "\n".join((
+            "Menimbang  :    bahwa untuk memperpanjang lagi waktu berlakunya", "                peraturan itu;",
+            "Mengingat  :    Pasal 3 peraturan yang lama;", "Mendengar  :    Dewan Menteri dalam rapatnya;",
+            "Menetapkan :    PERATURAN TENTANG WAKTU"))))
+        self.assertEqual([], regulation["tables"])
+        self.assertIn("waktu berlakunya peraturan itu;", regulation["text"])
+
+    def test_entries_of_a_list_with_amounts_stay_apart(self):
+        regulation, _ = build(digital(1, "\n".join((
+            "Penerimaan dari pengangkutan ........ 300.000", "Uang pemeriksaan hewan .............. 415.000"))))
+        self.assertEqual(2, len(regulation["text"].split("\n\n")))
+
+    def test_amounts_side_by_side_outside_a_table_make_the_page_doubtful(self):
+        _, evidence = build(digital(1, "Tanah 1.100.000 950.000 dan seterusnya."))
+        self.assertEqual([["figures_without_table"]], doubts(evidence))
+
+    def test_quoted_and_letter_spaced_headings_are_headings(self):
+        regulation, _ = build(digital(1, "\n".join((
+            "                         B A B  I", "", '                        "Pasal 1', "",
+            "Izin diberikan oleh bupati."))))
+        self.assertEqual([("bab", "I"), ("pasal", "1")], kinds(regulation))
+
     def test_reference_at_a_line_start_is_not_a_clause(self):
         regulation, evidence = build(digital(1, "\n".join((
             "                              Pasal 4", "",
@@ -129,6 +162,15 @@ class TextLayer(unittest.TestCase):
         for node in nodes:
             self.assertLess(node["start"], node["end"])
         self.assertTrue(regulation["text"][nodes[1]["start"]:nodes[1]["end"]].startswith("##### Pasal 1\n"))
+
+    def test_penjelasan_starts_in_mid_page_when_its_title_lines_are_centred(self):
+        def middle(line):
+            return line.center(70).rstrip()
+        regulation, _ = build(digital(1, "\n".join((
+            middle("Pasal 9"), "", *[f"{FILL}." for _ in range(6)], "",
+            middle("PENJELASAN"), middle("ATAS"), middle("PERATURAN PEMERINTAH"), middle("NOMOR 7 TAHUN 2001"), "",
+            f"{FILL}."))))
+        self.assertIn("penjelasan", [kind for kind, _ in kinds(regulation)])
 
     def test_page_spans_cut_the_text_of_the_page(self):
         regulation, _ = build(digital(1, "Kalimat pertama."), digital(2, "Kalimat kedua."))
