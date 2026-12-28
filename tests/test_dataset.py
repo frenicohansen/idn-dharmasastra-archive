@@ -303,6 +303,15 @@ class Scan(unittest.TestCase):
         regulation, _ = build(scanned(1, [low, high]))
         self.assertLess(regulation["text"].index("atas"), regulation["text"].index("bawah"))
 
+    def test_nested_blocks_keep_every_line_in_printed_order(self):
+        labels = ["Garis pertama.", "Garis kedua.", "Garis ketiga.", "Garis keempat.", "Garis kelima."]
+        lines = [(label, 100, 200 + 80 * i, 800) for i, label in enumerate(labels)]
+        outer = plain([lines[0], lines[4]])
+        inner = plain([lines[1], lines[3]])
+        middle = plain([lines[2]])
+        regulation, _ = build(scanned(1, [outer, middle, inner]))
+        self.assertEqual(" ".join(labels), " ".join(regulation["text"].split()))
+
     def test_sentences_in_a_table_block_are_text(self):
         lines = [("Pemerintah daerah menyelenggarakan urusan pemerintahan yang menjadi", 100, 200, 2000),
                  ("kewenangannya sesuai dengan peraturan perundang-undangan yang ada", 100, 260, 2000),

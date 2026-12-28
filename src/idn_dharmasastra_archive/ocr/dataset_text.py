@@ -291,15 +291,30 @@ def printed_order(blocks: list[tuple[dict, list[Line]]], doubts: list[str]) -> l
     if any(not block.get("bbox") for block, _ in blocks):
         return blocks
     hosts = {i: j for i, a in enumerate(blocks) for j, b in enumerate(blocks) if i != j and between(a, b)}
-    blocks = [(block, pieces + [p for i, j in hosts.items() if j == at for p in blocks[i][1]])
-              for at, (block, pieces) in enumerate(blocks) if at not in hosts]
+    nested = defaultdict(list)
+    roots = []
+    for at, (_, pieces) in enumerate(blocks):
+        host = at
+        visited = set()
+        while host in hosts and host not in visited:
+            visited.add(host)
+            host = hosts[host]
+        if host in visited:   # overlapping boxes can give contradictory nesting
+            host = at
+            if "reading_order" not in doubts:
+                doubts.append("reading_order")
+        if host == at:
+            roots.append(at)
+        else:
+            nested[host].extend(pieces)
     out = []
-    for entry in blocks:
-        box = entry[0]["bbox"]
+    for at in roots:
+        block, pieces = blocks[at]
+        box = block["bbox"]
         late = next((i for i, (other, _) in enumerate(out) if above(box, other["bbox"])), len(out))
-        out.insert(late, entry)
+        out.insert(late, (block, pieces + nested[at]))
     boxes = [block["bbox"] for block, _ in out]
-    if any(above(b, a) for i, a in enumerate(boxes) for b in boxes[i + 1:]):
+    if "reading_order" not in doubts and any(above(b, a) for i, a in enumerate(boxes) for b in boxes[i + 1:]):
         doubts.append("reading_order")
     return out
 
