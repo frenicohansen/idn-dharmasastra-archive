@@ -78,14 +78,19 @@ class RepositoryInvariantTests(unittest.TestCase):
         for key in ("id", "file_id", "bpk_id"):
             self.assertEqual(len({case[key] for case in cases}), len(cases), key)
 
-    def test_colab_runner_pins_the_model_dtype_and_batch_size(self):
+    def test_colab_runner_pins_the_model_dtype_and_sampling(self):
         source = (ROOT / "scripts/colab_tier3_runner.py").read_text(encoding="utf-8")
         ast.parse(source)
         self.assertIn('MODEL_ID = "lightonai/LightOnOCR-2-1B"', source)
         self.assertRegex(source, r'REVISION = "[0-9a-f]{40}"')
-        self.assertIn("dtype=torch.float32", source)
-        self.assertIn("batch_size=1", source)
-        self.assertNotIn("float16", source.replace("# float16 on T4 decodes every token to \"!\", so load in float32.", ""))
+        self.assertRegex(source, r'VLLM = "vllm==\d+\.\d+\.\d+"')
+        self.assertIn('DEFAULT_DTYPE = "float32"', source)
+        self.assertIn('DTYPES = ("float32", "bfloat16")', source)
+        self.assertIn("MAX_EDGE = 1540", source)
+        self.assertIn("temperature=0.0", source)
+        self.assertNotIn("repetition_penalty", source)
+        # float16 decodes every token to "!" on a T4, so it is never offered.
+        self.assertNotRegex(source.replace('# float16 decodes every token to "!" on a T4', ""), r"(?<!b)float16")
 
 
 if __name__ == "__main__":
