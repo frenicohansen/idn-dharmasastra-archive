@@ -69,7 +69,7 @@ Intervals are 95% Wilson. The sample keeps every page the old check rejected, so
 
 Limits:
 
-- A layer that holds only the header and footer while the body is an image or outlines is the blind spot of both checks. Of 7 such held-out pages that were read by eye, the router accepted 4 and the rules accepted all 7, and the router caught 3 only through a raster coverage of 0.68 to 0.69. The 2 bad accepted pages in the table are one of these and one page with a few split words.
+- A layer that holds only the header and footer while the body is an image or outlines is the blind spot of both checks. Of 7 such held-out pages that were read by eye, the router accepted 4 and the rules accepted all 7, and the router caught 3 only through a raster coverage of 0.68 to 0.69. The 2 bad accepted pages in the table are one of these and one page with a `t` split off many words (`Pemerint ahan`), which scored just under the threshold.
 - Wrong encodings, hidden OCR layers and scrambled order are rare in the sample (a Cyrillic treaty with a custom encoding, a hidden OCR layer full of symbols), so the table says little about them. No feature compares reading modes, so a layer in the wrong order but with the right words passes.
 - It sends English text, financial tables and spaced-out names to OCR. Those are most of the 23 good layers it rejected.
 - 2 bad accepted pages against 2 is an equal count with wide intervals, not proof of equal recall.
