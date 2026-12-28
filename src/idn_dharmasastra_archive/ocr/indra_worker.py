@@ -792,6 +792,7 @@ def read_page(
     lm_model: GuidedLM | None = None,
     protected_words: set[str] | None = None,
     guided_out: dict | None = None,
+    rotation: int | None = None,
 ) -> dict:
     """One page read the way Tier 2 reads it: ``markdown``, ``lines`` and ``blocks`` of the reading.
 
@@ -807,10 +808,10 @@ def read_page(
     reading replaces the first when it is clearly more confident and is clear Latin script. An upright page reads
     worse upside down, and an upright Arabic or Chinese page that Indra reads as noise stays as it is."""
     gray = gray_like_png(image) if isinstance(image, str) else image
-    page, captured = _ocr_with_capture(converter, gray, lm_model)
+    page, captured = _ocr_with_capture(converter, gray, lm_model, rotation=rotation)
     if page.source == "error":
         raise ValueError(page.note)
-    if page.rotation == 0 and not page.vertical and confidence(page) < UPSIDE_DOWN_BELOW:
+    if rotation is None and page.rotation == 0 and not page.vertical and confidence(page) < UPSIDE_DOWN_BELOW:
         again, again_cap = _ocr_with_capture(converter, gray, lm_model, rotation=180)
         if again.source != "error" and confidence(again) >= confidence(page) + UPSIDE_DOWN_GAIN and reads_as_latin(again):
             page, captured = again, again_cap
