@@ -3,6 +3,7 @@ name: Archive BPK PDFs
 # Downloads regulation PDFs from peraturan.bpk.go.id, uploads them to archive.org and commits
 # the mapping (BPK url -> archive.org url) to data/mapping/<jenis>/<id>.yaml. Ids follow
 # <jenis>_<nomor>_<tahun> (uu_4_2009). Regulations already mapped are skipped, so runs resume.
+# The facts on each regulation's page go to data/facts, committed with it.
 # A run is stopped at 6 h (GitHub's limit for a job); this one stops starting new regulations
 # after 5 h 25 min, commits, and starts the next run itself while work is left. The same when
 # Cloudflare blocks BPK (a new run starts with a fresh browser); after 5 such runs in a row
@@ -24,7 +25,7 @@ on:
         type: boolean
         default: false
       retry_skipped:
-        description: "Look again at regulations the listing tags as left alone (no-files, invalid-id, archive, ...)"
+        description: "Look again at regulations the listing tags as left alone (no-files, no-id, archive, ...)"
         type: boolean
         default: false
   # how a run starts the next one (the jenis, the limit, the shard and the runs in a row without
@@ -113,6 +114,12 @@ jobs:
           git add data/mapping
           if ! git diff --cached --quiet; then
             git commit -qm "feat(mapping): add $JENIS archive.org copies of BPK PDFs"
+            committed=yes
+          fi
+          # the facts of the pages read (data/facts exists once a run has saved some)
+          [ ! -d data/facts ] || git add data/facts
+          if ! git diff --cached --quiet; then
+            git commit -qm "feat(facts): add $JENIS facts of BPK pages"
             committed=yes
           fi
           # the pages of BPK's listing walked so far: the next run does not walk them again

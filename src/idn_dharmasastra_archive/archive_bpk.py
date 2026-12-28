@@ -35,7 +35,7 @@ from pathlib import Path
 
 import internetarchive
 import yaml
-from . import peraturan_bpk as bpk
+from . import facts, peraturan_bpk as bpk
 from .bpk_session import BASE, Challenged, Session
 from .peraturan_bpk import Listing
 
@@ -325,8 +325,12 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
     raise RuntimeError(f"Failed uploading to {item} after 5 attempts")
 
 
-def process(session, listing, jenis: str, region: str | None, done: dict[str, str]) -> tuple[list[str], str]:
+def process(session, listing, jenis: str, region: str | None, done: dict[str, str],
+            store: facts.Store | None = None) -> tuple[list[str], str]:
     """Archive the files of one regulation; returns (log lines, tag).
+
+    The facts on its page go to ``store`` first (see facts.py), whatever happens to its files; a
+    failure there is logged and never stops the archiving.
 
     Every file goes to the item of its jenis and year under its real extension (<id>.pdf,
     <id>_2.docx, ...). A zip, rar or 7z is not uploaded: its files are, one level deep. A single
@@ -338,17 +342,23 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
     # the listing path names the year (/Details/4947/pp-no-29-tahun-2009): no request for a dead item
     if (m := re.search(r"-tahun-(\d{4})$", listing.path)) and item_is_dark(item_for(jenis, m[1])):
         return [], ""
-    d = bpk.parse_detail(session.get(listing.path).text)
+    page = session.get(listing.path).text
+    d = bpk.parse_detail(page)
     if not d["meta"].get("Nomor"):
         return [f"skip {listing.path}: no metadata"], "no-metadata"
+    lines: list[str] = []
+    if store is not None:
+        try:
+            store.save(jenis, region, listing.path, page, d, datetime.now(UTC).isoformat(timespec="seconds"))
+        except Exception as e:   # noqa: BLE001 - the facts are extra: the archiving goes on without them
+            lines.append(f"facts FAIL {listing.path}: {type(e).__name__}: {e}")
     work = bpk.work_id(d["meta"], jenis, region)
     if not d["files"]:
-        return [f"skip {work}: no files on BPK"], "no-files"
+        return lines + [f"skip {work}: no files on BPK"], "no-files"
     if done.get(work, detail_url) != detail_url:   # two regulations, one id: never overwrite
-        return [f"skip {detail_url}: id {work} is taken by {done[work]}"], ""
+        return lines + [f"skip {detail_url}: id {work} is taken by {done[work]}"], ""
     year = d["meta"]["Tahun"]
     nomor = d["meta"]["Nomor"] if "/" in d["meta"]["Nomor"] else None   # the id is only a form of it
-    lines: list[str] = []
     tag = ""
     with tempfile.TemporaryDirectory() as tmp:
         # (file id, format, BPK file, sha256 of the BPK file, path to upload, path inside its archive)
@@ -473,6 +483,7 @@ def main() -> int:
     args = ap.parse_args()
 
     session = Session(delay=args.delay, state=Path(os.environ.get("BPK_STATE_FILE", "bpk-state.json")))
+    store = facts.Store()
     uploaded, left, blocked = 0, False, False
     global _base_gap, _gap
     _base_gap = _gap = max(3.0, UPLOAD_SECONDS * args.shard[1])
@@ -498,7 +509,7 @@ def main() -> int:
                     left = True
                     break
                 try:
-                    lines, tag = process(session, listing, jenis, region, done)
+                    lines, tag = process(session, listing, jenis, region, done, store)
                 except Challenged:
                     raise
                 except Exception as e:

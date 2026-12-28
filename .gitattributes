@@ -1,0 +1,2 @@
+# facts are appended line by line; two appends to one file both stay (no conflict in a rebase)
+data/facts/** merge=union
