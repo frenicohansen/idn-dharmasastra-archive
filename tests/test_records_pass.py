@@ -236,7 +236,14 @@ class PlanTests(Setup):
         record["files"][0]["pages"][1][page_facts.KEY] = facts(ink_layer=0.5)
         self.assertIsNone(tiered.native_page(record["files"][0]["pages"][1], 2001))
         self.assertIsNotNone(tiered.native_page(record["files"][0]["pages"][0], 2001))
-        self.assertEqual(rp.plan_record(record, set(), set())["pp_1_2001"]["indra"], [2])
+        work = rp.plan_record(record, set(), set())["pp_1_2001"]
+        self.assertEqual(work["indra"], [2])
+        self.assertEqual(work["facts"], [2])  # the old ink map describes the text layer alone
+
+    def test_upright_boxes_are_mapped_back_to_the_pdf_before_counting_ink(self):
+        boxes = [[10, 20, 40, 80]]
+        self.assertEqual(rp.pdf_frame_boxes(boxes, 90, (100, 200)), [[20, 60, 80, 90]])
+        self.assertEqual(rp.pdf_frame_boxes(boxes, 270, (100, 200)), [[120, 10, 180, 40]])
 
     def test_gpu_pages_must_be_named_queued_unmerged_and_not_yet_rendered(self):
         pages = [scanned(1, queued=True), scanned(2, queued=True), scanned(3), scanned(4, queued=True), stale(5)]

@@ -23,6 +23,7 @@ from statistics import median
 
 from .heading_model import HeadingModel
 from .native_ml import load_packaged_native, total_bits
+from .page_facts import image_body, image_body_remaining, unverified_image_body
 from .second_reader import disagreements
 from .state import base_jenis, jenis_of
 from .tiered import annotate
@@ -1017,6 +1018,13 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
         used = scripts(kept[n])
         if n in pictures:
             why.append("likely_picture")
+        if page["selected_engine"] == "poppler":
+            if image_body(page):
+                why.append("image_body_unread")
+            elif unverified_image_body(page):
+                why.append("image_body_unverified")
+        elif page["selected_engine"] == "indra_tiny" and image_body_remaining(page):
+            why.append("image_body_partly_unread")
         if used and used[0] != "LATIN":
             why.append("other_script")
         for pages_of_gap, name in zip(skipped, ("article_number_skipped", "clause_number_skipped")):

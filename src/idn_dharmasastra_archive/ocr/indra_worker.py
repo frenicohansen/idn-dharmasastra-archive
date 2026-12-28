@@ -73,7 +73,7 @@ def reads_as_latin(page) -> bool:
     return share >= LATIN_SHARE and letters >= LATIN_LETTERS and confidence(page) >= MIN_CONF
 
 
-def read_page(converter, image, turn: dict | None = None) -> dict:
+def read_page(converter, image, turn: dict | None = None, *, rotation: int | None = None) -> dict:
     """One page read the way Tier 2 reads it: ``markdown``, ``lines`` and ``blocks`` of the reading.
 
     ``image`` is the path of a raw PPM, or the gray page ``gray_like_png`` made of one. A ``turn`` dict is filled with
@@ -85,10 +85,10 @@ def read_page(converter, image, turn: dict | None = None) -> dict:
     reading replaces the first when it is clearly more confident and is clear Latin script. An upright page reads
     worse upside down, and an upright Arabic or Chinese page that Indra reads as noise stays as it is."""
     gray = gray_like_png(image) if isinstance(image, str) else image
-    page = converter.ocr(gray)
+    page = converter.ocr(gray) if rotation is None else converter.ocr(gray, rotation=rotation)
     if page.source == "error":
         raise ValueError(page.note)
-    if page.rotation == 0 and not page.vertical and confidence(page) < UPSIDE_DOWN_BELOW:
+    if rotation is None and page.rotation == 0 and not page.vertical and confidence(page) < UPSIDE_DOWN_BELOW:
         again = converter.ocr(gray, rotation=180)
         if again.source != "error" and confidence(again) >= confidence(page) + UPSIDE_DOWN_GAIN and reads_as_latin(again):
             page = again

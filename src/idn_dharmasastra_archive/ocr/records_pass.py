@@ -109,9 +109,9 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
         lists = {job: [] for job in JOBS}
         for page in file["pages"]:
             number, candidates = page["page"], page["candidates"]
-            if KEY not in page:
-                lists["facts"].append(number)
             wants_indra = needs_indra(page, year)
+            if KEY not in page or (wants_indra and page_facts.image_body(page)):
+                lists["facts"].append(number)  # refresh ink outside both readings when Indra reads an image body
             if wants_indra:
                 lists["indra"].append(number)
             elif (INDRA in candidates and has_table(candidates[INDRA]) and RULED not in candidates
@@ -363,6 +363,30 @@ def line_boxes(reading: dict | None) -> list[list[int]]:
     return [line["box"] for line in (reading or {}).get("lines", ()) if len(line.get("box") or ()) == 4]
 
 
+def pdf_frame_boxes(boxes: list[list[int]], turn: int, shape: tuple[int, int]) -> list[list[int]]:
+    """Map upright Indra rectangles back to the original page raster."""
+    h, w = shape
+    if turn == 90:
+        return [[y0, h - x1, y1, h - x0] for x0, y0, x1, y1 in boxes]
+    if turn == 180:
+        return [[w - x1, h - y1, w - x0, h - y0] for x0, y0, x1, y1 in boxes]
+    if turn == 270:
+        return [[w - y1, x0, w - y0, x1] for x0, y0, x1, y1 in boxes]
+    return boxes
+
+
+def ruled_strip(facts: dict, shape: tuple[int, int]) -> bool:
+    """Several long vertical rules confined to a narrow strip suggest a landscape table on a portrait page."""
+    h, w = shape
+    rules = [tuple(map(int, box.split())) for box in facts["rules"]["v"]]
+    long = [x for x, _, _, length in rules if length >= h / 12]  # 100 DPI length vs 300 DPI height
+    return h > w and len(long) >= 2 and max(long) - min(long) <= w / 12
+
+
+def reading_strength(reading: dict) -> float:
+    return sum(sum(char.isalpha() for char in line["text"]) * line.get("conf", 0.0) for line in reading["lines"])
+
+
 def turn_upright(png: Path, result: dict, job: dict) -> int:
     """Turn the GPU render of a page upright, in place, when its turn is clear; returns the degrees (clockwise), 0 for none.
 
@@ -391,6 +415,7 @@ def read_chunk(task: dict) -> dict:
     facts' DPI; the others are rendered at that DPI by one Poppler call. Returns ``{"pages": {n: result}}``. A
     page that fails has its errors and none of its results."""
     import cv2
+    import numpy as np
 
     pdf, seconds, results = Path(task["pdf"]), Counter(), {}
     jobs, cause = task["pages"], None
@@ -423,15 +448,14 @@ def read_chunk(task: dict) -> dict:
                     seconds["render"] += cpu() - begun
                     return gray
 
-                def read_indra(gray):
+                def read_indra(gray, rotation=None):
                     begun = cpu()
                     turn = {}
-                    found = read_page(engines()["read"], gray, turn)
+                    found = read_page(engines()["read"], gray, turn, rotation=rotation)
                     seconds["indra"] += cpu() - begun
                     if problem := invalid_page(found):
                         raise ValueError(f"Indra reading {problem}")
-                    result["orientation"] = {**turn, "by": "indra"}
-                    return found
+                    return found, {**turn, "by": "indra"}
 
                 def read_second(gray, lines):
                     """The second reading of the lines of an Indra reading, kept apart: its failure costs nothing else."""
@@ -462,8 +486,8 @@ def read_chunk(task: dict) -> dict:
                 if job["indra"] or job["second"] or job["orient"] or reading is not None:
                     gray300 = render300()
                 if job["indra"]:
-                    reading = result["indra"] = read_indra(gray300)
-                    read_second(gray300, reading["lines"])
+                    reading, turn = read_indra(gray300)
+                    result.update(indra=reading, orientation=turn)
                 elif job["second"]:
                     read_second(gray300, job["lines"])
                 if job["orient"] and not job["indra"] and job["lines"]:   # a reading made before orientations were kept
@@ -473,17 +497,41 @@ def read_chunk(task: dict) -> dict:
                         read_page(engines()["read"], gray300, turn)
                         result["orientation"] = {**turn, "by": "indra"}
                 if job["facts"]:
-                    facts = facts_of(job["boxes"] if job["boxes"] is not None else line_boxes(reading))
-                    if job["flag"] and not job["indra"] and page_facts.image_body({KEY: facts}):
+                    boxes = job["boxes"] if job["boxes"] is not None else line_boxes(reading)
+                    known = result.get("orientation") or job["orientation"]
+                    if known and known["rotation"] and boxes:
+                        if gray300 is None:
+                            gray300 = render300()
+                        boxes = pdf_frame_boxes(boxes, known["rotation"], gray300.shape)
+                    facts = facts_of(boxes)
+                    if job["flag"] and reading is None and page_facts.image_body({KEY: facts}):
                         seconds["flagged_pages"] += 1
                         gray300 = render300()
-                        reading = result["indra"] = read_indra(gray300)
-                        read_second(gray300, reading["lines"])
-                        facts = {**facts_of(line_boxes(reading)), "ink_layer": facts["ink_layer"]}
+                        reading, turn = read_indra(gray300)
+                        result.update(indra=reading, orientation=turn)
+                        facts = facts_of(pdf_frame_boxes(line_boxes(reading), turn["rotation"], gray300.shape))
+                    if ("indra" in result and not turn["rotation"] and page_facts.image_body_remaining({KEY: facts})
+                            and ruled_strip(facts, gray300.shape)):
+                        for degrees in (90, 270):
+                            try:
+                                alternative, direction = read_indra(gray300, rotation=degrees)
+                            except ValueError:
+                                continue
+                            if not has_table(alternative) or reading_strength(alternative) <= reading_strength(reading):
+                                continue
+                            revised = facts_of(pdf_frame_boxes(line_boxes(alternative), direction["rotation"], gray300.shape))
+                            if revised["ink_out"] < facts["ink_out"]:
+                                reading, turn, facts = alternative, direction, revised
+                                result.update(indra=reading, orientation=turn)
                     result["facts"] = facts
+                if "indra" in result:
+                    frame = np.ascontiguousarray(np.rot90(gray300, -turn["rotation"] // 90))
+                    read_second(frame, reading["lines"])
                 if reading is not None and (job["saved"] is not None or has_table(reading)):
                     begun = cpu()
-                    result["ruled"] = review_candidate(read_tables(gray300, engines()["ruled"]),
+                    degrees = (result.get("orientation") or job["orientation"] or {}).get("rotation", 0)
+                    frame = np.ascontiguousarray(np.rot90(gray300, -degrees // 90))
+                    result["ruled"] = review_candidate(read_tables(frame, engines()["ruled"]),
                                                        reading["markdown"], reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
@@ -646,13 +694,13 @@ class Pass(Run):
                 reading = page["candidates"].get(INDRA)
                 if reading is not None:
                     pages[str(page["page"])] = {"boxes": line_boxes(reading)}
+                    if "orientation" in page:
+                        pages[str(page["page"])]["orientation"] = page["orientation"]
                     if page["page"] in rendered:
                         pages[str(page["page"])]["lines"] = [
                             {"text": line["text"], "conf": line.get("conf", 0.0), "box": line["box"]}
                             for line in reading["lines"]]
-                        if "orientation" in page:
-                            pages[str(page["page"])]["orientation"] = page["orientation"]
-                        else:
+                        if "orientation" not in page:
                             pages[str(page["page"])]["orient"] = True
                     if page["page"] in tables:
                         pages[str(page["page"])]["saved"] = {"markdown": reading["markdown"],
