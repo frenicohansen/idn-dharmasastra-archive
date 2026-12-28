@@ -8,8 +8,12 @@ PART = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 ID_RE = re.compile(rf"^{PART}(?:_{PART})*$")
 DATE = r"\d{4}(?:-\d{2}){0,2}"
 # <jenis>_<nomor>_<tahun>[_<date>[_<n>]]  (<n>: 2, 3 … for a version's further files)
+# nomor: digits and at most one letter (4, 12a), or, for a number BPK prints with a slash
+# (148/PMK.02/2021), its alphanumeric parts joined by '-' (148-pmk-02-2021). The first kind never
+# holds a '-' and the second always does, so the two can never be the same id.
+NOMOR = r"(?:\d+[a-z]?|[a-z0-9]+(?:-[a-z0-9]+)+)"
 REGULATION_RE = re.compile(
-    rf"^(?P<work>(?P<jenis>[a-z]+(?:-[a-z]+)*)_(?P<nomor>\d+[a-z]?)_(?P<tahun>\d{{4}}))"
+    rf"^(?P<work>(?P<jenis>[a-z]+(?:-[a-z]+)*)_(?P<nomor>{NOMOR})_(?P<tahun>\d{{4}}))"
     rf"(?:_(?P<date>{DATE})(?:_(?P<n>\d+))?)?$"
 )
 # ruu_<slug>_<date>_<type>[_<who>][_<n>]
