@@ -161,6 +161,6 @@
 /Details/139589/permenlu-no-7-tahun-2011
 /Details/139341/permenlu-no-6-tahun-2011
 /Details/163033/permenlu-no-5-tahun-2011
-/Details/331861/permenlu-no-07akpx200601-tahun-2006 invalid-id
+/Details/331861/permenlu-no-07akpx200601-tahun-2006
 #complete
 #checked 2026-12-27
