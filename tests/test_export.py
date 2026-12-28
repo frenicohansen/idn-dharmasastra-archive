@@ -136,6 +136,8 @@ class ExportCorpusTests(unittest.TestCase):
                 data = record()
                 data["bpk_id"] = bpk_id
                 (temp / "in" / f"{bpk_id}.json").write_text(json.dumps(data))
+                for file in data["files"]:
+                    pipeline.annotate(file)  # export derives the views from the candidates
                 expected[bpk_id] = "".join(json.dumps(item, ensure_ascii=False) + "\n"
                                            for item in exporter.regulation_records(data))
             full = exporter.export(temp / "in", temp / "full", compress=True)

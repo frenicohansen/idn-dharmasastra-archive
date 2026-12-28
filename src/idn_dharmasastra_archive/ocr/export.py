@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .quality import historical_spelling
 from .tables import AMOUNT
+from .tiered import annotate
 
 FURNITURE = {"Page-Header", "Page-Footer"}
 VISUAL = ("picture", "figure", "chart", "diagram", "image")
@@ -403,6 +404,8 @@ def export(source: Path, out: Path, compress: bool = False, html: bool = True) -
             record = json.loads(path.read_text(encoding="utf-8"))
             if record.get("schema_version") != 2:
                 raise ValueError(f"{path}: expected a tiered-laws record (schema_version 2)")
+            for file in record["files"]:
+                annotate(file)  # views come from the candidates, so records written before a view fix export with it
             items = regulation_records(record)
             for item in items:
                 line = json.dumps(item, ensure_ascii=False) + "\n"

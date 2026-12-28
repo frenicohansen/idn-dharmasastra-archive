@@ -31,6 +31,7 @@ import yaml
 from . import indra_worker
 from .indra_worker import IndraPool, WorkerError
 from .quality import CLAUSE, assess_page
+from .reading_order import restore_order
 from .router_ml import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
 from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, iter_records, pdf_page_count,
                       poppler_pages, raster_coverage, read_pages, select_mappings, source_file, write_record,
@@ -101,14 +102,18 @@ def cpu_text(reading: dict) -> str:
 
 
 def set_view(file_id: str, page: dict) -> None:
-    """Build markdown, lines and blocks from the selected candidate, without touching it."""
+    """Build markdown, lines and blocks from the selected candidate, without touching it.
+
+    Indra's order of split printed lines is repaired here, so the raw reading keeps what the engine said.
+    """
     candidate = page["candidates"].get(page["selected_engine"])
     if candidate is None:
         page.update(markdown="", lines=[], blocks=[])
         return
     if page["selected_engine"] == "indra_tiny":
-        page.update(markdown=candidate["markdown"], lines=copy.deepcopy(candidate["lines"]),
-                    blocks=copy.deepcopy(candidate["blocks"]))
+        reading = restore_order(candidate)
+        page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
+                    blocks=copy.deepcopy(reading["blocks"]))
     else:
         build = vlm_blocks if page["selected_engine"] == VLM else text_blocks
         page.update(markdown=candidate["text"], lines=[], blocks=build(candidate["text"]))
