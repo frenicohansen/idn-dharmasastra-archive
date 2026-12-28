@@ -44,7 +44,7 @@ Check: 330 random justified Tier 1 PP and UU pages were rendered at 300 DPI, rea
 
 ## Rules router
 
-`quality.py` routes each page to `accept_native`, `accept_local_ocr`, `retry_contrast` or `escalate_hard_page`. A flag is either of the last two. The lexicon (`ocr/data/id_legal_lexicon.txt`, 3,752 words) was mined from words in at least three regulations outside this evaluation set, and its generator script has been removed.
+`quality.py` routes each Indra page to `accept_local_ocr`, `retry_contrast` or `escalate_hard_page` under `--router rules`. A flag is either of the last two. The lexicon (`ocr/data/id_legal_lexicon.txt`, 3,752 words) was mined from words in at least three regulations outside this evaluation set, and its generator script has been removed.
 
 | Engine | Routing precision | Routing recall | True positives / flags |
 | --- | ---: | ---: | ---: |
@@ -53,6 +53,37 @@ Check: 330 random justified Tier 1 PP and UU pages were rendered at 300 DPI, rea
 | Indra tiny | 71.43% | 100% | 5/7 |
 
 Tiny flagged all five failing pages with two false alarms, so it is the engine to screen with. The thresholds were tuned on these 12 pages, so the figures show the effect of the last revision and say little about new pages.
+
+## Native text-layer router
+
+Tier 1 decides whether a Poppler text layer can be trusted with `ocr/native_ml.py`, not with the lexicon rules. It scores the `pdftotext -layout` text with a character language model fitted on Indra readings (`ocr/data/native_lm.json`), character classes, token length statistics, the layout of the lines, the raster coverage and a join score. The join score is how many bits the language model saves by reading two neighbouring pieces as one word, which finds words a font's spacing has split (`Maj elis`). The features hold no word list, spelling rule or word pattern. A gradient-boosted tree model (`ocr/data/native_router_model.json`) runs in pure Python on top, with the same JSON format as the OCR router. The raster rule (coverage below 0.72) is unchanged and runs first.
+
+Labels come from the page itself. 3,783 pages with a text layer were rendered at 300 DPI, read with Indra tiny and compared with the layer. A layer is good when the character error rate is at most 12% and the token F1 at least 0.85, and bad when the token F1 is below 0.70 while Indra's own reading looks like text. Same words in another order is left unlabelled, because Indra's order model is the likelier one to be wrong there. The old check's decision is never a label. Pages were drawn across `uu`, `pp`, `perda`, `perpres`, `perppu`, ministry and agency types and decades from 1940, with the pages the old check rejected (up to four per regulation) and 300 pages the language model finds suspect added. The split is by regulation (a hash of `bpk_id`). The tuning half fixed the language model (fitted without the pages it scores), the model and the threshold. The held-out half was scored once.
+
+| Held-out, pages below the raster limit (1,636, of which 1,419 labelled) | Accepted bad layers (of 87) | Good layers sent to OCR (of 1,332) |
+| --- | ---: | ---: |
+| Lexicon rules (`assess_page`) | 2 (0.6% to 8.0%) | 755 (54.0% to 59.3%) |
+| Native router | 2 (0.6% to 8.0%) | 23 (1.2% to 2.6%) |
+
+Intervals are 95% Wilson. The sample keeps every page the old check rejected, so the 57% is not the rate on the archive. Weighting the sample back to the converted records gives 4.4% of good pages sent to OCR by the old check and 0.3% by the router. Pages that fail the raster rule never reach this decision: on those 312 held-out pages the counts were 2 of 15 and 14 of 187 for the rules and 2 of 15 and 4 of 187 for the router. 75 of the 87 bad layers are one failure, words split by font spacing, with the right letters. The other 12 are mixed: layers with no body text, printed letter-spacing that Indra normalised (a label error), watermark fragments and others not all read by eye.
+
+Limits:
+
+- A layer that holds only the header and footer while the body is an image or outlines is the blind spot of both checks. Of 7 such held-out pages that were read by eye, the router accepted 4 and the rules accepted all 7, and the router caught 3 only through a raster coverage of 0.68 to 0.69. The 2 bad accepted pages in the table are one of these and one page with a `t` split off many words (`Pemerint ahan`), which scored just under the threshold.
+- Wrong encodings, hidden OCR layers and scrambled order are rare in the sample (a Cyrillic treaty with a custom encoding, a hidden OCR layer full of symbols), so the table says little about them. No feature compares reading modes, so a layer in the wrong order but with the right words passes.
+- It sends English text, financial tables and spaced-out names to OCR. Those are most of the 23 good layers it rejected.
+- 2 bad accepted pages against 2 is an equal count with wide intervals, not proof of equal recall.
+
+Refit it from samples (one page per row with `file_id`, `bpk_id`, `year`, `page`, `raster_axis_coverage`, `native_text` and the stored Indra reading under `indra`, plus `weight` and `stratum` for the weighted estimate), then score the held-out half once:
+
+```bash
+uv run --with scikit-learn python scripts/distill_native.py train --samples samples.jsonl.gz \
+  --out-lm native_lm.json --out-model native_router_model.json
+uv run python scripts/distill_native.py evaluate --samples samples.jsonl.gz \
+  --lm native_lm.json --model native_router_model.json --errors errors.jsonl
+```
+
+`train` accepts as much as it can while missing no more than half of the bad layers the old check misses on the tuning half, using out-of-fold scores. Keep the samples under `/tmp/dharmasastra-triage/`. The 12-page evaluation pages are excluded by `file_id` and `bpk_id`.
 
 ## Cross-check guard
 
