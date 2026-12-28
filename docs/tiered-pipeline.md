@@ -10,7 +10,7 @@
 | 2 | Scanned or suspect pages accepted by the OCR router | Indra 1.3.1 tiny on 300 DPI renders of those pages only | `auto_accepted` |
 | 3 | Pages the router rejects | queued, then LightOnOCR-2-1B | cross-checked by [`vlm_guard`](ocr-accuracy.md#cross-check-guard) |
 
-Each page keeps every raw reading under `candidates`. `selected_engine` names the reading that `markdown` and `blocks` were built from. A VLM reading never overwrites the OCR one. Records use `schema_version: 2`.
+Each page keeps every raw reading under `candidates`. `selected_engine` names the reading that `markdown` and `blocks` were built from. Views are rebuilt from the candidates at export, so a fix to how a view is built reaches old records without new OCR. A VLM reading never overwrites the OCR one. Records use `schema_version: 2`.
 The guard decides the page. `agree` selects LightOnOCR and auto-accepts. `needs_review` selects LightOnOCR and marks the page for review. `reject_fallback_to_ocr` keeps Indra tiny and marks the page for review.
 
 ## Commands
@@ -58,6 +58,18 @@ unzip /tmp/predictions.zip -d /tmp/predictions
 uv run tiered-laws merge-vlm /tmp/run --predictions /tmp/predictions/vlm_predictions.json --timing /tmp/predictions/vlm_timing.json
 uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
 ```
+
+## Whole-archive run
+
+`uv run python -m idn_dharmasastra_archive.ocr.archive_run` converts every mapped regulation that no `../dharmasastra-out/**/state.sqlite` records (hidden directories skipped, `incomplete` counts as recorded), except the held-out evaluation pages and `perda` up to 2000, which `historical_perda` owns. Jenis run national first, then ministry and agency types, then regional (`perda`, `qanun`, `pergub`, `perbup`), newest year first. The regional jenis belong to the Colab driver below, so this command skips them unless started with `--regional`. Output goes to `../dharmasastra-out/archive/<jenis>/batch-NNN`. Each batch's `mappings.txt` is saved when the batch is planned and never re-planned, so a restart resumes from the saved records. Originals are downloaded per shard to `/tmp/dharmasastra-triage/archive-runner/` and removed after it. A source that cannot be fetched leaves no record and is retried up to 3 times (`runner.sqlite`); if archive.org itself is unreachable the run waits, then exits 75 without charging anyone. One writer holds `.writer.lock`; SIGTERM saves state and exits.
+
+A finished batch gets `export/records.jsonl.gz` and a checked `export/corpus.sqlite`, and the uncompressed `records.jsonl` is deleted. If either step fails the batch keeps its records and the next start repeats only that step. Records stay plain JSON because the output filesystem compresses them (btrfs `zstd:1`, estimated 8.9 times on 600 records, and about 10 times on a 200 MiB slice of the PP index). On a filesystem without compression, 1.83 million pages would need about 70 GB. The run stops below 5 GB free on the output filesystem.
+
+`--status` prints progress for all of `dharmasastra-out`. `--limit N` stops after N regulations.
+
+### Colab lanes
+
+`uv run python -m idn_dharmasastra_archive.ocr.colab_run --lanes N` converts the regional jenis on Colab high-RAM CPU sessions named `ocr-archive-<n>` while `archive_run` does the rest. Each lane takes a batch planned by `archive_run`, sends units of up to 48 regulations with their mapping files, downloads the originals on the session and returns the records. The driver verifies them (archive members must be plain `regulations/<id>.json` files for requested regulations whose inputs match the mapping) and installs them under `../dharmasastra-out/archive/<jenis>/batch-NNN` one atomic rename each. `archive_run` then exports and indexes the batch. A lost session costs one unit: the lane opens a new session with backoff and retries a smaller unit, and a unit that keeps killing sessions is charged to its regulations. A source that cannot be fetched is charged exactly as in `archive_run` and leaves no record. Colab refused a third CPU session on 28 December, so extra lanes wait. The driver stops starting units below 170 compute units, stops only the sessions it named (also on SIGTERM) and holds `.colab.lock`, which `archive_run --regional` also needs. A high-RAM CPU session costs 0.26 compute units per hour. `--out`, `--batch-size` and `--batches` exist for smoke runs.
 
 ## Export
 
