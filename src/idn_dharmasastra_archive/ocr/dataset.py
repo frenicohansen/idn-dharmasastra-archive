@@ -1,0 +1,143 @@
+"""Build the open dataset from finished records.
+
+    build-dataset OUT RECORD_DIR...
+
+Every ``regulations/*.json`` at any depth of the record directories is one regulation. The BPK facts are
+read from ``data/facts`` of the current directory; a regulation without facts gets null fields. OUT gets
+
+    index.csv                       one line per regulation: what it is, and how many pages are doubtful
+    regulations/<type>.jsonl.gz     one regulation per line: text, structure, tables, pages, BPK facts
+    pages/<type>.jsonl.gz           one page per line: every raw reading, what was left out and why
+    build.sqlite                    what is built so far
+
+One regulation is built and saved at a time, so a stopped run goes on where it was. A regulation is
+built again when its record, its facts or this code changed. One that fails, for example because a
+character of its reading would be lost, stays out of the files, is printed, and makes the exit status 1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import gzip
+import hashlib
+import json
+import os
+import sqlite3
+from functools import lru_cache
+from pathlib import Path
+
+from .. import facts as bpk
+from . import dataset_text
+
+COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
+           "pages_no_problem_found", "pages_doubtful", "pages_unread", "pages_likely_picture")
+SCHEMA = """CREATE TABLE IF NOT EXISTS regulation(
+    bpk_id INTEGER PRIMARY KEY, key TEXT NOT NULL, error TEXT,
+    type TEXT, row TEXT, regulation BLOB, pages BLOB)"""
+
+
+def find_records(folders: list[Path]) -> dict[int, Path]:
+    """bpk_id -> its record. Two records of one regulation are an error: which one is right is not ours to guess."""
+    found: dict[int, Path] = {}
+    for folder in folders:
+        for path in sorted(folder.rglob("regulations/*.json")):
+            if (other := found.setdefault(int(path.stem), path)) != path:
+                raise SystemExit(f"two records of one regulation: {other} and {path}")
+    return dict(sorted(found.items()))
+
+
+@lru_cache(maxsize=4)
+def facts_of(kind: str, region: str | None) -> dict[int, dict]:
+    return bpk.load(bpk.Store().file(kind, region))
+
+
+def code_version() -> str:
+    """Changes with every module that shapes the published text."""
+    folder = Path(__file__).parent
+    return hashlib.sha256(b"".join(path.read_bytes() for path in sorted(folder.glob("*.py")))).hexdigest()
+
+
+def packed(rows: list[dict]) -> bytes:
+    text = "".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n" for row in rows)
+    return gzip.compress(text.encode(), mtime=0)
+
+
+def build_one(path: Path, code: str, known: str | None) -> tuple | None:
+    """The new row of one regulation, or None when the saved one still holds."""
+    content = path.read_bytes()
+    record = json.loads(content)
+    bpk_id = int(path.stem)
+    facts = facts_of(*dataset_text.scope(record))
+    key = hashlib.sha256(b"\0".join((code.encode(), content, json.dumps(facts.get(bpk_id)).encode()))).hexdigest()
+    if key == known:
+        return None
+    try:
+        regulation, evidence = dataset_text.build(record, facts.get(bpk_id))
+    except ValueError as error:
+        return bpk_id, key, str(error), None, None, None, None
+    row = {**regulation, **regulation["bpk"], **regulation["quality"], "pages": regulation["quality"]["pages"]}
+    return (bpk_id, key, None, regulation["type"], json.dumps([row[name] for name in COLUMNS]),
+            packed([regulation]), packed(evidence))
+
+
+def replace(path: Path, chunks) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    with part.open("wb") as out:
+        for chunk in chunks:
+            out.write(chunk)
+    os.replace(part, path)
+
+
+def publish(db: sqlite3.Connection, out: Path) -> None:
+    """Write the files from what is saved. Gzip members in a row are one valid gzip file."""
+    kinds = [kind for kind, in db.execute("SELECT DISTINCT type FROM regulation WHERE error IS NULL ORDER BY type")]
+    for column in ("regulation", "pages"):
+        folder = out / {"regulation": "regulations", "pages": "pages"}[column]
+        for kind in kinds:
+            replace(folder / f"{kind}.jsonl.gz", (blob for blob, in db.execute(
+                f"SELECT {column} FROM regulation WHERE type = ? AND error IS NULL ORDER BY bpk_id", (kind,))))
+        for old in folder.glob("*.jsonl.gz"):
+            if old.name.removesuffix(".jsonl.gz") not in kinds:
+                old.unlink()
+    with (out / "index.csv.part").open("w", encoding="utf-8", newline="") as file:
+        lines = csv.writer(file)
+        lines.writerow(COLUMNS)
+        for row, in db.execute("SELECT row FROM regulation WHERE error IS NULL ORDER BY type, bpk_id"):
+            lines.writerow(json.loads(row))
+    os.replace(out / "index.csv.part", out / "index.csv")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("record_dir", type=Path, nargs="+")
+    args = parser.parse_args(argv)
+    records = find_records(args.record_dir)
+    if not records:
+        raise SystemExit("no regulations/*.json under the record directories")
+    args.out.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(args.out / "build.sqlite")
+    db.execute(SCHEMA)
+    saved = dict(db.execute("SELECT bpk_id, key FROM regulation"))
+    with db:
+        db.executemany("DELETE FROM regulation WHERE bpk_id = ?", [(old,) for old in saved.keys() - records.keys()])
+    code, built = code_version(), 0
+    for bpk_id, path in records.items():
+        if row := build_one(path, code, saved.get(bpk_id)):
+            with db:
+                db.execute("INSERT OR REPLACE INTO regulation VALUES (?, ?, ?, ?, ?, ?, ?)", row)
+            built += 1
+            if built % 100 == 0:
+                print(f"{built} regulations built", flush=True)
+    publish(db, args.out)
+    failed = db.execute("SELECT bpk_id, error FROM regulation WHERE error IS NOT NULL ORDER BY bpk_id").fetchall()
+    print(f"{len(records)} regulations: {built} built now, {len(records) - built} unchanged, {len(failed)} left out")
+    for bpk_id, error in failed:
+        print(f"  {bpk_id}: {error[:300]}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
