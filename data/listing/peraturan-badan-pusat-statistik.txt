@@ -27,4 +27,4 @@
 /Details/169976/peraturan-bps-no-90-tahun-2018
 /Details/171875/peraturan-bps-no-nomor-58-tahun-2018-tahun-20
 #complete
-#checked 2026-12-17
+#checked 2026-12-28

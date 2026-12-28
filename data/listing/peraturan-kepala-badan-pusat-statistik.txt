@@ -13,4 +13,4 @@
 /Details/170019/perka-bps-no-50-tahun-2013
 /Details/170021/perka-bps-no-52-tahun-2012
 #complete
-#checked 2026-12-17
+#checked 2026-12-28

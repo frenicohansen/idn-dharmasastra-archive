@@ -22,11 +22,11 @@
 /Details/181705/peraturan-komnas-ham-no-1-tahun-2017
 /Details/181704/peraturan-komnas-ham-no-3-tahun-2016
 /Details/181703/peraturan-komnas-ham-no-1-tahun-2016
-/Details/181699/peraturan-komnas-ham-no-1aperkomnas-hamii2014 invalid-id
-/Details/181700/peraturan-komnas-ham-no-1bperkomnas-hamii2014 invalid-id
-/Details/181697/peraturan-komnas-ham-no-1komnas-hamix2011-tah invalid-id
+/Details/181699/peraturan-komnas-ham-no-1aperkomnas-hamii2014
+/Details/181700/peraturan-komnas-ham-no-1bperkomnas-hamii2014
+/Details/181697/peraturan-komnas-ham-no-1komnas-hamix2011-tah
 /Details/181698/peraturan-komnas-ham-no-2komnas-hamx2011-tahu invalid-id
-/Details/181696/peraturan-komnas-ham-no-1komnas-hamix2010-tah invalid-id
-/Details/181695/peraturan-komnas-ham-no-2komnas-hamx2010-tahu invalid-id
+/Details/181696/peraturan-komnas-ham-no-1komnas-hamix2010-tah
+/Details/181695/peraturan-komnas-ham-no-2komnas-hamx2010-tahu
 #complete
-#checked 2026-12-18
+#checked 2026-12-28

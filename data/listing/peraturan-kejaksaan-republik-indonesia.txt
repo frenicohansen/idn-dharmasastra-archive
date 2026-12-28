@@ -63,6 +63,6 @@
 /Details/169991/peraturan-kejaksaan-no-2-tahun-2019
 /Details/169990/peraturan-kejaksaan-no-1-tahun-2019
 /Details/170022/peraturan-kejaksaan-no-6-tahun-2018
-/Details/170016/peraturan-kejaksaan-no-per-002aja042018-tahun invalid-id
+/Details/170016/peraturan-kejaksaan-no-per-002aja042018-tahun
 #complete
-#checked 2026-12-16
+#checked 2026-12-28

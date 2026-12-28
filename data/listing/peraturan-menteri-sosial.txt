@@ -308,8 +308,8 @@
 /Details/134663/permensos-no-60-tahun-2011
 /Details/130530/permensos-no-41-tahun-2011
 /Details/130531/permensos-no-30-tahun-2011
-/Details/130572/permensos-no-8huk2011-tahun-2011 invalid-id
-/Details/130559/permensos-no-13huk2011-tahun-2011 invalid-id
+/Details/130572/permensos-no-8huk2011-tahun-2011
+/Details/130559/permensos-no-13huk2011-tahun-2011
 /Details/130563/permensos-no-12huk2011-tahun-2011 invalid-id
 /Details/130527/permensos-no-56huk2011-tahun-2011 invalid-id
 /Details/130254/permensos-no-86huk2010-tahun-2010 invalid-id
@@ -343,4 +343,4 @@
 /Details/130407/permensos-no-82huk2006-tahun-2006 invalid-id
 /Details/130411/permensos-no-14ahuk2006-tahun-2006 invalid-id
 #complete
-#checked 2026-12-18
+#checked 2026-12-28

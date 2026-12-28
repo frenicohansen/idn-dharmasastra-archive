@@ -45,4 +45,4 @@
 /Details/185587/permensesneg-no-7-tahun-2014
 /Details/242791/permensesneg-no-3-tahun-2010
 #complete
-#checked 2026-12-17
+#checked 2026-12-28

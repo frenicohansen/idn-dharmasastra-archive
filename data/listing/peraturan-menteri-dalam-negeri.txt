@@ -805,4 +805,4 @@
 /Details/126575/permendagri-no-5-tahun-1997
 /Details/126581/permendagri-no-4-tahun-1979
 #complete
-#checked 2026-12-16
+#checked 2026-12-28

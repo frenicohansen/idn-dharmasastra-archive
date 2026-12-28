@@ -115,4 +115,4 @@
 /Details/177554/perka-bnn-no-5-tahun-2012
 /Details/177231/perka-bnn-no-3-tahun-2010
 #complete
-#checked 2026-12-16
+#checked 2026-12-28
