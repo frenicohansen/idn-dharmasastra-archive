@@ -133,4 +133,7 @@ uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda 
 
 ## License
 
-See [LICENSE](LICENSE).
+- **Code** (everything outside `data/`): [Apache-2.0](LICENSE).
+- **Data** (`data/`, such as the mapping files): [CC0 1.0](data/LICENSE).
+
+The regulations themselves are not covered by copyright (Law 28/2014 on Copyright, Article 42).

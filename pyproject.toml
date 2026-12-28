@@ -3,6 +3,8 @@ name = "idn-dharmasastra-archive"
 version = "0.1.0"
 description = "Archive Indonesian regulation PDFs from peraturan.bpk.go.id on archive.org"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     { name = "Hansen Frenico", email = "16384641+frenicohansen@users.noreply.github.com" }
 ]
