@@ -70,6 +70,22 @@ class TextLayer(unittest.TestCase):
         self.assertEqual([], regulation["tables"])
         self.assertEqual(" ".join(body.split()), regulation["text"])
 
+    def test_justified_lines_with_gaps_that_line_up_make_the_page_doubtful(self):
+        _, evidence = build(digital(1, "\n".join((
+            "   provinsi;", "b. menyelenggarakan  pengelolaan     sampah    skala",
+            "   kabupaten/kota sesuai dengan     norma, standar,", "   prosedur, dan kriteria yang      ditetapkan oleh",
+            "   Pemerintah;"))))
+        self.assertEqual([["columns_or_sentences"]], doubts(evidence))
+
+    def test_title_in_spread_capitals_is_not_a_table(self):
+        regulation, _ = build(digital(1, "\n".join((
+            "Menetapkan : UNDANG-UNDANG            TENTANG      PENETAPAN         ATURAN",
+            "          UNDANG        DARURAT        UNTUK      MEMPERPANJANG        WAKTU",
+            "          BERLAKUNYA ATURAN HUKUMAN TERMAKSUD DALAM",
+            "          PASAL     3   AYAT     2    ORDONANSI      YANG       LAMA       UNTUK",
+            "          INDONESIA SEBAGAI UNDANG-UNDANG."))))
+        self.assertEqual([], regulation["tables"])
+
     def test_printed_columns_stay_columns(self):
         body = "\n".join((
             "No    Uraian tarif retribusi      Satuan       Besaran", "1     Pelayanan pasar             per hari     12.000",

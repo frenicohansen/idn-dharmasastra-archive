@@ -18,6 +18,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 from functools import lru_cache
+from itertools import groupby
 from statistics import median
 
 from .native_ml import load_packaged_native, total_bits
@@ -333,7 +334,10 @@ def mark_layout_columns(lines: list[Line]) -> None:
         cut = [line for line, row in zip(lines[i:i + span], gaps[i:i + span]) if row]
         start, end = min(line.x0 for line in lines[i:i + span]), max(line.x1 for line in lines[i:i + span])
         flush = sum(line.x0 <= start + 6 and line.x1 >= end - 2 for line in cut)
-        if 2 * lined_up < len(wide) and flush >= 0.6 * len(cut):
+        cells = [cell for line in cut for cell in re.split(r" {2,}", line.raw.strip())]
+        words = sum(bool(letters(cell)) for cell in cells) > 0.8 * len(cells)
+        if (words and 3 * lined_up < len(wide)
+                or 2 * lined_up < len(wide) and flush >= 0.6 * len(cut)):
             continue
         for c, _ in gutters:
             # "Mengingat  :  Pasal 5" is a label and its text, not two columns
@@ -432,6 +436,11 @@ def page_lines(page: dict, doubts: list[str]) -> list[Line]:
                 continue
             out.extend(merged(row) for row in rows)
     loose = [l for l in out if not l.table and not l.pre and not letters(l.text) and re.search(r"\d", l.text)]
+    for _, run in groupby(out, key=lambda l: l.pre):
+        run = [re.split(r" {2,}", l.raw.strip()) for l in run if l.pre]
+        after = [cell for row in run for cell in row[1:]]
+        if len(run) <= 10 and sum(cell[:1].islower() for cell in after) > 0.7 * len(after):
+            doubts.append("columns_or_sentences")   # a few justified lines whose gaps happen to line up look the same
     amounts = [l for l in out if not l.table and not l.pre and AMOUNTS.search(l.text)]
     if len(loose) > 5 or amounts:   # a chart's or a broken table's figures, read as lines of text
         doubts.append("figures_without_table")
