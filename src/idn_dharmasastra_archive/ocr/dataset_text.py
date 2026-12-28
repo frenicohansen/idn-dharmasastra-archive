@@ -21,6 +21,7 @@ from functools import lru_cache
 from itertools import groupby
 from statistics import median
 
+from .heading_model import HeadingModel
 from .native_ml import load_packaged_native, total_bits
 from .second_reader import disagreements
 from .state import base_jenis, jenis_of
@@ -869,6 +870,7 @@ class Writer:
 
     def __init__(self):
         self.text, self.nodes, self.tables, self.spans = "", [], [], {}
+        self.model_nodes = []
 
     def add(self, file: str, page: int, text: str) -> None:
         start = len(self.text)
@@ -880,7 +882,7 @@ class Writer:
         self.nodes.append({"type": kind, "label": label, "number": number, "level": level,
                            "start": len(self.text), "page": page, "file": file})
 
-    def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str]) -> None:
+    def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str], guesses: dict) -> None:
         title_of, before = None, None
         for kind, segments, line in found:
             n = segments[0][0]
@@ -921,13 +923,37 @@ class Writer:
                     core = label.strip("().")
                     shape = label[-1] + ("1" if core.isdigit() else "a")
                     self.node("ayat" if label[0] == "(" and core[0].isdigit() else KIND[shape], label, core, 6, n, file)
-                for page, text in segments:
+                for index, (page, text) in enumerate(segments):
+                    if not (isinstance(kind, tuple) and index == 0) and (guess := guesses.get((page, text.strip()))):
+                        self.model_nodes.append({"id": guess["id"], "type": guess["heading_kind"],
+                                                 "label": guess["label"], "file": file, "page": page,
+                                                 "start": len(self.text), "end": len(self.text) + len(text.rstrip()),
+                                                 "status": guess["status"], "review": guess["review"],
+                                                 **({"number_as_read": guess["number_as_read"]}
+                                                    if guess.get("number_as_read") else {})})
                     self.add(file, page, text)
                 if title_of and kind in ("centred", "p") and not mark:   # a title can run over centred lines
                     title_of["title"] = squash(title_of.get("title", "") + " " + self.text[start:])
                     if kind == "centred":
                         continue
             title_of = self.nodes[-1] if isinstance(kind, tuple) and kind[1] in ("bab", "bagian", "paragraf") else None
+
+    def structure(self) -> list[dict]:
+        nodes = tree(self.nodes, len(self.text))
+        if not self.model_nodes:
+            return nodes
+        ordered = sorted([*nodes, *self.model_nodes], key=lambda node: node["start"])
+        levels = {"file": 0, **LEVEL}
+        anchors = []
+        for node in ordered:
+            while anchors and anchors[-1]["end"] <= node["start"]:
+                anchors.pop()
+            level = levels.get(node["type"], 6)
+            if node.get("status") == "needs_review":
+                node["parent"] = next((a["id"] for a in reversed(anchors) if levels.get(a["type"], 6) < level), None)
+            else:
+                anchors.append(node)
+        return ordered
 
 
 def read_file(file: dict, writer: Writer) -> list[dict]:
@@ -949,10 +975,21 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
         if not lines and not removed[n]:
             starts.setdefault(n, []).append(["unread", [(n, "")], None])
     kept = {n: Counter(solid("".join(l.raw for l in lines))) for n, lines in pages.items()}
+    guesses = {}
+    unique = {n: Counter(line.text for line in lines) for n, lines in pages.items()} if any(
+        node.get("heading_kind") for node in file.get("outline", [])) else {}
+    for node in file.get("outline", []):
+        if node.get("heading_kind"):
+            n, title = node["page"], squash(node["label"])
+            if unique[n][title] == 1:
+                guesses[n, title] = node
     first_node = len(writer.nodes)
+    first_model_node = len(writer.model_nodes)
     writer.node("file", file["id"], "", 0, 1, file["id"])
     writer.write(file["id"], paragraphs(pages, starts, joiner), urls,
-                 {link["to"]: link["from"] for link in file.get("table_links", [])})
+                 {link["to"]: link["from"] for link in file.get("table_links", [])}, guesses)
+    for n in {node["page"] for node in writer.model_nodes[first_model_node:]}:
+        doubts[n].append("heading_found_by_model")
     nodes = writer.nodes[first_node:]
     tree(nodes, len(writer.text))   # the checks need the parents; the final tree is made over all files
     skipped = article_gaps(nodes), clause_gaps(nodes, writer.text)
@@ -1017,6 +1054,15 @@ def bpk_facts(facts: dict | None) -> dict:
             "read_at": (facts or {}).get("read_at")}
 
 
+AMENDS = "Mengubah"   # how BPK's page names the regulations a regulation changes
+
+
+def amends(facts: dict | None) -> bool | None:
+    """Whether BPK lists regulations this one changes. Unknown stays None: the numbering decides then."""
+    relations = (facts or {}).get("relations")
+    return None if relations is None else AMENDS in relations
+
+
 def scope(record: dict) -> tuple[str, str | None]:
     """The type of a regulation and its region: ("perda", "kab-kudus"), or ("uu", None)."""
     jenis = jenis_of(record["files"][0]["id"])
@@ -1024,7 +1070,7 @@ def scope(record: dict) -> tuple[str, str | None]:
     return kind, jenis[len(kind) + 1:] or None
 
 
-def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
+def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None) -> tuple[dict, list[dict]]:
     """The published regulation and the evidence of its pages."""
     files = [file for file in record["files"] if file["pages"]]
     if not files:
@@ -1034,7 +1080,7 @@ def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
     writer, evidence = Writer(), []
     for file in files:
-        annotate(file)
+        annotate(file, model=model, amends=amends(facts))
         evidence += read_file(file, writer)
     pages = []
     for row in evidence:
@@ -1052,5 +1098,5 @@ def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
         "files": [{"id": file["id"], "name": file["bpk_filename"], "archive_url": file["archive_url"],
                    "bpk_url": file["bpk_detail_url"], "sha256": file["sha256"], "pages": len(file["pages"])}
                   for file in files],
-        "text": writer.text, "structure": tree(writer.nodes, len(writer.text)), "tables": writer.tables,
+        "text": writer.text, "structure": writer.structure(), "tables": writer.tables,
         "pages": pages}, evidence

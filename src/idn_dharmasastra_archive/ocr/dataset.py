@@ -29,6 +29,7 @@ from pathlib import Path
 
 from .. import facts as bpk
 from . import dataset_text
+from .heading_model import HeadingModel
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
            "pages_no_problem_found", "pages_doubtful", "pages_unread", "pages_likely_picture")
@@ -63,7 +64,7 @@ def packed(rows: list[dict]) -> bytes:
     return gzip.compress(text.encode(), mtime=0)
 
 
-def build_one(path: Path, code: str, known: str | None) -> tuple | None:
+def build_one(path: Path, code: str, known: str | None, *, model: HeadingModel | None = None) -> tuple | None:
     """The new row of one regulation, or None when the saved one still holds."""
     content = path.read_bytes()
     record = json.loads(content)
@@ -73,7 +74,8 @@ def build_one(path: Path, code: str, known: str | None) -> tuple | None:
     if key == known:
         return None
     try:
-        regulation, evidence = dataset_text.build(record, facts.get(bpk_id))
+        options = {"model": model} if model is not None else {}
+        regulation, evidence = dataset_text.build(record, facts.get(bpk_id), **options)
     except ValueError as error:
         return bpk_id, key, str(error), None, None, None, None
     row = {**regulation, **regulation["bpk"], **regulation["quality"], "pages": regulation["quality"]["pages"]}
@@ -113,7 +115,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", type=Path)
     parser.add_argument("record_dir", type=Path, nargs="+")
+    parser.add_argument("--heading-model", type=Path, help="add reviewable headings using an experimental JSON model")
     args = parser.parse_args(argv)
+    try:
+        model = HeadingModel(args.heading_model) if args.heading_model else None
+    except (OSError, ValueError, KeyError) as error:
+        parser.error(str(error))
     records = find_records(args.record_dir)
     if not records:
         raise SystemExit("no regulations/*.json under the record directories")
@@ -124,8 +131,10 @@ def main(argv: list[str] | None = None) -> int:
     with db:
         db.executemany("DELETE FROM regulation WHERE bpk_id = ?", [(old,) for old in saved.keys() - records.keys()])
     code, built = code_version(), 0
+    if model is not None:
+        code += model.sha256
     for bpk_id, path in records.items():
-        if row := build_one(path, code, saved.get(bpk_id)):
+        if row := build_one(path, code, saved.get(bpk_id), model=model):
             with db:
                 db.execute("INSERT OR REPLACE INTO regulation VALUES (?, ?, ?, ?, ?, ?, ?)", row)
             built += 1

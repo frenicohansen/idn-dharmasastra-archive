@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 import re
 from statistics import median
 
-ARTICLE = re.compile(r"pasal\s+(\d+\s?[a-z]?|[ivxlcdm]+)\.?\s*", re.IGNORECASE)
+from . import heading_model
+
+PASAL, BAB, BAGIAN, PARAGRAF, LAMPIRAN, PENJELASAN = heading_model.KINDS   # the six fixed words
+ARTICLE = re.compile(rf"{PASAL}\s+(\d+\s?[a-z]?|[ivxlcdm]+)\.?\s*", re.IGNORECASE)
 MISREAD_ARTICLE = re.compile(r"[^\W\d_]{2,}\s+(\d{1,4})\.?")
-OTHER_HEADING = re.compile(r"(?:bab|bagian|paragraf|lampiran|penjelasan)\b", re.IGNORECASE)
-CHAPTER = re.compile(r"bab\s+([ivxlcdm]+|\d+|pertama|ke\w+)(?:[-–.]?\s+.+|\.)?", re.IGNORECASE)
-FUSED_CHAPTER = re.compile(r"BAB(?:[IVXLCDM]+|\d+)")
-PART = re.compile(r"bagian\s+(ke\s*\w+|pertama)\s*\.?", re.IGNORECASE)
-PARAGRAPH = re.compile(r"paragraf\s+(\d+|[ivxlcdm]+)\s*\.?", re.IGNORECASE)
-ANNEX = re.compile(r"lampiran\b", re.IGNORECASE)
+OTHER_HEADING = re.compile(rf"(?:{BAB}|{BAGIAN}|{PARAGRAF}|{LAMPIRAN}|{PENJELASAN})\b", re.IGNORECASE)
+CHAPTER = re.compile(rf"{BAB}\s+([ivxlcdm]+|\d+|pertama|ke\w+)(?:[-–.]?\s+.+|\.)?", re.IGNORECASE)
+FUSED_CHAPTER = re.compile(BAB.upper() + r"(?:[IVXLCDM]+|\d+)")
+PART = re.compile(rf"{BAGIAN}\s+(ke\s*\w+|pertama)\s*\.?", re.IGNORECASE)
+PARAGRAPH = re.compile(rf"{PARAGRAF}\s+(\d+|[ivxlcdm]+)\s*\.?", re.IGNORECASE)
+ANNEX = re.compile(rf"{LAMPIRAN}\b", re.IGNORECASE)
 EXPLANATION = re.compile(
-    r"penjelasan(?:\s+(?:atas\b|umum\b|pasal demi pasal\b|undang[- ]undang\b).*)?\.?",
+    rf"{PENJELASAN}(?:\s+(?:atas\b|umum\b|pasal demi pasal\b|undang[- ]undang\b).*)?\.?",
     re.IGNORECASE,
 )
+AMENDMENT_TITLE = re.compile(r"\bperubahan(?:\s+(?:pertama|ke\w+))?\s+atas\b", re.IGNORECASE)
 OWN_ANNEX = re.compile(
     r"(?:tercantum|dimuat|termuat)\s+(?:dalam|pada)\s+lampiran"
     r"(?:\s+(?:[ivxlcdm]+|\d+))?\s*(?:(?:qanun|peraturan|undang[- ]undang)"
@@ -122,6 +127,28 @@ def headings(page: dict, block: dict, first_content: bool) -> list[tuple[str, st
     return found
 
 
+MODEL_TYPES = dict(zip(heading_model.KINDS, ("article", "chapter", "part", "paragraph", "component", "component")))
+
+
+def exact_model_headings(page: dict) -> dict:
+    """Use existing outline rules as the sequence anchors."""
+    exact = {}
+    first_content = True
+    for index, block in enumerate(page.get("blocks", [])):
+        if block["label"] == "Page-Footer" or not block["text"].strip():
+            continue
+        found = headings(page, block, first_content)
+        first_content = first_content and block["label"] == "Page-Header" and not found
+        for kind, title, line in found:
+            if kind == "component":
+                heading = "lampiran" if ANNEX.match(title) else "penjelasan"
+            else:
+                heading = next(key for key, value in MODEL_TYPES.items() if value == kind)
+            token = title[3:] if heading == "bab" and FUSED_CHAPTER.fullmatch(title) else heading_model.number_as_read(title)
+            exact[index, line] = heading, heading_model.numeral(token)
+    return exact
+
+
 def normalize_marker(raw: str) -> tuple[str, int, int]:
     marker = re.sub(r"\s", "", raw).lower()
     if marker.startswith("ke-"):
@@ -222,13 +249,70 @@ def list_structure(text: str, indents: dict[int, float] | None = None, tolerance
     return []
 
 
-def attach_legal_structure(pages: list[dict]) -> list[dict]:
+def model_reading(row: heading_model.Row, model: heading_model.HeadingModel) -> tuple[str, int | None] | None:
+    """The heading kind and number a line reads as, from the exact parser or else the model's best class."""
+    if row.exact:
+        return row.exact, row.number
+    if not heading_model.eligible(row):
+        return None
+    kind, _ = model.score(row)
+    if kind == "none":
+        return None
+    return kind, heading_model.numeral(heading_model.printed_number(row.text, kind)) if kind in heading_model.NUMBERED else None
+
+
+def is_catchword(row: heading_model.Row, kind: str, body: dict[int, list[heading_model.Row]],
+                 model: heading_model.HeadingModel) -> bool:
+    """The last text line of a page that repeats a heading the next page opens with.
+
+    "Opens" is the next page's first three text lines, so a letterhead above the heading does not hide
+    it. The opening's reading may itself be garbled, so only kind and number are compared, and a number
+    either side could not read matches. Layout decides, not spelling: a printed catchword is often
+    misread more than the heading it announces.
+    """
+    lines, following = body.get(row.page), body.get(row.page + 1)
+    if not lines or lines[-1] is not row or not following:
+        return False
+    number = heading_model.numeral(heading_model.printed_number(row.text, kind)) if kind in heading_model.NUMBERED else None
+    for line in following[:3]:
+        if (opening := model_reading(line, model)) and opening[0] == kind and (
+                number is None or opening[1] is None or number == opening[1]):
+            return True
+    return False
+
+
+def model_headings(pages: list[dict], model: heading_model.HeadingModel, amends: bool | None = None) -> dict:
+    """Headings only the model sees. ``amends`` is what the regulation's facts say; unknown reads the title."""
+    found = {}
+    if not any(page.get("selected_engine") == "indra_tiny" for page in pages):
+        return found
+    if amends is None:
+        title = " ".join(block["text"] for block in pages[0].get("blocks", []))
+        amends = AMENDMENT_TITLE.search(title.casefold().partition("menimbang")[0][:1600]) is not None
+    data = heading_model.rows(pages, exact_model_headings)
+    body = defaultdict(list)   # the text lines of each page, without header, footer, page number and stray marks
+    for row in data:
+        if row.label not in {"Page-Header", "Page-Footer"} and sum(c.isalpha() for c in row.text) >= 3:
+            body[row.page].append(row)
+    for row in data:
+        if row.label != "Page-Header" and (result := model.find(row)):
+            kind, review = result
+            # Number sequences in amendment quotations belong to the cited law.
+            if not (amends and kind in heading_model.NUMBERED) and not is_catchword(row, kind, body, model):
+                found.setdefault((row.page, row.block), []).append((row, kind, review))
+    return found
+
+
+def attach_legal_structure(pages: list[dict], *, model: heading_model.HeadingModel | None = None,
+                           amends: bool | None = None) -> list[dict]:
     """Annotate recognized structure without claiming a verified legal parse."""
     outline = []
     active = []
     previous_page = 0
     previous_article = None
     check_sequence = True
+    last_heading = None
+    predicted = model_headings(pages, model, amends) if model is not None else {}
     for page in pages:
         if page["page"] != previous_page + 1 or page["status"] == "failed":
             active.clear()
@@ -247,17 +331,33 @@ def attach_legal_structure(pages: list[dict]) -> list[dict]:
                 if misread:
                     found = [("article", misread["original"], 1)]
             if block["label"] == "Page-Header":
-                if not found or any(
-                    node["type"] == "article"
-                    and node["label"].casefold().rstrip(".") == found[0][1].casefold().rstrip(".")
-                    for node in outline[-1:]
-                ):
+                if not found or (last_heading and last_heading["type"] == "article"
+                                 and last_heading["label"].casefold().rstrip(".") == found[0][1].casefold().rstrip(".")):
                     continue
             first_content = False
             if found and block["label"] == "Table":
                 block["structure_warning"] = "legal_headings_inside_table_candidate"
-            for kind, label, line in found:
+            guesses = {row.line: (kind, review) for row, kind, review in predicted.get((page["page"], block_index), ())}
+            exact = {line for _, _, line in found}
+            ordered = [(kind, title, line, None) for kind, title, line in found]
+            if guesses:
+                text = block["text"].splitlines()
+                ordered.extend((MODEL_TYPES[kind], text[line - 1].strip(), line, (kind, review))
+                               for line, (kind, review) in guesses.items() if line not in exact)
+                ordered.sort(key=lambda hit: hit[2])
+            for kind, label, line, guess in ordered:
                 level = HEADING_LEVELS[kind]
+                if guess:
+                    model_kind, review = guess
+                    parent = next((ident for depth, ident in reversed(active) if depth < level), None)
+                    node = {"id": f"{block['id']}:l{line}", "block_id": block["id"], "type": kind,
+                            "label": label, "page": page["page"], "line": line, "status": "needs_review",
+                            "parent": parent, "review": review, "heading_kind": model_kind}
+                    if model_kind in heading_model.NUMBERED:
+                        node["number_as_read"] = heading_model.printed_number(label, model_kind)
+                    # The review node is visible without changing the exact outline's anchors.
+                    outline.append(node)
+                    continue
                 article = ARTICLE.fullmatch(label) if kind == "article" else None
                 decimal = re.fullmatch(r"[0-9]+", article[1]) if article else None
                 roman = re.fullmatch(r"[IVXLCDM]+", article[1]) if article else None
@@ -284,6 +384,7 @@ def attach_legal_structure(pages: list[dict]) -> list[dict]:
                         }
                     previous_article = number, node["id"]
                 outline.append(node)
+                last_heading = node
                 active.append((level, node["id"]))
             if not found and active:
                 block["heading_id"] = active[-1][1]

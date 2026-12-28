@@ -1,5 +1,6 @@
 import unittest
 
+from idn_dharmasastra_archive.ocr.heading_model import HeadingModel, has_number_slot, printed_number
 from idn_dharmasastra_archive.ocr.structure import attach_legal_structure, list_structure, possible_unmapped_annex
 
 
@@ -15,6 +16,123 @@ def page(index, *blocks, status="needs_review"):
 
 
 class LegalStructureTests(unittest.TestCase):
+    def test_learned_heading_does_not_promote_amendment_quotation(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"pasal": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return "pasal", 0.99
+
+        source = page(1, ("Section-Header", "PERUBAHAN KETIGA ATAS UNDANG-UNDANG"),
+                      ("Section-Header", "Pasal I"), ("Text", "Pasa1 9"))
+        source["selected_engine"] = "indra_tiny"
+        for block in source["blocks"]:
+            block["bbox"] = [25, 30, 55, 40]
+        baseline = attach_legal_structure([source])
+        self.assertEqual(attach_legal_structure([source], model=FixtureModel()), baseline)
+        # BPK's own list of the regulations it changes settles it either way, whatever the title says
+        self.assertEqual(attach_legal_structure([source], model=FixtureModel(), amends=True), baseline)
+        self.assertEqual(len(attach_legal_structure([source], model=FixtureModel(), amends=False)), 3)
+        plain = page(1, ("Section-Header", "Pasal 1"), ("Text", "Pasa1 9"))
+        plain["selected_engine"] = "indra_tiny"
+        for block in plain["blocks"]:
+            block["bbox"] = [25, 30, 55, 40]
+        self.assertEqual(len(attach_legal_structure([plain], model=FixtureModel())), 2)
+        self.assertEqual(len(attach_legal_structure([plain], model=FixtureModel(), amends=True)), 1)
+
+    def test_catchword_at_page_foot_is_not_a_learned_heading(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"pasal": 0.9, "bab": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return ("none", 1.0) if row.text.startswith(("isi", "ss")) else ("bab" if row.text.startswith("BA") else "pasal", 0.99)
+
+        def build(foot, opening, letterhead=(), speck=()):
+            first = page(1, ("Section-Header", "Pasal 1"), ("Text", "isi satu dua"), ("Text", foot),
+                         *speck, ("Page-Footer", "1"))
+            second = page(2, ("Page-Header", "Perda"), *(("Text", line) for line in letterhead),
+                          ("Text", opening), ("Text", "isi dua tiga"))
+            for current in (first, second):
+                current["selected_engine"] = "indra_tiny"
+                for block in current["blocks"]:
+                    block["bbox"] = [25, 30, 55, 40]
+            return [node["label"] for node in attach_legal_structure([first, second], model=FixtureModel())]
+
+        self.assertEqual(build("Paacl 3 .", "Pasal 3"), ["Pasal 1", "Pasal 3"])   # exact opening, garbled catchword
+        self.assertEqual(build("Paacl 3 .", "Pasai 3"), ["Pasal 1", "Pasai 3"])   # both garbled: the opening stays, the catchword goes
+        self.assertEqual(build("Paacl 3 .", "Pasai Z"), ["Pasal 1", "Pasai Z"])   # the opening's number cannot be read
+        self.assertEqual(build("Paacl 3 .", "Pasal 4"), ["Pasal 1", "Paacl 3 .", "Pasal 4"])   # another number
+        self.assertEqual(build("Paacl 3 .", "isi baru"), ["Pasal 1", "Paacl 3 ."])   # no heading on the next page
+        self.assertEqual(build("Paacl 3 .", "Pasal 3", letterhead=("isi kop", "isi kop dua")), ["Pasal 1", "Pasal 3"])
+        self.assertEqual(build("Paacl 3 .", "Pasal 3", letterhead=("isi kop",) * 3), ["Pasal 1", "Paacl 3 .", "Pasal 3"])
+        self.assertEqual(build("Paacl 3 .", "Pasal 3", speck=(("Text", "ss( 3 )."),)), ["Pasal 1", "Pasal 3"])
+        self.assertEqual(build("BAB 3", "Pasal 3"), ["Pasal 1", "BAB 3", "Pasal 3"])   # another kind
+
+    def test_number_field_survives_heading_spacing_errors(self):
+        self.assertEqual(printed_number("BA B XI", "bab"), "XI")
+        self.assertEqual(printed_number("Paragraf5", "paragraf"), "5")
+
+    def test_number_gate_tolerates_ocr_errors_and_rejects_bare_words(self):
+        for text, kind in (("Pasal .", "pasal"), ("Pasal ini", "pasal"), ("BAB ...", "bab"), ("Bagian", "bagian")):
+            with self.subTest(text=text):
+                self.assertFalse(has_number_slot(text, kind))
+        for text, kind in (("Paeal 45", "pasal"), ("Pasal é", "pasal"), ("BAN YI", "bab"),
+                           ("Dngien Koonen", "bagian"), ("Pargraf8", "paragraf")):
+            with self.subTest(text=text):
+                self.assertTrue(has_number_slot(text, kind))
+
+    def test_learned_sequence_score_needs_both_clean_anchors(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"pasal": 0.99}
+            sequence = {"threshold": 0.8, "bias": 2.0, "weights": {}}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return "pasal", 0.94
+
+        source = page(1, ("Section-Header", "Pasal 5"), ("List-Group", "Pasal é."),
+                      ("Section-Header", "Pasal 7"), ("Text", "Posal 8"))
+        source["selected_engine"] = "indra_tiny"
+        for block in source["blocks"]:
+            block["bbox"] = [25, 30, 55, 40] if block["label"] != "Text" else [0, 50, 100, 60]
+        first, recovered, last = attach_legal_structure([source], model=FixtureModel())
+        self.assertEqual([first["label"], recovered["label"], last["label"]], ["Pasal 5", "Pasal é.", "Pasal 7"])
+        self.assertEqual(recovered["number_as_read"], "é")
+        self.assertEqual(recovered["review"]["number_implied_by_sequence"], 6)
+        self.assertEqual(recovered["review"]["base_score"], 0.94)
+
+    def test_learned_heading_keeps_ocr_number_apart_from_sequence(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"bab": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return ("bab", 0.99) if row.text == "BMB VIIl" else ("none", 1.0)
+
+        source = page(1, ("Section-Header", "BAB VI"), ("Text", "BMB VIIl"), ("Section-Header", "BAB VIII"))
+        native = page(2, ("Text", "BMB VIIl"))
+        source["selected_engine"], native["selected_engine"] = "indra_tiny", "poppler"
+        for current in (source, native):
+            for block in current["blocks"]:
+                block["bbox"] = [25, 30, 55, 40]
+        before = attach_legal_structure([source, native])
+        first, learned, last = attach_legal_structure([source, native], model=FixtureModel())
+        self.assertEqual([first, last], before)
+        self.assertEqual(learned["label"], "BMB VIIl")
+        self.assertEqual(learned["number_as_read"], "VIIl")
+        self.assertEqual(learned["review"], {"reason": "heading_found_by_model", "score": 0.99,
+                                             "number_implied_by_sequence": 7})
+
     def test_multiple_headings_in_one_block_and_running_reference(self):
         pages = [page(
             1,
