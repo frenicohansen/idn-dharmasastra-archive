@@ -195,7 +195,8 @@ def exit_code(output: str) -> int | None:
 
 # --- what travels ----------------------------------------------------------------------------------------------------
 
-def build_code_bundle(repo: Path, target: Path) -> None:
+def build_code_bundle(repo: Path, target: Path, extra: dict[str, Path] | None = None) -> None:
+    """The code of ``repo`` and, under their names, the ``extra`` files that are not in it (a model, for one)."""
     def keep(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
         return None if "__pycache__" in info.name or info.name.endswith(".pyc") else info
 
@@ -203,6 +204,8 @@ def build_code_bundle(repo: Path, target: Path) -> None:
         for name in ("pyproject.toml", "uv.lock", "README.md", "LICENSE", "src", "data/regions.yaml"):
             if (repo / name).exists():
                 tar.add(repo / name, name, filter=keep)
+        for name, path in (extra or {}).items():
+            tar.add(path, name)
 
 
 def build_unit(mapping: Path, groups: dict[int, list[dict]], unit: list[Regulation], target: Path) -> None:

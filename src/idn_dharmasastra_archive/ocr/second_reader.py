@@ -22,6 +22,7 @@ from pathlib import Path
 
 ENGINE = "pp_ocrv5_latin_mobile"
 MODEL_SHA256 = "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498"
+MODEL_NAME = "latin_PP-OCRv5_mobile_rec.onnx"
 HEIGHT = 48
 MIN_WIDTH, MAX_WIDTH = 320, 3200
 CHARACTERS = Path(__file__).parent / "data" / "pp_latin_chars.json"
@@ -113,16 +114,36 @@ def disagreements(lines: list[dict], readings: dict) -> list[dict]:
     return found
 
 
+def verify_model(model: Path, sha256: str | None = None) -> str:
+    """The SHA-256 of ``model`` when it is the pinned file. Raises ``OSError`` (missing) or ``ValueError`` (other file)."""
+    digest = hashlib.sha256(Path(model).read_bytes()).hexdigest()
+    if digest != (sha256 or MODEL_SHA256):
+        raise ValueError(f"{model} is not the pinned model: sha256 {digest}")
+    return digest
+
+
+def invalid_second_reading(value: object) -> str | None:
+    """Why ``value`` cannot be stored as ``page["second_reading"]``, or None."""
+    if not isinstance(value, dict) or set(value) != {"engine", "model_sha256", "lines"}:
+        return "is not a second reading"
+    if value["engine"] != ENGINE or value["model_sha256"] != MODEL_SHA256:
+        return "is by another engine or model"
+    lines = value["lines"]
+    if not isinstance(lines, dict) or not all(
+            isinstance(key, str) and key.isdigit() and isinstance(line, dict) and isinstance(line.get("text"), str)
+            and isinstance(line.get("conf"), (int, float)) for key, line in lines.items()):
+        return "has lines that are not {index: {text, conf}}"
+    return None
+
+
 class SecondReader:
     """PP-OCRv5 mobile Latin recognition on ONNX Runtime, one text line per crop."""
 
-    def __init__(self, model: Path, threads: int = 2, batch: int = 1, sha256: str = MODEL_SHA256):
+    def __init__(self, model: Path, threads: int = 2, batch: int = 1, sha256: str | None = None):
         import numpy
         import onnxruntime
 
-        digest = hashlib.sha256(Path(model).read_bytes()).hexdigest()
-        if digest != sha256:
-            raise ValueError(f"{model} is not the pinned model: sha256 {digest}")
+        digest = verify_model(model, sha256)
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = threads
         options.inter_op_num_threads = 1
