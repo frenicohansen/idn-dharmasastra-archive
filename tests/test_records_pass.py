@@ -4,8 +4,10 @@ import hashlib
 import io
 import json
 import shutil
+import sys
 import tarfile
 import tempfile
+import types
 import unittest
 import zipfile
 from pathlib import Path
@@ -713,6 +715,18 @@ class SecondTests(Setup):
         self.assertEqual(page["candidates"]["indra_tiny"]["lines"][0]["text"], "Pasal 2")
         self.assertEqual(page["lines"][0]["text"], "Pasal 2")
         self.assertIn("Pasal 2", page["markdown"])
+
+    def test_loading_the_second_reader_first_does_not_hide_the_other_engines(self):
+        """Found by a real run: a reader process that made a second reading before an Indra reading had no Indra."""
+        class Loaded:
+            ocr = "ruled"
+
+        fakes = types.SimpleNamespace(__version__=rp.INDRA_VERSION, load=lambda **options: Loaded(),
+                                      setNumThreads=lambda n: None)
+        with patch.dict(rp._engines, clear=True), patch.dict(sys.modules, {"cv2": fakes, "indra_ocr": fakes}), \
+                patch.object(second_reader, "SecondReader", lambda path, threads: ("second", str(path), threads)):
+            self.assertEqual(rp.second_engine("m.onnx"), ("second", "m.onnx", 2))
+            self.assertEqual(set(rp.engines()), {"second", "read", "ruled"})
 
     def unit(self, directory):
         run = self.runner(second_model=self.model)

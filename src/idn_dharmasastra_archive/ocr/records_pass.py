@@ -297,7 +297,7 @@ _engines: dict = {}
 
 
 def engines() -> dict:
-    if not _engines:
+    if "read" not in _engines:
         import cv2
         import indra_ocr
 
