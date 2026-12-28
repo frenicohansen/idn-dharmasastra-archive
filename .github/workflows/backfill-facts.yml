@@ -3,11 +3,11 @@ name: Backfill BPK facts
 # Reads the BPK page of every regulation that was archived before the archiver kept the page's
 # facts, and commits them to data/facts. backfill-facts skips regulations that have facts, so each
 # scheduled run goes on where the last one ended. It asks for one page at a time, 3 s apart, and
-# stops as soon as the site refuses. Delete this workflow once a run prints "0 regulation(s)
+# stops as soon as the site refuses (its pass lasts about 30 minutes, so a run ends as failed then). Delete this workflow once a run prints "0 regulation(s)
 # without facts".
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       limit:
