@@ -494,14 +494,14 @@ class CommandTests(Setup):
             with (self.scan / "archive" / name).open("a") as held:
                 fcntl.flock(held, fcntl.LOCK_EX)
                 with self.assertRaises(SystemExit), patch.object(Path, "cwd", return_value=self.repo):
-                    rp.main([], scan=self.scan, work=self.work)
+                    rp.main(["--scan", str(self.scan), "--work", str(self.work)])
 
     def test_plan_prints_the_work_and_writes_nothing(self):
         self.write("pp", make_record(1, [native(1), stale(2)]))
         before = (self.scan / "pp/regulations/1.json").read_bytes()
         with patch.object(Path, "cwd", return_value=self.repo), patch("builtins.print"), \
                 patch.object(rp, "log") as log:
-            self.assertEqual(rp.main(["--plan"], scan=self.scan, work=self.work), 0)
+            self.assertEqual(rp.main(["--plan", "--scan", str(self.scan), "--work", str(self.work)]), 0)
         self.assertIn("1 regulations, 1 PDFs, 1 Indra pages, 0 table pages, 0 GPU renders", log.call_args_list[0][0][0])
         self.assertEqual(self.fetches, [])
         self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)

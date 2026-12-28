@@ -34,6 +34,7 @@ import sys
 import tarfile
 import tempfile
 import threading
+import time
 import zipfile
 from collections import Counter
 from dataclasses import asdict
@@ -224,31 +225,45 @@ def engines() -> dict:
     return _engines
 
 
+def cpu() -> float:
+    """CPU seconds of this process and the children it waited for, so a loaded machine does not inflate a cost."""
+    times = os.times()
+    return times.user + times.system + times.children_user + times.children_system
+
+
 def read_task(job: dict) -> dict:
     """Do the jobs of one page: Indra reading, ruled tables, GPU render. Each failure is an entry in ``errors``."""
-    result = {"file_id": job["file_id"], "page": job["page"], "errors": []}
-    pdf, number = Path(job["pdf"]), job["page"]
+    result = {"file_id": job["file_id"], "page": job["page"], "errors": [], "seconds": Counter()}
+    pdf, number, seconds = Path(job["pdf"]), job["page"], result["seconds"]
     with tempfile.TemporaryDirectory() as temp:
         reading = job["saved"]
         if job["indra"] or reading is not None:
             try:
+                begun = cpu()
                 image = render_page(pdf, number, Path(temp), png=False)
+                seconds["render"] += cpu() - begun
                 if job["indra"]:
+                    begun = cpu()
                     reading = read_page(engines()["read"], str(image))
+                    seconds["indra"] += cpu() - begun
                     if problem := invalid_page(reading):
                         raise ValueError(f"Indra reading {problem}")
                     result["indra"] = reading
                 if reading is not None and (not job["indra"] or has_table(reading)):
+                    begun = cpu()
                     result["ruled"] = review_candidate(read_tables(gray_like_png(str(image)), engines()["ruled"]),
                                                        reading["markdown"], reading.get("lines", ()))
+                    seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
                 result["errors"].append(f"{job['file_id']} page {number}: {type(exc).__name__}: {exc}")
         if job["gpu"]:
             try:
+                begun = cpu()
                 png = render_page(pdf, number, Path(temp), png=True)
                 if png.read_bytes()[:8] != PNG:
                     raise ValueError("not a PNG")
                 shutil.move(png, Path(job["pages"]) / f"{job['file_id']}_p{number}.png")
+                seconds["png"] += cpu() - begun
                 result["png"] = True
             except Exception as exc:
                 result["errors"].append(f"{job['file_id']} page {number}: render failed: {type(exc).__name__}: {exc}")
@@ -268,9 +283,11 @@ def read_spec(spec: dict) -> dict[int, dict]:
                              "indra": number in item["indra"], "saved": item["saved"].get(str(number)),
                              "gpu": number in item["gpu"], "pages": str(pages)})
     outcomes: dict[int, dict] = {}
+    seconds, begun = Counter(), time.perf_counter()
     context = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(spec["workers"], mp_context=context) as pool:
         for job, result in zip(jobs, pool.map(read_task, jobs, chunksize=4)):
+            seconds.update(result["seconds"])
             got = outcomes.setdefault(job["bpk_id"], {}).setdefault(
                 job["file_id"], {"indra": {}, "ruled": {}, "png": set(), "errors": []})
             got["errors"] += result["errors"]
@@ -280,6 +297,8 @@ def read_spec(spec: dict) -> dict[int, dict]:
                 got["ruled"][job["page"]] = result["ruled"]
             if result.get("png"):
                 got["png"].add(job["page"])
+    print("reader: " + ", ".join(f"{key} {value:.1f} cpu-s" for key, value in sorted(seconds.items()))
+          + f"; {len(jobs)} pages in {time.perf_counter() - begun:.1f} s on {spec['workers']} processes", flush=True)
     return outcomes
 
 
@@ -375,12 +394,15 @@ class Pass(Run):
             scratch = Path(directory)
             local, out = scratch / "originals", scratch / "out"
             local.mkdir()
+            begun = time.monotonic()
             groups = self.stage(batch, shard, local, scratch / "downloads", failed)
+            staged = time.monotonic() - begun
             if not groups:
                 return
             members = [reg for reg in shard if reg.bpk_id in groups]
-            self.fetched += sum((local / f"{item['entry']['id']}.pdf").stat().st_size
-                                for reg in members for item in groups[reg.bpk_id].values())
+            fetched = sum((local / f"{item['entry']['id']}.pdf").stat().st_size
+                          for reg in members for item in groups[reg.bpk_id].values())
+            self.fetched += fetched
             spec = {"workers": self.workers, "out": str(out), "regulations": {}}
             for reg in members:
                 saved = self.saved(reg, groups[reg.bpk_id])
@@ -400,7 +422,12 @@ class Pass(Run):
                     outcomes[reg.bpk_id] = outcome_from_json(json.loads((out / f"{reg.bpk_id}.json").read_text()))
                 except (OSError, ValueError) as exc:
                     failed[reg.bpk_id] = f"no readable outcome: {exc}"
+            elapsed = time.monotonic() - begun
             self.keep(members, outcomes, out / "pages", failed)
+            jobs = sum(len(item[key]) for reg in members for item in groups[reg.bpk_id].values()
+                       for key in ("indra", "tables", "gpu"))
+            log(f"shard of {len(members)} regulations: {jobs} page jobs, fetched {fetched / 1e6:.1f} MB in "
+                f"{staged:.1f} s, read {elapsed - staged:.1f} s, applied {time.monotonic() - begun - elapsed:.1f} s")
 
     def keep(self, members: list[Regulation], outcomes: dict[int, dict], pages: Path, failed: dict[int, str]) -> None:
         raise NotImplementedError
@@ -694,8 +721,7 @@ def lock(path: Path, message: str):
     return handle
 
 
-def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None, scan: Path | None = None,
-         work: Path | None = None) -> int:
+def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--gpu-pages", type=Path, help="JSON list of page keys or Tier 3 queue entries to render")
     parser.add_argument("--lanes", type=int, default=0, help="Colab sessions to use, 0 to run on this machine")
@@ -703,6 +729,8 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None,
     parser.add_argument("--retry", action="store_true", help="forget earlier failures before starting")
     parser.add_argument("--limit", type=int, help="stop after this many regulations")
     parser.add_argument("--source-cache", type=Path, help="keep downloads here, reuse what it holds")
+    parser.add_argument("--scan", type=Path, help="directory holding the output directories, default ../dharmasastra-out")
+    parser.add_argument("--work", type=Path, help="scratch directory, default /tmp/dharmasastra-triage/records-pass")
     parser.add_argument("--read", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--remote", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--result", type=Path, help=argparse.SUPPRESS)
@@ -716,9 +744,9 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None,
     repo = Path.cwd()
     if not (repo / "data/mapping").is_dir():
         parser.error("run this from the repository root")
-    scan = scan or repo.parent / "dharmasastra-out"
+    scan = (args.scan or repo.parent / "dharmasastra-out").resolve()
     root = scan / "records-pass"
-    work = work or Path("/tmp/dharmasastra-triage/records-pass")
+    work = args.work or Path("/tmp/dharmasastra-triage/records-pass")
     root.mkdir(parents=True, exist_ok=True)
     gpu = load_gpu_pages(args.gpu_pages)
     index, held = load_index(repo)
