@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import dataset
 from idn_dharmasastra_archive.ocr import dataset_text as text
+from idn_dharmasastra_archive.ocr.heading_model import HeadingModel
 
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
 FILL = "yang diatur menurut ketentuan peraturan ini di seluruh wilayah daerah"   # makes a printed line full
@@ -59,6 +60,28 @@ def doubts(evidence):
 
 
 class TextLayer(unittest.TestCase):
+    def test_learned_heading_adds_review_evidence_without_editing_text(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"bagian": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return ("bagian", 0.99) if row.text == "Haginn Keduq" else ("none", 1.0)
+
+        source = scanned(1, [plain([("Bagian Kesatu", 240, 100, 430)], "Section-Header"),
+                             plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
+                             plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
+        before, _ = build(source)
+        after, evidence = text.build(record(source), None, model=FixtureModel())
+        self.assertEqual(after["text"], before["text"])
+        [added] = [node for node in after["structure"] if node.get("status") == "needs_review"]
+        self.assertEqual(after["text"][added["start"]:added["end"]], "Haginn Keduq")
+        self.assertEqual(added["number_as_read"], "Keduq")
+        self.assertEqual(added["review"]["number_implied_by_sequence"], 2)
+        self.assertIn("heading_found_by_model", evidence[0]["doubts"])
+
     def test_wide_word_gaps_of_justified_lines_are_not_a_table(self):
         body = "\n".join((
             "Pemerintah    daerah menyelenggarakan urusan pemerintahan yang menjadi",

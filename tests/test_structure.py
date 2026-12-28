@@ -1,5 +1,6 @@
 import unittest
 
+from idn_dharmasastra_archive.ocr.heading_model import HeadingModel, printed_number
 from idn_dharmasastra_archive.ocr.structure import attach_legal_structure, list_structure, possible_unmapped_annex
 
 
@@ -15,6 +16,34 @@ def page(index, *blocks, status="needs_review"):
 
 
 class LegalStructureTests(unittest.TestCase):
+    def test_number_field_survives_heading_spacing_errors(self):
+        self.assertEqual(printed_number("BA B XI", "bab"), "XI")
+        self.assertEqual(printed_number("Paragraf5", "paragraf"), "5")
+
+    def test_learned_heading_keeps_ocr_number_apart_from_sequence(self):
+        class FixtureModel(HeadingModel):
+            thresholds = {"bab": 0.9}
+
+            def __init__(self):
+                pass
+
+            def score(self, row):
+                return ("bab", 0.99) if row.text == "BMB VIIl" else ("none", 1.0)
+
+        source = page(1, ("Section-Header", "BAB VI"), ("Text", "BMB VIIl"), ("Section-Header", "BAB VIII"))
+        native = page(2, ("Text", "BMB VIIl"))
+        source["selected_engine"], native["selected_engine"] = "indra_tiny", "poppler"
+        for current in (source, native):
+            for block in current["blocks"]:
+                block["bbox"] = [25, 30, 55, 40]
+        before = attach_legal_structure([source, native])
+        first, learned, last = attach_legal_structure([source, native], model=FixtureModel())
+        self.assertEqual([first, last], before)
+        self.assertEqual(learned["label"], "BMB VIIl")
+        self.assertEqual(learned["number_as_read"], "VIIl")
+        self.assertEqual(learned["review"], {"reason": "heading_found_by_model", "score": 0.99,
+                                             "number_implied_by_sequence": 7})
+
     def test_multiple_headings_in_one_block_and_running_reference(self):
         pages = [page(
             1,

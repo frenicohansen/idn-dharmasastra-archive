@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from statistics import median
 
+from . import heading_model
+
 ARTICLE = re.compile(r"pasal\s+(\d+\s?[a-z]?|[ivxlcdm]+)\.?\s*", re.IGNORECASE)
 MISREAD_ARTICLE = re.compile(r"[^\W\d_]{2,}\s+(\d{1,4})\.?")
 OTHER_HEADING = re.compile(r"(?:bab|bagian|paragraf|lampiran|penjelasan)\b", re.IGNORECASE)
@@ -122,6 +124,28 @@ def headings(page: dict, block: dict, first_content: bool) -> list[tuple[str, st
     return found
 
 
+MODEL_TYPES = dict(zip(heading_model.KINDS, ("article", "chapter", "part", "paragraph", "component", "component")))
+
+
+def exact_model_headings(page: dict) -> dict:
+    """Use existing outline rules as the sequence anchors."""
+    exact = {}
+    first_content = True
+    for index, block in enumerate(page.get("blocks", [])):
+        if block["label"] == "Page-Footer" or not block["text"].strip():
+            continue
+        found = headings(page, block, first_content)
+        first_content = first_content and block["label"] == "Page-Header" and not found
+        for kind, title, line in found:
+            if kind == "component":
+                heading = "lampiran" if ANNEX.match(title) else "penjelasan"
+            else:
+                heading = next(key for key, value in MODEL_TYPES.items() if value == kind)
+            token = title[3:] if heading == "bab" and FUSED_CHAPTER.fullmatch(title) else heading_model.number_as_read(title)
+            exact[index, line] = heading, heading_model.numeral(token)
+    return exact
+
+
 def normalize_marker(raw: str) -> tuple[str, int, int]:
     marker = re.sub(r"\s", "", raw).lower()
     if marker.startswith("ke-"):
@@ -222,13 +246,25 @@ def list_structure(text: str, indents: dict[int, float] | None = None, tolerance
     return []
 
 
-def attach_legal_structure(pages: list[dict]) -> list[dict]:
+def model_headings(pages: list[dict], model: heading_model.HeadingModel) -> dict:
+    found = {}
+    if not any(page.get("selected_engine") == "indra_tiny" for page in pages):
+        return found
+    for row in heading_model.rows(pages, exact_model_headings):
+        if row.label != "Page-Header" and (result := model.find(row)):
+            found.setdefault((row.page, row.block), []).append((row, *result))
+    return found
+
+
+def attach_legal_structure(pages: list[dict], *, model: heading_model.HeadingModel | None = None) -> list[dict]:
     """Annotate recognized structure without claiming a verified legal parse."""
     outline = []
     active = []
     previous_page = 0
     previous_article = None
     check_sequence = True
+    last_heading = None
+    predicted = model_headings(pages, model) if model is not None else {}
     for page in pages:
         if page["page"] != previous_page + 1 or page["status"] == "failed":
             active.clear()
@@ -247,17 +283,33 @@ def attach_legal_structure(pages: list[dict]) -> list[dict]:
                 if misread:
                     found = [("article", misread["original"], 1)]
             if block["label"] == "Page-Header":
-                if not found or any(
-                    node["type"] == "article"
-                    and node["label"].casefold().rstrip(".") == found[0][1].casefold().rstrip(".")
-                    for node in outline[-1:]
-                ):
+                if not found or (last_heading and last_heading["type"] == "article"
+                                 and last_heading["label"].casefold().rstrip(".") == found[0][1].casefold().rstrip(".")):
                     continue
             first_content = False
             if found and block["label"] == "Table":
                 block["structure_warning"] = "legal_headings_inside_table_candidate"
-            for kind, label, line in found:
+            guesses = {row.line: (kind, review) for row, kind, review in predicted.get((page["page"], block_index), ())}
+            exact = {line for _, _, line in found}
+            ordered = [(kind, title, line, None) for kind, title, line in found]
+            if guesses:
+                text = block["text"].splitlines()
+                ordered.extend((MODEL_TYPES[kind], text[line - 1].strip(), line, (kind, review))
+                               for line, (kind, review) in guesses.items() if line not in exact)
+                ordered.sort(key=lambda hit: hit[2])
+            for kind, label, line, guess in ordered:
                 level = HEADING_LEVELS[kind]
+                if guess:
+                    model_kind, review = guess
+                    parent = next((ident for depth, ident in reversed(active) if depth < level), None)
+                    node = {"id": f"{block['id']}:l{line}", "block_id": block["id"], "type": kind,
+                            "label": label, "page": page["page"], "line": line, "status": "needs_review",
+                            "parent": parent, "review": review, "heading_kind": model_kind}
+                    if model_kind in heading_model.NUMBERED:
+                        node["number_as_read"] = heading_model.printed_number(label, model_kind)
+                    # The review node is visible without changing the exact outline's anchors.
+                    outline.append(node)
+                    continue
                 article = ARTICLE.fullmatch(label) if kind == "article" else None
                 decimal = re.fullmatch(r"[0-9]+", article[1]) if article else None
                 roman = re.fullmatch(r"[IVXLCDM]+", article[1]) if article else None
@@ -284,6 +336,7 @@ def attach_legal_structure(pages: list[dict]) -> list[dict]:
                         }
                     previous_article = number, node["id"]
                 outline.append(node)
+                last_heading = node
                 active.append((level, node["id"]))
             if not found and active:
                 block["heading_id"] = active[-1][1]
