@@ -3,4 +3,4 @@
 /Details/86421/pergub-kab-jembrana-no-37-tahun-2016
 /Details/43097/pergub-kab-jembrana-no-26-tahun-2016
 #complete
-#checked 2026-12-24
+#checked 2026-12-28

@@ -51,7 +51,7 @@ BACKOFF = (30, 120, 300, 900)
 MAX_STRIKES = 12   # halving a unit down to one bad regulation and charging it three times takes 8
 IDLE_TIMEOUT = 120   # the session prints a heartbeat every 20 s, so silence means it is gone
 CALL_TIMEOUT = 7200
-MAX_MEMBER_BYTES = 256 * 2**20
+MAX_MEMBER_BYTES = 2**30   # one PP 28/2025 record is 802 MB
 MAX_RESULT_BYTES = 2 * 2**30
 TIER_KEYS = ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")
 MEMBER = re.compile(r"regulations/(\d+)\.json|failures\.json")
@@ -256,8 +256,10 @@ def read_result(path: Path, wanted: dict[int, list[dict]]) -> tuple[dict[int, by
         with tarfile.open(path, "r:gz") as tar:
             for member in tar:
                 match = MEMBER.fullmatch(member.name)
-                if not match or not member.isfile() or member.size > MAX_MEMBER_BYTES:
+                if not match or not member.isfile():
                     raise ResultError(f"unexpected archive member {member.name!r}")
+                if member.size > MAX_MEMBER_BYTES:
+                    raise ResultError(f"{member.name} is too large: {member.size} bytes")
                 total += member.size
                 if total > MAX_RESULT_BYTES:
                     raise ResultError("result archive too large")
