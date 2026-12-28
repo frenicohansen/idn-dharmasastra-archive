@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 345
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}   # the tip when the job starts: a run that waited sees the last run's facts
       - uses: astral-sh/setup-uv@v7
       - name: Install (browser for BPK)
         run: |
