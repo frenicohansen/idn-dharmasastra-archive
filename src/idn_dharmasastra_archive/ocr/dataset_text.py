@@ -22,6 +22,7 @@ from itertools import groupby
 from statistics import median
 
 from .native_ml import load_packaged_native, total_bits
+from .second_reader import disagreements
 from .state import base_jenis, jenis_of
 from .tiered import annotate
 
@@ -958,6 +959,10 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
             why.append("unreadable_number")
         if page["status"] in ("needs_review", "tier3_queued"):
             why.append("reader_check")
+        second = page.get("second_reading") or {}
+        differing = disagreements(page["lines"], second.get("lines", {})) if second else []
+        if differing:   # two readers read other numbers on a line; neither reading is changed
+            why.append("two_readers_disagree_on_a_number")
         quality = QUALITY.get(page["status"]) if source[n] else None
         out.append({
             "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
@@ -966,6 +971,8 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
             "quality": "unread" if quality is None else "doubtful" if why else quality, "doubts": why,
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
                          for name, reading in page["candidates"].items()},
+            "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
+                               "disagreements": differing} if second else None,
             "removed": [{"text": l.text, "why": reason} for l, reason in removed[n]],
             "line_end_hyphens": [{k: v for k, v in entry.items() if k != "page"}
                                  for entry in joiner.log if entry["page"] == n]})

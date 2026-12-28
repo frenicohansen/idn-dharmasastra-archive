@@ -155,6 +155,31 @@ class TextLayer(unittest.TestCase):
         _, evidence = build(digital(1, "Peraturan Daerah Nomor 7/Pd/?4 dicabut."))
         self.assertEqual([["unreadable_number"]], doubts(evidence))
 
+    def test_two_readers_that_disagree_on_a_number_make_the_page_doubtful_and_both_values_stay(self):
+        lines = [("Keputusan Menteri Nomor 107/Menkes/SK/XII/1995", 100, 100, 1500), (f"Tentang {FILL}", 100, 160, 1500)]
+        page = scanned(1, [plain(lines)])
+        _, quiet = build(page)
+        self.assertEqual([[]], doubts(quiet))
+        self.assertIsNone(quiet[0]["second_reading"])
+        page["second_reading"] = {"engine": "pp_ocrv5_latin_mobile", "model_sha256": "abc", "lines": {
+            "0": {"text": "Keputusan Menteri Nomor 107/Menkes/SK/XI/1995", "conf": 0.97}}}
+        regulation, evidence = build(page)
+        self.assertEqual([["two_readers_disagree_on_a_number"]], doubts(evidence))
+        self.assertEqual("doubtful", evidence[0]["quality"])
+        self.assertIn("107/Menkes/SK/XII/1995", regulation["text"])
+        shown = evidence[0]["second_reading"]
+        self.assertEqual(["0"], list(shown["lines"]))
+        self.assertEqual([(0, "Keputusan Menteri Nomor 107/Menkes/SK/XII/1995", "Keputusan Menteri Nomor 107/Menkes/SK/XI/1995")],
+                         [(d["line"], d["indra"], d["second"]) for d in shown["disagreements"]])
+
+    def test_second_reading_that_agrees_on_the_numbers_leaves_the_page_alone(self):
+        page = scanned(1, [plain([("Nomor 5 Tahun 1974 tentang Pokok", 100, 100, 1500)])])
+        page["second_reading"] = {"engine": "pp_ocrv5_latin_mobile", "model_sha256": "abc", "lines": {
+            "0": {"text": "Nomor 5 Tahun 1974 tentang Pokck", "conf": 0.9}}}
+        _, evidence = build(page)
+        self.assertEqual([[]], doubts(evidence))
+        self.assertEqual([], evidence[0]["second_reading"]["disagreements"])
+
     def test_letterhead_page_number_and_catchword_are_removed_and_kept_as_evidence(self):
         def page(n, body, foot=""):
             return digital(n, f"                    PRESIDEN\n               REPUBLIK INDONESIA\n\n"

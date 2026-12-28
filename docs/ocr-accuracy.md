@@ -116,6 +116,17 @@ Pages: the 12 tables, the 23 pages where the CPU reader got a grade C (the Light
 - Of the 12 tables that now agree, C04 has a dropped blank row, so each of its 69 values sits one row too high. The guard compares words and numbers, not rows, so it cannot see this. Three more (A17, A24, E18) differ from the reference only by hyphen joins and a missing space after a list number.
 - Without `--timing`, the guard cannot see the token cap or the loop stop. The cut g054 read still goes to review because 42% of it is image markers, but a cut loop of plain text would agree.
 
+## Second reader for numbers
+
+`ocr/second_reader.py` reads the lines of a Tier 2 page that hold a number with PP-OCRv5 mobile Latin (ONNX Runtime, 8 MB model, SHA-256 pinned in the module, file kept outside the repository). The PDF pass calls `second_reading(reader, gray, lines)` with the 300 DPI gray render and the stored Indra lines and keeps the result as `page["second_reading"]`. It never touches `text`, `candidates` or `search_text`.
+
+- A line is sent when it holds a digit run or a numeral (only `IVXLCDM` letters, at a line start, a line end or beside `/` or `-`). That is 29% of the lines and about 12 lines a page.
+- Two readings agree when they hold the same numbers. Spaces around a `/` between digits are ignored, and `O`, `l`, `I`, `S`, `B` inside a word that already holds a digit count as digits (`2O23` is `2023`).
+- `dataset_text` makes a page `doubtful` with the reason `two_readers_disagree_on_a_number` and puts both readings, with the line index, under `second_reading.disagreements` in the page evidence. The published text keeps the Indra reading.
+- Neither reader is better when they disagree (PP right 11 times, Indra 8, neither once), so the page is flagged and not corrected.
+- Measured on 551 fresh lines from 170 regulations: Indra gets 2.1% of the sent lines wrong (6.2% in Perda before 1999, 0% in UU and Perpres), the second reader catches 9 of 11, and 1.5% of the sent lines are false alarms. The 95% intervals by regulation are wide (error rate 0.9–3.4%, catch rate 55–100%, false alarms 0.4–2.8%), and the selected lines of Perda before 1999 hold most of the errors. Keep the 12 pages of `docs/examples/unseen-full-page-eval.json` out of any measurement of it.
+- Batching, int8 and cutting the crop around the digits change the readings, so they are not used. Threads change only the speed.
+
 ## LightOnOCR on vLLM
 
 vLLM 0.36.0 with float32 on a Colab T4, the same pinned checkpoint, greedy, 1540 px, 4096 tokens, on the 95 pages above.
