@@ -81,6 +81,7 @@ def vlm_blocks(raw: str) -> list[dict]:
     """Turn VLM Markdown/HTML into blocks. Markup is dropped, printed words are not."""
     def prose(text):
         text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+        text = re.sub(r"</?(?:strong|b|em|i|u|small|sub|sup)\b[^>]*>", "", text)
         text = re.sub(r"</?(?:div|span|p|br|center)\b[^>]*>", "\n", text)
         text = re.sub(r"(?m)^[ \t]*(?:#{1,6}|>)[ \t]+|^[ \t]*-{3,}[ \t]*$|\*\*", "", text)
         return text_blocks(text)
@@ -502,16 +503,17 @@ def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     return int(incomplete)
 
 
-def merge_page(page: dict, text: str, token_cap_reached: bool) -> None:
-    guard = check_page(text, cpu_text(page["candidates"]["indra_tiny"]), token_cap_reached=token_cap_reached)
-    page["candidates"][VLM] = {"text": text, "token_cap_reached": token_cap_reached}
+def merge_page(page: dict, text: str, token_cap_reached: bool, loop_stopped: bool = False) -> None:
+    guard = check_page(text, cpu_text(page["candidates"]["indra_tiny"]), token_cap_reached=token_cap_reached,
+                       loop_stopped=loop_stopped)
+    page["candidates"][VLM] = {"text": text, "token_cap_reached": token_cap_reached, "loop_stopped": loop_stopped}
     page["vlm_guard"] = guard
     page["selected_engine"] = "indra_tiny" if guard["status"] == "reject_fallback_to_ocr" else VLM
     page["status"] = "auto_accepted" if guard["status"] == "agree" else "needs_review"
 
 
 def merge_records(out: Path, store: StateStore, predictions: dict[str, str], capped: set[str],
-                  done: set[int]) -> int:
+                  done: set[int], looped: frozenset[str] = frozenset()) -> int:
     """Merge into the regulations the ledger names, skipping ones already handled."""
     merged = 0
     for bpk_id in sorted(store.bpk_ids_for_page_keys(predictions) - done):
@@ -522,7 +524,7 @@ def merge_records(out: Path, store: StateStore, predictions: dict[str, str], cap
             for page in file["pages"]:
                 key = f"{file['id']}:p{page['page']}"
                 if page["tier"] == 3 and key in predictions:
-                    merge_page(page, predictions[key], key in capped)
+                    merge_page(page, predictions[key], key in capped, key in looped)
                     hits += 1
             if hits:
                 annotate(file)
@@ -534,14 +536,15 @@ def merge_records(out: Path, store: StateStore, predictions: dict[str, str], cap
     return merged
 
 
-def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str]) -> int:
+def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str],
+              looped: frozenset[str] = frozenset()) -> int:
     store = StateStore(out)
     try:
         store.ensure_bootstrapped()
         done: set[int] = set()
-        merged = merge_records(out, store, predictions, capped, done)
+        merged = merge_records(out, store, predictions, capped, done, looped)
         if merged < len(predictions) and store.sync_untracked():
-            merged += merge_records(out, store, predictions, capped, done)
+            merged += merge_records(out, store, predictions, capped, done, looped)
         write_queue(out, store)
     finally:
         store.close()
@@ -726,11 +729,12 @@ def main(argv: list[str] | None = None) -> int:
     predictions = json.loads(args.predictions.read_text(encoding="utf-8"))
     if not isinstance(predictions, dict) or not all(isinstance(v, str) for v in predictions.values()):
         parser.error("predictions must map page keys to text")
-    capped = set()
+    capped, looped = set(), frozenset()
     if args.timing:
         report = json.loads(args.timing.read_text(encoding="utf-8"))
         capped = {item["case_id"] for item in report["measurements"] if item.get("token_cap_reached")}
-    merged = merge_vlm(args.out, predictions, capped)
+        looped = frozenset(item["case_id"] for item in report["measurements"] if item.get("loop_stopped"))
+    merged = merge_vlm(args.out, predictions, capped, looped)
     print(f"Merged {merged} of {len(predictions)} predictions", file=sys.stderr)
     return int(merged != len(predictions))
 

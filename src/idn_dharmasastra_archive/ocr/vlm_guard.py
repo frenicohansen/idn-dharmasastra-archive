@@ -2,12 +2,15 @@
 
 A flag means the two readings disagree, or the VLM text shows a known failure
 shape. It does not say which engine is right, and no flag does not prove the VLM
-text is correct. Neither input is ever rewritten.
+text is correct. Neither input is ever rewritten. A repeated line is a loop only
+when the CPU reading does not show it printed as often, so a column of identical
+lines in the document is not a loop; a read that hit the token cap or was cut by
+the runner's loop stop always counts as one.
 
     python -m idn_dharmasastra_archive.ocr.vlm_guard --ocr ocr.json --vlm vlm.json
 
 Both files map page IDs to raw page text. --timing takes a benchmark timing JSON
-with measurements[].token_cap_reached.
+with measurements[].token_cap_reached and measurements[].loop_stopped.
 """
 from __future__ import annotations
 
@@ -68,26 +71,64 @@ def month_of(word: str) -> str | None:
     return None
 
 
+def printed(unit: str, reference: str) -> int:
+    """How often the words of ``unit`` occur in a space-joined word stream."""
+    return len(re.findall(rf"(?<!\S){re.escape(unit)}(?!\S)", reference))
+
+
+def longest_run(tokens: list[str], unit: list[str], *, tail: bool = False) -> int:
+    """Most consecutive copies of ``unit`` in ``tokens``, or those ending the list when ``tail``."""
+    size, best, index = len(unit), 0, 0
+    if tail:
+        while best < len(tokens) // size and tokens[len(tokens) - (best + 1) * size:len(tokens) - best * size] == unit:
+            best += 1
+        return best
+    while index + size <= len(tokens):
+        copies = 0
+        while tokens[index + copies * size:index + (copies + 1) * size] == unit:
+            copies += 1
+        best, index = max(best, copies), index + max(copies * size, 1)
+    return best
+
+
 def repetition(vlm: str, ocr: str) -> list[str]:
-    """Lines or a word tail that repeat far more often than the OCR shows."""
+    """Lines or a word tail that repeat far more often than the OCR shows.
+
+    The CPU reading is counted as a word stream, because it may join lines the
+    VLM keeps apart ("Huruf a" and "Cukup jelas." on one line). A line is a loop
+    when the CPU reading shows fewer than half of its repeats.
+    """
+    tokens, ocr_tokens = words(plain(vlm)), words(plain(ocr))
+    reference = " ".join(ocr_tokens)
     lines = [" ".join(words(line)) for line in plain(vlm).splitlines()]
-    seen = Counter(" ".join(words(line)) for line in plain(ocr).splitlines())
     found = [line for line, count in Counter(lines).items()
-             if len(line.split()) >= 2 and re.search(r"[^\W\d_]{2}", line) and count >= 4 and count - seen[line] >= 3]
-    tokens, reference = words(plain(vlm)), " ".join(words(plain(ocr)))
+             if len(line.split()) >= 2 and re.search(r"[^\W\d_]{2}", line) and count >= 4
+             and count - printed(line, reference) >= max(3, count // 2)]
     for period in range(1, 31):
         repeats = max(5, -(-20 // period))  # at least 5 copies covering 20 words
         tail = tokens[-period * repeats:]
         if len(tail) == period * repeats and tail[period:] == tail[:-period] \
-                and re.search(r"[^\W\d_]{2}", " ".join(tail)) and " ".join(tail) not in reference:
-            found.append("tail: " + " ".join(tail[:period]))
-            break
+                and re.search(r"[^\W\d_]{2}", " ".join(tail)):
+            unit = tail[:period]
+            run, shown = longest_run(tokens, unit, tail=True), longest_run(ocr_tokens, unit)
+            if run - shown >= max(3, run // 2):
+                found.append("tail: " + " ".join(unit))
+                break
     return found
 
 
+def image_heavy(vlm: str) -> bool:
+    """Whether image markers fill a quarter of the page. A crest is at most 12% of the 95 pilot pages;
+    the loop that wrote 184 markers is 42% once cut after 363 tokens, and 94% uncut."""
+    marked = sum(len("".join(match[0].split())) for match in IMAGE.finditer(vlm))
+    return marked * 4 > marked + len("".join(plain(vlm).split()))
+
+
 def meta_commentary(vlm: str, ocr: str) -> list[str]:
-    found = [match[0].strip() for pattern in META for match in pattern.finditer(vlm)
-             if match[0].strip().casefold() not in ocr.casefold()]
+    # A crest marker beside real text is expected output; only an image-heavy page is reported.
+    skip_markers = not image_heavy(vlm)
+    found = [match[0].strip() for pattern in META if not (skip_markers and pattern is IMAGE)
+             for match in pattern.finditer(vlm) if match[0].strip().casefold() not in ocr.casefold()]
     known = set(words(ocr))
     for line in plain(vlm).splitlines():
         tokens = words(line)
@@ -123,16 +164,20 @@ def difference(flag: str, vlm: Counter, ocr: Counter) -> dict | None:
     return {"type": flag, "vlm_only": sorted(added.elements()), "ocr_only": sorted(missing.elements())}
 
 
-def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False) -> dict:
-    """Return status, flag names, metrics and the evidence behind each flag."""
+def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stopped: bool = False) -> dict:
+    """Return status, flag names, metrics and the evidence behind each flag.
+
+    ``loop_stopped`` says the runner cut the read at a repeating tail, so the
+    text no longer shows the loop but the page still failed like a capped one.
+    """
     vlm_words, ocr_words = words(plain(vlm)), words(plain(ocr))
     ratio = len(vlm_words) / len(ocr_words) if ocr_words else None
     diffs = []
 
     loops = repetition(vlm, ocr)
-    if loops or token_cap_reached:
+    if loops or token_cap_reached or loop_stopped:
         diffs.append({"type": "vlm_repetition_loop", "repeated": loops,
-                      "token_cap_reached": token_cap_reached})
+                      "token_cap_reached": token_cap_reached, "loop_stopped": loop_stopped})
     if meta := meta_commentary(vlm, ocr):
         diffs.append({"type": "vlm_meta_commentary_or_placeholder", "vlm_only": meta})
     # Ratios are unstable on a handful of words; an empty side is always a mismatch.
@@ -155,7 +200,7 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False) -> dict:
         diffs.append({"type": "vlm_heading_order_mismatch", "headings": moved})
 
     flags = [diff["type"] for diff in diffs]
-    # A bare image marker (usually a crest) needs a look; commentary rejects the page.
+    # A page of bare image markers needs a look; commentary rejects the page.
     marker_only = bool(meta) and all(IMAGE.fullmatch(item) for item in meta)
     rejecting = REJECT - ({"vlm_meta_commentary_or_placeholder"} if marker_only else set())
     status = ("reject_fallback_to_ocr" if rejecting & set(flags)
@@ -175,14 +220,15 @@ def main() -> None:
     ocr, vlm = (json.loads(path.read_text(encoding="utf-8")) for path in (args.ocr, args.vlm))
     if set(ocr) != set(vlm):
         parser.error("OCR and VLM files must cover the same page IDs")
-    capped = set()
+    capped, stopped = set(), set()
     if args.timing:
         report = json.loads(args.timing.read_text(encoding="utf-8"))
         capped = {item["case_id"] for item in report.get("measurements", [])
                   if item.get("token_cap_reached")}
+        stopped = {item["case_id"] for item in report.get("measurements", []) if item.get("loop_stopped")}
         capped |= set(report.get("passes", {}).get("full", {}).get("token_caps", []))
-    print(json.dumps({page: check_page(vlm[page], ocr[page], token_cap_reached=page in capped)
-                      for page in ocr}, ensure_ascii=False, indent=2))
+    print(json.dumps({page: check_page(vlm[page], ocr[page], token_cap_reached=page in capped,
+                                       loop_stopped=page in stopped) for page in ocr}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
