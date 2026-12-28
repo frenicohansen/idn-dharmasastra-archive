@@ -18,6 +18,7 @@ from urllib.request import urlopen
 import yaml
 
 from ..build_release import ID, Loader
+from .office import FORMATS as OFFICE_FORMATS, INPUT_LIMIT as OFFICE_INPUT_LIMIT
 
 INDRA_VERSION = "1.3.1"
 DPI = 300
@@ -89,6 +90,15 @@ def file_hash(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
+
+def reusable_file(file: dict | None, entry: dict) -> bool:
+    if (not isinstance(file, dict) or file.get("errors")
+            or any(key not in file or file[key] != value for key, value in entry.items())):
+        return False
+    return file.get("status") == "processed" or (
+        file.get("status") == "unsupported" and file.get("format") not in OFFICE_FORMATS)
+
+
 def source_file(entry: dict, local_dir: Path, cache: Path, fetch: bool) -> Path:
     name = f"{entry['id']}.{entry['format']}"
     expected = entry["sha256"]
@@ -106,7 +116,15 @@ def source_file(entry: dict, local_dir: Path, cache: Path, fetch: bool) -> Path:
     with tempfile.TemporaryDirectory(dir=cached.parent) as temp:
         downloaded = Path(temp) / name
         with urlopen(entry["archive_url"], timeout=60) as response, downloaded.open("wb") as stream:
-            shutil.copyfileobj(response, stream)
+            if entry["format"] in OFFICE_FORMATS:
+                remaining = OFFICE_INPUT_LIMIT
+                while chunk := response.read(1024 * 1024):
+                    remaining -= len(chunk)
+                    if remaining < 0:
+                        raise ValueError("Office source exceeds 32 MiB")
+                    stream.write(chunk)
+            else:
+                shutil.copyfileobj(response, stream)
         if file_hash(downloaded) != expected:
             raise ValueError(f"SHA-256 mismatch for downloaded {name}")
         downloaded.replace(cached)

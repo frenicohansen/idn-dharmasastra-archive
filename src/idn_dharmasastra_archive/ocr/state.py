@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .sources import iter_records, year_of
+from .sources import iter_records, reusable_file, year_of
 
 USER_VERSION = 1
 CHUNK = 500
@@ -95,8 +95,7 @@ class StateStore:
         base, year = base_jenis(jenis), year_of(files[0]["id"])
         summary = record["tier_summary"]
         meta = [{key: value for key, value in file.items() if key not in FILE_PARTS} for file in files]
-        reusable = all(file.get("status") in {"processed", "unsupported"} and not file.get("errors")
-                       for file in files)
+        reusable = all(reusable_file(file, {}) for file in files)
         self.db.execute("DELETE FROM regulations WHERE bpk_id = ?", (bpk_id,))
         self.db.execute(
             "INSERT INTO regulations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -140,8 +139,7 @@ class StateStore:
         meta = json.loads(meta)
         if (any(key not in stored or stored[key] != value for key, value in header.items())
                 or len(meta) != len(entries)
-                or any(key not in file or file[key] != value
-                       for file, entry in zip(meta, entries) for key, value in entry.items())):
+                or not all(reusable_file(file, entry) for file, entry in zip(meta, entries))):
             return False, None, None
         return True, status, json.loads(summary)
 

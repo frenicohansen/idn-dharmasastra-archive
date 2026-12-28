@@ -28,14 +28,14 @@ from pathlib import Path
 
 import yaml
 
-from . import indra_worker
+from . import indra_worker, office
 from .indra_worker import IndraPool, WorkerError
 from .quality import CLAUSE, assess_page
 from .reading_order import restore_order
 from .router_ml import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
 from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, iter_records, pdf_page_count,
                       poppler_pages, raster_coverage, read_pages, select_mappings, source_file, write_record,
-                      year_of)
+                      reusable_file, year_of)
 from .state import StateStore
 from .structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
                         attach_legal_structure, possible_unmapped_annex)
@@ -114,6 +114,11 @@ def set_view(file_id: str, page: dict) -> None:
         reading = restore_order(candidate)
         page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
                     blocks=copy.deepcopy(reading["blocks"]))
+    elif page["selected_engine"] == office.ENGINE:
+        page.update(markdown=candidate["text"], lines=[], blocks=copy.deepcopy(candidate["blocks"]))
+        for block in page["blocks"]:
+            if block["label"] == "Text" and is_heading(block["text"].strip()):
+                block["label"] = "Section-Header"
     else:
         build = vlm_blocks if page["selected_engine"] == VLM else text_blocks
         page.update(markdown=candidate["text"], lines=[], blocks=build(candidate["text"]))
@@ -291,11 +296,14 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
 def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
                  model: tuple[DualCharLM, Router] | None = None) -> dict:
     file = {**entry, "page_count": None, "pages": [], "outline": [], "table_links": []}
-    if entry["format"] != "pdf":
+    if entry["format"] != "pdf" and entry["format"] not in office.FORMATS:
         return {**file, "status": "unsupported"}
     try:
         path = source_file(entry, args.local_dir, args.out / ".source-cache", args.fetch)
-        route_file(file, path, year, args, model)
+        if entry["format"] == "pdf":
+            route_file(file, path, year, args, model)
+        else:
+            file.update(pages=[office.read_document(path, entry)], status="processed")
     except FileNotFoundError as exc:
         return {**file, "status": "missing", "error": str(exc)}
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -304,20 +312,24 @@ def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
     return file
 
 
-def reusable(path: Path, header: dict, entries: list[dict]) -> dict | None:
-    """A complete earlier record with identical inputs, including any merged VLM pages."""
+def matching_record(path: Path, header: dict) -> dict | None:
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
-        if any(record[key] != value for key, value in header.items()) or len(record["files"]) != len(entries):
+        if any(record[key] != value for key, value in header.items()) or not isinstance(record["files"], list):
             return None
-        for file, entry in zip(record["files"], entries):
-            if any(file[key] != value for key, value in entry.items()):
-                return None
-            if file["status"] not in {"processed", "unsupported"} or file.get("errors"):
-                return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return record
+
+
+def reusable(path: Path, header: dict, entries: list[dict]) -> dict | None:
+    """A complete earlier record with identical inputs, including any merged VLM pages."""
+    record = matching_record(path, header)
+    if record and len(record["files"]) == len(entries) and all(
+        reusable_file(file, entry) for file, entry in zip(record["files"], entries)
+    ):
+        return record
+    return None
 
 
 def queue_entries(records: Iterable[dict]) -> list[dict]:
@@ -402,7 +414,16 @@ def convert_group(header: dict, entries: list[dict], args: argparse.Namespace,
                   model: tuple[DualCharLM, Router] | None) -> tuple[Path, dict]:
     """Convert one regulation and write its record. Returns the path and the record."""
     path = args.out / "regulations" / f"{header['bpk_id']}.json"
-    record = {**header, "files": [convert_file(entry, year_of(entry["id"]), args, model=model) for entry in entries]}
+    earlier = matching_record(path, header) if getattr(args, "resume", False) else None
+    saved = {file["id"]: file for file in earlier["files"]
+             if isinstance(file, dict) and isinstance(file.get("id"), str)} if earlier else {}
+    files = []
+    for entry in entries:
+        file = saved.get(entry["id"])
+        if not reusable_file(file, entry):
+            file = convert_file(entry, year_of(entry["id"]), args, model=model)
+        files.append(file)
+    record = {**header, "files": files}
     summarize(record)
     write_record(path, record)
     return path, record
@@ -541,6 +562,8 @@ def reroute_file(file: dict, model: tuple[DualCharLM, Router] | None = None) -> 
     year, previous_article, stats = year_of(file["id"]), None, Counter()
     furniture = ocr_furniture(file["pages"], model)
     for page in file["pages"]:
+        if office.ENGINE in page["candidates"]:
+            continue
         if page["status"] == "failed":
             previous_article = None
             continue

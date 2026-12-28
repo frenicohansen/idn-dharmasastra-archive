@@ -111,6 +111,8 @@ def pair_tables(page: dict) -> None:
     blocks = [block for block in page["blocks"] if block["label"] == "Table"]
     if not blocks:
         return
+    if page.get("source_page", page["page"]) is None and all("table" in block for block in blocks):
+        return
     fragments = TABLE_HTML.findall(page["markdown"])
     if len(blocks) != len(fragments):
         for block in blocks:

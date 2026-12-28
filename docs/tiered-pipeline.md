@@ -22,7 +22,9 @@ uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fet
   --out /tmp/run --export-tier3-bundle /tmp/bundle.zip --max-tier3-bundle-pages 25
 ```
 
-This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. Office files get status `unsupported`. The bundle takes rejected pages first (`escalate_hard_page` before `retry_contrast`), in turn across regulations. `--resume` reuses a record whose inputs are unchanged and that had no errors, including merged VLM pages. A nonzero exit means some file or page is missing, unsupported or failed.
+This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. The bundle takes rejected pages first (`escalate_hard_page` before `retry_contrast`), in turn across regulations. `--resume` reuses unchanged files with no errors, including merged VLM pages. Office files previously marked `unsupported` are retried. A nonzero exit means some file or page is missing, unsupported or failed.
+
+DOC, DOCX, RTF, XLS and XLSX use LibreOffice Writer and Calc via `libreoffice`, `bwrap` (with user namespaces) and `prlimit` on Linux. Flat ODF preserves paragraphs, automatic list labels and cell positions. Conversion runs offline with macros and link updates disabled, a 90-second timeout and input and expansion limits. Embedded visuals and unresolved numbering flag the file for review. Each original counts as one Tier 1 reading with `page_count: null`; citations use the original URL and `page: null`.
 
 Both `local` and `reroute` accept `--router {ml,rules}`. The default, `ml`, uses the packaged [distilled model](ocr-accuracy.md#distill-an-ml-router) on Indra readings. Use `--router rules` for the rules router. The Tier 1 Poppler check uses the same rules in both modes.
 
@@ -61,7 +63,7 @@ uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
 
 ## Export
 
-- `records.jsonl`: `clause` chunks (one per Pasal, else per page), `table_row` chunks and `figure` chunks. Each has a breadcrumb, `text`, `search_text`, quality fields and `sources` with `archive_url#page=N`.
+- `records.jsonl` contains `clause` chunks (one per Pasal, else per reading), `table_row` chunks and `figure` chunks. Each has a breadcrumb, `text`, `search_text`, quality fields and `sources` with the original URL, plus `#page=N` for PDFs.
 - `text` is the selected reading with layout markup removed, never spelling-corrected. For documents before 1973, `search_text` also carries modern spellings (`jang` and `yang` both match).
 - `table_row` chunks carry `fields: [{label, value}]`. A headerless continuation inherits labels through `table_links` and cites both pages.
 - `figure` chunks mark charts and pages with no text as `visual_crop_required`. Indra marks no pictures, so charts are found by a printed `BAGAN` or `STRUKTUR ORGANISASI` title.
@@ -75,7 +77,7 @@ uv run search-laws build /tmp/export/records.jsonl.gz --out /tmp/export/corpus.s
 uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda --max-year 2000 --json
 ```
 
-`build` streams `records.jsonl` or `records.jsonl.gz` into an FTS5 index over `search_text` and `breadcrumb`, then replaces `--out` in one step. A bad or empty input leaves the old index alone. `query` ranks by BM25 and returns the verbatim `text`, `fields`, `bbox`, quality, engine and `sources` (`archive_url#page=N`). Words and `"quoted phrases"` are matched literally, so `tera 5.000` finds `tera` next to `5 000` and no punctuation reaches the FTS5 parser. `--raw-fts` passes FTS5 syntax through. Filters are `--jenis` (repeatable, a jenis or its regional base), `--tahun`, `--min-year`, `--max-year`, `--kind`, `--bpk-id` and `--min-quality`. The pilot's 952 chunks index to 2.2 MB in under a second (one run).
+`build` streams `records.jsonl` or `records.jsonl.gz` into an FTS5 index over `search_text` and `breadcrumb`, then replaces `--out` in one step. A bad or empty input leaves the old index alone. `query` ranks by BM25 and returns the verbatim `text`, `fields`, `bbox`, quality, engine and `sources`. Words and `"quoted phrases"` are matched literally, so `tera 5.000` finds `tera` next to `5 000` and no punctuation reaches the FTS5 parser. `--raw-fts` passes FTS5 syntax through. Filters are `--jenis` (repeatable, a jenis or its regional base), `--tahun`, `--min-year`, `--max-year`, `--kind`, `--bpk-id` and `--min-quality`. The pilot's 952 chunks index to 2.2 MB in under a second (one run).
 
 ## Corpus size
 

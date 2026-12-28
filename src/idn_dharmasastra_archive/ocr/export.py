@@ -27,7 +27,7 @@ CHART_TITLE = re.compile(r"(?m)^\s*(?:BAGAN|STRUKTUR ORGANISASI)\b")
 STATUS_RANK = ("auto_accepted", "needs_review", "tier3_queued", "failed")
 GUARD_RANK = ("agree", "needs_review", "reject_fallback_to_ocr")
 ENGINE_NAMES = {"poppler": "Poppler text layer", "indra_tiny": "Indra tiny OCR",
-                "lightonocr_2_1b": "LightOnOCR-2-1B"}
+                "lightonocr_2_1b": "LightOnOCR-2-1B", "libreoffice": "LibreOffice structured text"}
 
 
 def identity(record: dict) -> dict:
@@ -113,9 +113,11 @@ def chain(node_id: str | None, nodes: dict) -> list[str]:
     return labels[::-1]
 
 
-def source_ref(file: dict, number: int, block_ids=()) -> dict:
+def source_ref(file: dict, page: dict, block_ids=()) -> dict:
+    number = page.get("source_page", page["page"])
+    url = f"{file['archive_url']}#page={number}" if number is not None else file["archive_url"]
     return {"file_id": file["id"], "sha256": file["sha256"], "page": number,
-            "url": f"{file['archive_url']}#page={number}", "block_ids": list(block_ids)}
+            "url": url, "block_ids": list(block_ids)}
 
 
 def page_fields(pages: list[dict]) -> dict:
@@ -157,6 +159,7 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
         by_block.setdefault(node["block_id"], []).append(node)
     tables = file_tables(file)
     pages_by_number = {page["page"]: page for page in file["pages"]}
+    source_pages = {page.get("source_page", page["page"]): page for page in file["pages"]}
     base = {**{key: meta[key] for key in ("bpk_id", "regulation_id", "jenis", "nomor", "tahun")},
             "part_role": part_role(file)}
     record_flags = {flag["block_id"]: flag["reason"] for flag in record.get("review_flags", [])}
@@ -164,7 +167,7 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
     clauses = 0
 
     def emit(kind, identifier, breadcrumb, text, sources, extra=None, **overrides):
-        fields = page_fields([pages_by_number[source["page"]] for source in sources])
+        fields = page_fields([source_pages[source["page"]] for source in sources])
         fields["review_flags"] = sorted({*fields["review_flags"], *overrides.pop("flags", ())})
         output.append({"kind": kind, "id": identifier, **base,
                        "breadcrumb": [meta["title"], *breadcrumb], "text": text,
@@ -183,7 +186,7 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
     def close():
         nonlocal chunk, clauses
         if chunk:
-            sources = [source_ref(file, number, blocks) for number, blocks in chunk["sources"].items()]
+            sources = [source_ref(file, pages_by_number[number], blocks) for number, blocks in chunk["sources"].items()]
             clauses += 1
             emit("clause", f"{file['id']}:c{clauses}",
                  chunk["breadcrumb"], "\n".join(chunk["text"]), sources, flags=chunk["flags"])
@@ -224,7 +227,8 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
             if "table" in block:
                 info, grid = tables[block["id"]], table_grid(block["table"])
                 context = chunk["breadcrumb"] if chunk else crumbs
-                sources = [source_ref(file, p, [block["id"]] if p == number else []) for p in info["pages"]]
+                sources = [source_ref(file, pages_by_number[p], [block["id"]] if p == number else [])
+                           for p in info["pages"]]
                 for row_number, row in enumerate(grid[info["start"]:], 1):
                     fields = [{"label": label or f"column {column}", "value": value}
                               for column, (label, value) in enumerate(zip(info["labels"], row), 1) if value]
@@ -235,10 +239,10 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
                              {"fields": fields})
         for block in visuals:
             emit("figure", f"{block['id']}:figure", crumbs, block["text"],
-                 [source_ref(file, number, [block["id"]])], {"bbox": block.get("bbox"), "caption": block["text"]},
+                 [source_ref(file, page, [block["id"]])], {"bbox": block.get("bbox"), "caption": block["text"]},
                  quality_status="visual_crop_required")
         if not content and not visuals:
-            emit("figure", f"{file['id']}:p{number}:figure", crumbs, "", [source_ref(file, number)],
+            emit("figure", f"{file['id']}:p{number}:figure", crumbs, "", [source_ref(file, page)],
                  {"bbox": None, "caption": ""},
                  quality_status="failed" if page["status"] == "failed" else "visual_crop_required")
         if chunk and not chunk["article"]:
@@ -281,15 +285,24 @@ def render_table(table: dict) -> str:
         if not rows:
             continue
         out.append(f"<{tag}>")
+        occupied = {}
         for number, row in enumerate(rows):
             out.append("<tr>")
+            column = 0
             for cell in row:
+                while column < cell["column"]:
+                    if occupied.get(column, 0) <= number:
+                        out.append("<td></td>")
+                    column += 1
                 name = "th" if tag == "thead" or cell["header"] else "td"
                 scope = f' scope="{"col" if tag == "thead" else "row"}"' if name == "th" else ""
                 spans = "".join(f' {key}="{value}"' for key, value in
                                 (("colspan", cell["colspan"]), ("rowspan", min(cell["rowspan"], len(rows) - number)))
                                 if value > 1)
                 out.append(f"<{name}{scope}{spans}>{esc(cell['text'])}</{name}>")
+                column = cell["column"] + cell["colspan"]
+                for covered in range(cell["column"], column):
+                    occupied[covered] = number + cell["rowspan"]
             out.append("</tr>")
         out.append(f"</{tag}>")
     return "".join(out) + "</table>"
@@ -344,11 +357,15 @@ def regulation_html(record: dict) -> str:
         for node in file["outline"]:
             by_block.setdefault(node["block_id"], []).append(node)
         for page in file["pages"]:
-            url = f"{file['archive_url']}#page={page['page']}"
+            source = source_ref(file, page)
+            label = f"[p.{source['page']}]" if source["page"] is not None else "Original file"
             engine = ENGINE_NAMES.get(page["selected_engine"], "no reading")
-            body.append(f'<div class="page"><p><a href="{esc(url)}">[p.{page["page"]}]</a> '
+            body.append(f'<div class="page"><p><a href="{esc(source["url"])}">{label}</a> '
                         f'{badge(page["status"])}<span class="badge">tier {page["tier"]}</span>'
                         f'<span class="badge">{esc(engine)}</span></p>')
+            if source["page"] is None and page["status"] == "needs_review":
+                reasons = page["quality"]["reasons"]
+                body.append(f'<p>Review flags: {esc(", ".join(reason.replace("_", " ") for reason in reasons))}</p>')
             for block in page["blocks"]:
                 nodes = by_block.get(block["id"], [])
                 if "table" in block:
@@ -424,8 +441,13 @@ def export(source: Path, out: Path, compress: bool = False, html: bool = True) -
             for file in record["files"]:
                 if file["status"] != "processed":
                     unresolved.append({"file_id": file["id"], "status": file["status"]})
-                unresolved.extend({"file_id": file["id"], "page": page["page"], "status": "uncited"}
-                                  for page in file["pages"] if (file["id"], page["page"]) not in cited)
+                for page in file["pages"]:
+                    number = page.get("source_page", page["page"])
+                    if (file["id"], number) not in cited:
+                        unresolved.append({"file_id": file["id"], "page": number, "status": "uncited"})
+                    if number is None and page["status"] == "needs_review":
+                        unresolved.append({"file_id": file["id"], "page": None, "status": "needs_review",
+                                           "reasons": page["quality"]["reasons"]})
             if html:
                 rows.append({**meta, "status": record["status"], "tiers": tiers, "chunks": dict(chunks)})
                 (out / "html" / f"{record['bpk_id']}.html").write_text(regulation_html(record), encoding="utf-8")

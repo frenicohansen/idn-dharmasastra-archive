@@ -113,10 +113,10 @@ class TieredPipelineTests(unittest.TestCase):
         })
         self.assertEqual(first["pages"][1]["candidates"]["indra_tiny"], scan)
 
-    def test_unread_page_fails_and_office_file_is_recorded(self):
+    def test_unread_page_fails_and_unknown_format_is_recorded(self):
         file, _ = self.convert([""], [1.0], {})
         self.assertEqual(file["pages"][0]["status"], "failed")
-        office = pipeline.convert_file(entry(fmt="docx"), 1990, self.args)
+        office = pipeline.convert_file(entry(fmt="zip"), 1990, self.args)
         self.assertEqual((office["status"], office["pages"]), ("unsupported", []))
         self.assertEqual(self.record(office)["status"], "incomplete")
 
