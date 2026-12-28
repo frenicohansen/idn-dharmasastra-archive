@@ -131,6 +131,41 @@ uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda 
 
 `status` reads the `state.sqlite` ledger that `tiered-laws` keeps beside the records. `search-laws` ranks exported chunks with BM25 and cites the source page. Poppler is required. Indra 1.3.1 runs through `uv`. All output is machine transcription. See [the tiered pipeline](docs/tiered-pipeline.md) for tiers, flags, the Colab step and measured speed.
 
+## Using the dataset
+
+`build-dataset` turns finished records into the dataset. It works one regulation at a time, so it can be stopped and started again, and it builds again only what changed.
+
+```bash
+uv run build-dataset /tmp/dataset /tmp/run
+```
+
+| File | One line is | Use it for |
+| --- | --- | --- |
+| `index.csv` | a regulation: id, type, region, number, year, title, status, pages per quality label | finding and counting |
+| `regulations/<type>.jsonl.gz` | a regulation: the whole `text`, its `structure`, `tables`, `pages` and the facts from BPK | reading, search, analysis |
+| `pages/<type>.jsonl.gz` | a page: every raw reading, what was left out of the text, and why the page is doubtful | checking us, training a reader |
+
+`structure` lists each Bab, Bagian, Paragraf, Pasal, ayat, huruf, Lampiran and Penjelasan with an id shaped like a citation and its place in `text`. Pasal 2 ayat (1) of UU 18/2008:
+
+```python
+import gzip, json
+
+with gzip.open("/tmp/dataset/regulations/uu.jsonl.gz", "rt", encoding="utf-8") as lines:
+    law = next(r for r in map(json.loads, lines) if r["id"] == "uu_18_2008")
+clause = next(n for n in law["structure"] if n["id"] == "uu_18_2008/pasal-2/ayat-1")
+print(law["text"][clause["start"]:clause["end"]])
+# (1) Sampah yang dikelola berdasarkan Undang-Undang ini terdiri atas:
+# a. sampah rumah tangga; ...
+```
+
+Before you rely on it:
+
+- A computer read the pages and nobody checked them. For anything that matters, open the scan: every page has a `url` that goes to that page of the PDF on archive.org.
+- Each page has a `quality`. `doubtful` means that a check failed, and `pages/` says which one. `unread` means that there is no text. `no_problem_found` does not mean correct: in a random sample of 90 such pages, 6 had an error that can mislead a reader, such as a wrong number or a broken table (about 7 in 100; the sample allows 3 to 14).
+- `null` in `bpk` means that we do not know yet, not that there is nothing. A null `status` does not say that a law is in force.
+- `picture` marks a page that is likely a map or a chart. It is a hint: the text that was read is kept.
+- Old spelling and printing errors stay as printed. Letterheads, page numbers and catchwords are left out of `text` and listed under `removed` in `pages/`.
+
 ## License
 
 See [LICENSE](LICENSE).

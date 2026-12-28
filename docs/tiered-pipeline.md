@@ -118,6 +118,14 @@ With `--lanes N` the lanes of `colab_run` send a session the plan and the saved 
 - `export_manifest.json` holds counts and anything unresolved. `html/` holds a filterable index and one page per regulation.
 - `--skip-html` writes only the JSONL files and the manifest. Records are written one regulation at a time, so memory stays flat.
 
+## Dataset
+
+`build-dataset OUT RECORD_DIR...` writes the open dataset: `index.csv`, `regulations/<type>.jsonl.gz` and `pages/<type>.jsonl.gz`. The README describes them for users. It reads `regulations/*.json` at any depth under the record directories and joins `data/facts` of the current directory.
+
+- Every character of the chosen reading must be in the text or under `removed`. If one is missing, the regulation is left out, printed, and the exit status is 1.
+- `OUT/build.sqlite` keeps what is built. A regulation is built again when its record, its facts or the code changed.
+- The checks in `ocr/dataset_text.py` can turn an accepted page into `doubtful`, never the other way round.
+
 ## Search
 
 ```bash
