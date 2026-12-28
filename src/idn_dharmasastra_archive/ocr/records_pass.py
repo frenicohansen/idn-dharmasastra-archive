@@ -431,8 +431,10 @@ def read_spec(spec: dict) -> dict[int, dict]:
                         got[key][number] = one[key]
                 if one.get("png"):
                     got["png"].add(number)
+    flagged = seconds.pop("flagged_pages", 0)
     print("reader: " + ", ".join(f"{key} {value:.1f} cpu-s" for key, value in sorted(seconds.items()))
-          + f"; {sum(len(task['pages']) for task in tasks)} pages in {time.perf_counter() - begun:.1f} s on "
+          + f"; {sum(len(task['pages']) for task in tasks)} pages, {flagged} flagged by the ink map, in "
+          f"{time.perf_counter() - begun:.1f} s on "
             f"{spec['workers']} processes", flush=True)
     return outcomes
 
