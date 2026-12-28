@@ -38,7 +38,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .. import facts as bpk
-from . import dataset_text, file_owner
+from . import dataset_text, file_owner, language
 from .heading_model import HeadingModel, packaged
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
@@ -68,7 +68,8 @@ def facts_of(kind: str, region: str | None) -> dict[int, dict]:
 def code_version() -> str:
     """Changes with every module that shapes the published text."""
     folder = Path(__file__).parent
-    return hashlib.sha256(b"".join(path.read_bytes() for path in sorted(folder.glob("*.py")))).hexdigest()
+    files = [*sorted(folder.glob("*.py")), *(language.MODEL / name for name in language.MODEL_FILES)]
+    return hashlib.sha256(b"".join(path.read_bytes() for path in files)).hexdigest()
 
 
 def packed(rows: list[dict]) -> bytes:
@@ -93,7 +94,7 @@ def split_files(record: dict, verdicts: list[dict | None]) -> tuple[list[dict], 
 def without_text(regulation: dict) -> dict:
     """The regulation as built from files that are not its own: no file, no text, no page."""
     quality = {name: 0 if name.startswith("pages") else value for name, value in regulation["quality"].items()}
-    return {**regulation, "files": [], "text": "", "structure": [], "tables": [], "pages": [], "quality": quality}
+    return {**regulation, "files": [], "text": "", "structure": [], "tables": [], "blocks": [], "pages": [], "quality": quality}
 
 
 def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known | None = None, *,

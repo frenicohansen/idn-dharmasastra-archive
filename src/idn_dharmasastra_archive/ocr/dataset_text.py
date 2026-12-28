@@ -21,6 +21,7 @@ from functools import lru_cache
 from itertools import groupby
 from statistics import median
 
+from . import language
 from .heading_model import HeadingModel
 from .native_ml import load_packaged_native, total_bits
 from .page_facts import image_body, image_body_remaining, unverified_image_body
@@ -887,6 +888,7 @@ class Writer:
     def __init__(self):
         self.text, self.nodes, self.tables, self.spans = "", [], [], {}
         self.model_nodes = []
+        self.blocks = []
 
     def add(self, file: str, page: int, text: str) -> None:
         start = len(self.text)
@@ -953,6 +955,8 @@ class Writer:
                     if kind == "centred":
                         continue
             title_of = self.nodes[-1] if isinstance(kind, tuple) and kind[1] in ("bab", "bagian", "paragraf") else None
+            if kind not in ("picture", "unread"):
+                self.blocks.append({"file": file, "page": n, "start": start, "end": len(self.text)})
 
     def structure(self) -> list[dict]:
         nodes = tree(self.nodes, len(self.text))
@@ -1112,11 +1116,16 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
         annotate(file, model=model, amends=amends(facts), in_outline=in_outline)
         evidence += read_file(file, writer)
     pages = []
+    identifier = language.packaged()
     for row in evidence:
         start, end = writer.spans.get((row["file"], row["page"]), (None, None))
+        body = writer.text[start:end] if start is not None else ""
+        row["language"] = identifier.page(language.page_body(body, row))
         pages.append({"file": row["file"], "page": row["page"], "start": start, "end": end,
-                      **{key: row[key] for key in ("reader", "picture", "caption", "scripts", "quality", "url")}})
+                      **{key: row[key] for key in ("reader", "picture", "caption", "scripts", "quality", "url", "language")}})
         row["regulation"] = first
+    for block in writer.blocks:
+        block["language"] = identifier.passage(writer.text[block["start"]:block["end"]])
     count = Counter(row["quality"] for row in evidence)
     return {
         "id": first, "bpk_id": record["bpk_id"], "type": kind, "region": region, "number": number,
@@ -1128,4 +1137,4 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
                    "bpk_url": file["bpk_detail_url"], "sha256": file["sha256"], "pages": len(file["pages"])}
                   for file in files],
         "text": writer.text, "structure": writer.structure(), "tables": writer.tables,
-        "pages": pages}, evidence
+        "blocks": writer.blocks, "pages": pages}, evidence
