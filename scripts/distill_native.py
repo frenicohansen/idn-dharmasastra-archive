@@ -24,7 +24,6 @@ from distill_router import EvalDocuments, export_model, write_json
 from full_page_benchmark import edit_distance
 
 from idn_dharmasastra_archive.ocr.native_ml import assess_native_page, extract_native_features
-from idn_dharmasastra_archive.ocr.quality import assess_page
 from idn_dharmasastra_archive.ocr.reading_order import restore_order
 from idn_dharmasastra_archive.ocr.router_ml import CharNGramLM, load_router, load_packaged_router
 
@@ -184,10 +183,6 @@ def train(args: argparse.Namespace) -> dict:
         "tree_ensemble": lambda: GradientBoostingClassifier(max_depth=2, n_estimators=100, random_state=42),
     }
     reaching = [rows[i]["reaches"] for i in labelled]
-    old = [assess_page(rows[i]["native_text"], source="native", year=rows[i]["year"])["route"] != "accept_native"
-           for i in labelled]
-    scored = [(row, flag) for row, flag, r in zip((rows[i] for i in labelled), old, reaching, strict=True) if r]
-    old_rates = error_rates([row for row, _ in scored], [flag for _, flag in scored])
     metrics = {}
     for kind, make in models.items():
         probabilities = [0.0] * len(labelled)
@@ -203,9 +198,9 @@ def train(args: argparse.Namespace) -> dict:
             for j, i in enumerate(labelled):
                 stream.write(json.dumps({"file_id": rows[i]["file_id"], "page": rows[i]["page"], "label": labels[j],
                                          "stratum": rows[i]["stratum"], "reaches": rows[i]["reaches"],
-                                         "old_flagged": old[j], **{k: metrics[k]["probabilities"][j] for k in metrics}}) + "\n")
-    # Accept as much as possible while missing no more than ``--bad-share`` of what the current check misses.
-    target = math.floor(old_rates["accepted_bad"] * args.bad_share)
+                                         **{k: metrics[k]["probabilities"][j] for k in metrics}}) + "\n")
+    # Accept as much as possible while missing no more than ``--max-accepted-bad`` bad layers.
+    target = args.max_accepted_bad
     kept = [(prob, j) for j, prob in enumerate(metrics[args.model]["probabilities"]) if reaching[j]]
     winner = args.model
     best, sweep = None, []
@@ -232,7 +227,7 @@ def train(args: argparse.Namespace) -> dict:
     write_json(args.out_model, {"kind": winner, **asdict(router)})
     return {"tune_pages": len(rows), "labelled": len(labelled), "bad": sum(labels), "model": winner,
             "roc_auc": {k: v["roc_auc"] for k, v in metrics.items()}, "threshold": threshold,
-            "tuning_current_check": old_rates, "tuning_new_check_cv": best[1], "sweep": sweep,
+            "tuning_cv": best[1], "sweep": sweep,
             "lm_pages": sum(row["reading_conf"] is not None and row["reading_conf"] >= LM_CONFIDENCE for row in rows)}
 
 
@@ -243,25 +238,21 @@ def evaluate(args: argparse.Namespace) -> dict:
     for row in rows:
         row["new"] = assess_native_page(row["native_text"], lm=lm, router=router, year=row["year"],
                                          raster=row["raster_axis_coverage"])
-        row["old"] = assess_page(row["native_text"], source="native", year=row["year"])
     out = {}
     groups = {"reaches": [r for r in rows if r["reaches"]], "scan_layer": [r for r in rows if not r["reaches"]]}
     for name, part in groups.items():
         out[name] = {"pages": len(part), "labelled": sum(r["label"] is not None for r in part),
-                     "current": error_rates(part, [r["old"]["route"] != "accept_native" for r in part]),
                      "new": error_rates(part, [r["new"]["route"] != "accept_native" for r in part])}
-    for name, flag in (("current", lambda r: r["old"]["route"] != "accept_native"),
-                       ("new", lambda r: r["new"]["route"] != "accept_native")):
-        part = groups["reaches"]
-        out["reaches"].setdefault("weighted", {})[name] = weighted_rates(part, [flag(r) for r in part])
+    part = groups["reaches"]
+    out["reaches"]["weighted"] = {"new": weighted_rates(part, [r["new"]["route"] != "accept_native" for r in part])}
     if args.errors:
         with args.errors.open("w", encoding="utf-8") as stream:
             for row in rows:
-                new_flag, old_flag = row["new"]["route"] != "accept_native", row["old"]["route"] != "accept_native"
-                if row["reaches"] and row["label"] is not None and (new_flag != bool(row["label"]) or old_flag != bool(row["label"])):
+                new_flag = row["new"]["route"] != "accept_native"
+                if row["reaches"] and row["label"] is not None and new_flag != bool(row["label"]):
                     stream.write(json.dumps({key: row[key] for key in
                                              ("file_id", "page", "label", "cer", "token_f1", "reading_bpc", "stratum")}
-                                            | {"new_flagged": new_flag, "old_flagged": old_flag,
+                                            | {"new_flagged": new_flag,
                                                "new_score": row["new"]["score"]}, ensure_ascii=False) + "\n")
     return out
 
@@ -274,8 +265,8 @@ def main(argv: list[str] | None = None) -> int:
     fit.add_argument("--out-lm", type=Path, required=True)
     fit.add_argument("--out-model", type=Path, required=True)
     fit.add_argument("--model", choices=["linear", "tree_ensemble"], default="tree_ensemble")
-    fit.add_argument("--bad-share", type=float, default=0.5,
-                     help="accept at most this share of the bad pages the current check accepts")
+    fit.add_argument("--max-accepted-bad", type=int, required=True,
+                     help="accept at most this many bad layers among the tuning pages that reach the router")
     fit.add_argument("--cv-out", type=Path, help="write each tuning page's out-of-fold probabilities here")
     score = sub.add_parser("evaluate", help="score the held-out part with a frozen model")
     score.add_argument("--samples", type=Path, required=True)

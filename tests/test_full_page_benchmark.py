@@ -16,7 +16,7 @@ class FullPageBenchmarkTests(unittest.TestCase):
         self.case = {"id": "test", "stratum": "native", "year": 2020,
                      "reference_text": "Pasal 1", "critical_fields": [{"id": "article", "text": "Pasal 1"}]}
         self.cases = [self.case]
-        engines = {key: benchmark.score(self.case, "Pasal 1", source="native") for key in
+        engines = {key: benchmark.score(self.case, "Pasal 1") for key in
                    ("poppler", "default-2", "default-4", "tiny-2", "tiny-4")}
         self.cache = {"reference_sha256": benchmark.reference_digest(self.cases, 300),
                       "results": [{"id": "test", "stratum": "native", "engines": engines}]}

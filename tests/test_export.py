@@ -89,13 +89,23 @@ class ExportCorpusTests(unittest.TestCase):
                          [(3, "visual_crop_required"), (4, "visual_crop_required")])
         self.assertEqual(len({i["id"] for i in self.items}), len(self.items))
 
-    def test_chart_title_flags_a_crop_and_annex_heading_is_recognised(self):
-        data = record()
-        data["files"][0]["pages"][3]["candidates"]["indra_tiny"]["blocks"] = [
-            {"label": "Text", "text": "STRUKTUR ORGANISASI KECAMATAN", "bbox": [0, 0, 9, 9]}]
-        pipeline.annotate(data["files"][0])
-        figures = [i for i in exporter.regulation_records(data) if i["kind"] == "figure"]
-        self.assertEqual(figures[-1]["bbox"], [0, 0, 9, 9])
+    def test_ink_outside_the_text_boxes_flags_a_crop_and_a_printed_title_does_not(self):
+        def figures_with(ink_out):
+            data = record()
+            page_4 = data["files"][0]["pages"][3]
+            page_4["candidates"]["indra_tiny"]["blocks"] = [
+                {"label": "Text", "text": "STRUKTUR ORGANISASI KECAMATAN", "bbox": [0, 0, 9, 9]}]
+            if ink_out is not None:
+                page_4["pdf_facts_v1"] = {"ink_out": ink_out}
+            pipeline.annotate(data["files"][0])
+            return [i for i in exporter.regulation_records(data) if i["kind"] == "figure" and i["sources"][0]["page"] == 4]
+
+        self.assertEqual(figures_with(None), [])
+        self.assertEqual(figures_with(0.002), [])
+        figure, = figures_with(0.02)
+        self.assertEqual((figure["quality_status"], figure["bbox"]), ("visual_crop_required", None))
+
+    def test_annex_heading_is_recognised(self):
         self.assertTrue(pipeline.is_heading("LAMPIRAN : PERATURAN DAERAH KABUPATEN MAJALENGKA"))
         self.assertFalse(pipeline.is_heading("lampiran yang merupakan bagian tidak terpisahkan dari ini"))
 

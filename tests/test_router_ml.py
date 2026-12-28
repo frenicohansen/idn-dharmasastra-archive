@@ -17,6 +17,7 @@ from idn_dharmasastra_archive.ocr.router_ml import (
     TreeEnsembleRouter,
     extract_page_features,
     furniture_line_indices,
+    load_packaged_router,
     load_router,
 )
 
@@ -154,13 +155,13 @@ class DistillTests(unittest.TestCase):
                         quality={"route": "accept_local_ocr"})
             for number, (bpk_id, ids) in enumerate([(12, ["uu_2_2018"]), (bad_bpk, ["uu_3_2019"]),
                                                     (13, ["uu_4_2019", bad_file]), (14, ["uu_1_2018"])]):
-                pages = [{**native, "candidates": {"poppler": {"text": EN_TEXT}}}, scan] if bpk_id == 14 else [native, scan]
+                pages = [{**native, "candidates": {"poppler": {"text": EN_TEXT * 2}}}, scan] if bpk_id == 14 else [native, scan]
                 record = {"bpk_id": bpk_id, "files": [
                     {"id": file_id, "status": "processed", "pages": pages, "sha256": "", "archive_url": ""}
                     for file_id in ids
                 ]}
                 (records / f"{number}.json").write_text(json.dumps(record))
-            fit_args = argparse.Namespace(records_dir=[root], out=root / "lm.json", max_pages=5000)
+            fit_args = argparse.Namespace(records_dir=[root], out=root / "lm.json", max_pages=5000, seed_lm=None)
             with contextlib.redirect_stderr(io.StringIO()) as errors:
                 report = distill.fit_lm(fit_args)
                 found = list(distill.candidates([records], held_out))
@@ -168,6 +169,15 @@ class DistillTests(unittest.TestCase):
             self.assertEqual((report["id_pages"], report["en_pages"]), (1, 1))
             self.assertLess(report["model_bytes"], 250_000)
             self.assertEqual({entry["bpk_id"] for _, _, entry in found}, {12, 14})
+
+    def test_english_pages_are_found_by_the_seed_models_not_by_words(self):
+        seed, _ = load_packaged_router()
+        table = " ".join(f"{n} KODIM-{n} KAB. BOGOR 6H" for n in range(1000, 1040))
+        for name, page, english in (("english", EN_TEXT * 2, True), ("indonesian", ID_TEXT * 2, False),
+                                    ("short", EN_TEXT[:40], False), ("table", table, False)):
+            with self.subTest(name):
+                self.assertEqual(english, distill.english_page(page, seed))
+        self.assertFalse(distill.english_page(EN_TEXT * 2, DualCharLM(seed.id)))
 
     def test_train_rejects_manifests_overlapping_either_eval_identifier(self):
         held_out = distill.EvalDocuments.load()

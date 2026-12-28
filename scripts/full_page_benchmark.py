@@ -15,7 +15,8 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
-from idn_dharmasastra_archive.ocr.quality import assess_page
+from idn_dharmasastra_archive.ocr.native_ml import assess_native_page, load_packaged_native
+from idn_dharmasastra_archive.ocr.router_ml import assess_ocr_page, furniture_line_indices, load_packaged_router
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRATCH = Path("/tmp/dharmasastra-triage")
@@ -190,7 +191,19 @@ def prediction_text(raw):
     return "\n".join(lines)
 
 
-def score(case, raw, timing=None, *, source="ocr", line_confidences=(), blocks=(), layout=None, formatted=False):
+def native_routing(text, year):
+    lm, router = load_packaged_native()
+    return assess_native_page(text, lm=lm, router=router, year=year)
+
+
+def ocr_routing(reading, year):
+    """Route an Indra reading with the packaged OCR router. Other engines have no router."""
+    lm, router = load_packaged_router()
+    page = {"candidates": {"indra_tiny": reading}}
+    return assess_ocr_page(page, lm=lm, router=router, furniture_lines=furniture_line_indices([page])[0], year=year)
+
+
+def score(case, raw, timing=None, *, routing=None, layout=None, formatted=False):
     # Raw engine output is retained. NFC/whitespace normalization is used only for scoring.
     text = prediction_text(raw) if formatted else raw
     layout = raw if formatted else layout
@@ -199,7 +212,6 @@ def score(case, raw, timing=None, *, source="ocr", line_confidences=(), blocks=(
     fields = {field["id"]: exact_field(field, layout if layout is not None and "cells" in field else text)
               for field in case["critical_fields"]}
     is_bad = char_errors > 0.08 * chars or False in fields.values()
-    routing = assess_page(text, source=source, year=case["year"], line_confidences=line_confidences, blocks=blocks, layout=layout)
     return {
         "raw": raw, "character_errors": char_errors, "characters": chars, "word_errors": word_errors,
         "words": words, "critical_fields": fields, "timing": timing, "quality": routing,
@@ -219,7 +231,7 @@ def aggregate(results):
                 totals["exact_fields"] += match
         if row["timing"] is not None:
             timings.append(row["timing"])
-        if row["quality_failure"] is not None:
+        if row["quality_failure"] is not None and row["quality"] is not None:
             flagged = row["quality"]["route"] in {"retry_contrast", "escalate_hard_page"}
             if flagged:
                 totals["flagged"] += 1
@@ -289,7 +301,7 @@ def evaluate(cases, predictions, *, out, dpi, cache=None):
                 _, render_timing = measured(render_command(source, case["page"], image, dpi), timing)
                 page = str(case["page"])
                 text, cost = measured(("pdftotext", "-f", page, "-l", page, "-layout", str(source), "-"), timing)
-                scores = {"poppler": score(case, text, cost, source="native")}
+                scores = {"poppler": score(case, text, cost, routing=native_routing(text, case["year"]))}
                 for name, (variant, cores) in variants.items():
                     extracted, cost = measured((*OCR_COMMAND, "--variant", variant, "--cores", str(cores),
                                                 "--format", "json", "--keep-furniture", str(image)), timing)
@@ -302,8 +314,8 @@ def evaluate(cases, predictions, *, out, dpi, cache=None):
                     # JSON, including Indra's separate layout and table predictions.
                     lines = reading["lines"]
                     text = "\n".join(line["text"] for line in lines)
-                    scores[name] = score(case, text, cost, line_confidences=(line.get("conf") for line in lines),
-                                         blocks=reading["blocks"], layout=reading["markdown"])
+                    scores[name] = score(case, text, cost, routing=ocr_routing(reading, case["year"]),
+                                         layout=reading["markdown"])
                 results.append({"id": case["id"], "stratum": case["stratum"],
                                 "render_timing": render_timing, "engines": scores})
     for row, case in zip(results, cases, strict=True):

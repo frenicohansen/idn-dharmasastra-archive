@@ -1,8 +1,10 @@
 """Read-only cross-check of a VLM page transcription against a CPU OCR reading.
 
 A flag means the two readings disagree, or the VLM text shows a known failure
-shape. It does not say which engine is right, and no flag does not prove the VLM
-text is correct. Neither input is ever rewritten. A repeated line is a loop only
+shape: a loop, image markers, or commentary written in English. English is found
+with the character language models, not phrases. Month names are the one word
+list left (see ``MONTHS``). It does not say which engine is right, and no flag
+does not prove the VLM text is correct. Neither input is ever rewritten. A repeated line is a loop only
 when the CPU reading does not show it printed as often, so a column of identical
 lines in the document is not a loop; a read that hit the token cap or was cut by
 the runner's loop stop always counts as one.
@@ -22,17 +24,18 @@ import json
 from pathlib import Path
 import re
 
+from .router_ml import DualCharLM, load_packaged_router
+
 REJECT = {"vlm_repetition_loop", "vlm_meta_commentary_or_placeholder", "vlm_length_divergence"}
 
 IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
-META = (
-    IMAGE,
-    re.compile(r"(?im)^[\s>*_]*note[\s*_]*:"),
-    re.compile(r"(?i)\b(?:this|the) (?:image|document|page) (?:is|shows|contains|appears|provided)\b"),
-    re.compile(r"(?i)\b(?:i am|i'm) (?:unable|sorry|not able)\b|\bunable to\b|\bcannot be (?:extracted|read|determined)\b"),
-    re.compile(r"(?i)\b(?:placeholders?|in a real implementation)\b"),
-)
-ENGLISH = frozenset("the this are is of to and be with from they would that which in as".split())
+# A line is English commentary when the English model beats the Indonesian one by this many
+# bits per character and it is a sentence. The 9 stored pages the old phrase list caught all
+# score 4.7 or more; the Latin lines of every other stored page that the OCR reading does not
+# print score below 2.
+ENGLISH_MARGIN = 3.0
+ENGLISH_MIN_WORDS = 5
+ENGLISH_MIN_LETTERS = 20
 MONTHS = {
     "januari": "januari", "djanuari": "januari", "februari": "februari", "pebruari": "februari",
     "maret": "maret", "april": "april", "mei": "mei", "juni": "juni", "djuni": "juni",
@@ -124,17 +127,33 @@ def image_heavy(vlm: str) -> bool:
     return marked * 4 > marked + len("".join(plain(vlm).split()))
 
 
-def meta_commentary(vlm: str, ocr: str) -> list[str]:
-    # A crest marker beside real text is expected output; only an image-heavy page is reported.
-    skip_markers = not image_heavy(vlm)
-    found = [match[0].strip() for pattern in META if not (skip_markers and pattern is IMAGE)
-             for match in pattern.finditer(vlm) if match[0].strip().casefold() not in ocr.casefold()]
-    known = set(words(ocr))
+def english_lines(vlm: str, ocr: str, lm: DualCharLM) -> list[str]:
+    """Lines the English model reads better than the Indonesian one and the CPU reading does not print.
+
+    Only lines of Latin letters count, so a printed Cyrillic or Chinese treaty text is left alone.
+    A line the CPU reading prints in the same words is a printed English text, not commentary.
+    """
+    if lm.en is None:
+        return []
+    known, found = set(words(ocr)), []
     for line in plain(vlm).splitlines():
+        letters = [char for char in line if char.isalpha()]
         tokens = words(line)
-        if len(ENGLISH & set(tokens)) >= 4 and len(set(tokens) - known) > len(set(tokens)) / 2:
+        if (len(letters) < ENGLISH_MIN_LETTERS or len(tokens) < ENGLISH_MIN_WORDS
+                or sum(char.isascii() for char in letters) < 0.9 * len(letters)):
+            continue
+        bits = lm.bits_per_char(line)
+        if (bits["id_bpc"] - bits["en_bpc"] >= ENGLISH_MARGIN
+                and len(set(tokens) - known) > len(set(tokens)) / 2):
             found.append(line.strip())
     return found
+
+
+def meta_commentary(vlm: str, ocr: str, lm: DualCharLM) -> list[str]:
+    # A crest marker beside real text is expected output; only an image-heavy page is reported.
+    markers = [match[0].strip() for match in IMAGE.finditer(vlm)
+               if image_heavy(vlm) and match[0].strip().casefold() not in ocr.casefold()]
+    return markers + english_lines(vlm, ocr, lm)
 
 
 def displaced_headings(vlm: list[str], ocr: list[str]) -> list[dict]:
@@ -164,12 +183,15 @@ def difference(flag: str, vlm: Counter, ocr: Counter) -> dict | None:
     return {"type": flag, "vlm_only": sorted(added.elements()), "ocr_only": sorted(missing.elements())}
 
 
-def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stopped: bool = False) -> dict:
+def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stopped: bool = False,
+               lm: DualCharLM | None = None) -> dict:
     """Return status, flag names, metrics and the evidence behind each flag.
 
     ``loop_stopped`` says the runner cut the read at a repeating tail, so the
     text no longer shows the loop but the page still failed like a capped one.
+    ``lm`` defaults to the packaged Indonesian and English character models.
     """
+    lm = lm or load_packaged_router()[0]
     vlm_words, ocr_words = words(plain(vlm)), words(plain(ocr))
     ratio = len(vlm_words) / len(ocr_words) if ocr_words else None
     diffs = []
@@ -178,7 +200,7 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stop
     if loops or token_cap_reached or loop_stopped:
         diffs.append({"type": "vlm_repetition_loop", "repeated": loops,
                       "token_cap_reached": token_cap_reached, "loop_stopped": loop_stopped})
-    if meta := meta_commentary(vlm, ocr):
+    if meta := meta_commentary(vlm, ocr, lm):
         diffs.append({"type": "vlm_meta_commentary_or_placeholder", "vlm_only": meta})
     # Ratios are unstable on a handful of words; an empty side is always a mismatch.
     if (not vlm_words) != (not ocr_words) or (

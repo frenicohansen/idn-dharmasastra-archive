@@ -48,6 +48,9 @@ def entries_of(value):
     return [{key: item[key] for key in keys} for item in value["files"]]
 
 
+ACCEPT = (pipeline.load_packaged_router()[0], LinearRouter(["n_body_lines"], [0], [1], [0], -5, 0.5))
+
+
 class StateTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -144,7 +147,7 @@ class StateTests(unittest.TestCase):
                 code = pipeline.main(["local", "x.yaml", "--out", str(self.out), "--workers", "1", *extra])
             return code, pool.call_count
 
-        self.assertEqual(run("--router", "rules"), (0, 1))
+        self.assertEqual(run(), (0, 1))
         self.assertEqual(run("--resume"), (0, 0))
         self.assertEqual(converted, ["perda-kab-a_1_1990"])
         (self.out / "regulations" / "1.json").unlink()
@@ -237,6 +240,10 @@ class StateTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 pipeline.main(["local", "--out", str(self.out), "--export-tier3-bundle", "b.zip", "--max-year", "0"])
 
+    def reroute(self, **kwargs):
+        with patch.object(pipeline, "load_packaged_router", return_value=ACCEPT):
+            return pipeline.reroute(self.out, **kwargs)
+
     def snapshot(self):
         return {path.relative_to(self.out): path.read_bytes() for path in sorted(self.out.rglob("*")) if path.is_file()}
 
@@ -244,7 +251,7 @@ class StateTests(unittest.TestCase):
         self.corpus()
         queued = len(pipeline.write_queue(self.out))
         self.assertEqual(queued, 7)
-        summary = pipeline.reroute(self.out, router="rules")
+        summary = self.reroute()
         self.assertEqual((summary["regulations"], summary["updated_regulations"], summary["dequeued_pages"],
                           summary["preserved_vlm_pages"]), (4, 4, queued, 1))
         self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), [])
@@ -252,22 +259,23 @@ class StateTests(unittest.TestCase):
         self.assertEqual(store.summary()["queue"]["total"], 0)
         self.assertEqual(store.summary()["pages"]["tier3_queued"], summary["after"]["tier3_queued"])
         self.assertEqual(set(store.summary()["by_status"]), {"auto_accepted"})
-        again = pipeline.reroute(self.out, router="rules")
+        again = self.reroute()
         self.assertEqual((again["updated_regulations"], again["dequeued_pages"]), (0, 0))
 
     def test_dry_run_reports_the_same_changes_and_writes_nothing(self):
         self.corpus()
         before = self.snapshot()
-        dry = pipeline.reroute(self.out, dry_run=True, router="rules")
+        dry = self.reroute(dry_run=True)
         self.assertEqual(self.snapshot(), before)
         self.assertFalse((self.out / "state.sqlite").exists())
-        self.assertEqual(pipeline.reroute(self.out, router="rules"), dry)
+        self.assertEqual(self.reroute(), dry)
 
     def test_reroute_command_prints_json_and_refuses_a_directory_without_records(self):
         self.corpus()
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            self.assertEqual(pipeline.main(["reroute", str(self.out), "--router", "rules", "--dry-run", "--json"]), 0)
+            with patch.object(pipeline, "load_packaged_router", return_value=ACCEPT):
+                self.assertEqual(pipeline.main(["reroute", str(self.out), "--dry-run", "--json"]), 0)
         self.assertEqual(json.loads(output.getvalue())["updated_regulations"], 4)
         empty = tempfile.TemporaryDirectory()
         self.addCleanup(empty.cleanup)
@@ -275,7 +283,7 @@ class StateTests(unittest.TestCase):
             pipeline.main(["reroute", empty.name])
         self.assertEqual(raised.exception.code, 2)
 
-    def test_reroute_defaults_to_ml_and_rebuilds_saved_queue_idempotently(self):
+    def test_reroute_rebuilds_the_saved_queue_idempotently(self):
         pending = page(1)
         pending["candidates"]["indra_tiny"]["blocks"].append(
             {"label": "Page-Header", "text": "Pasal 1", "bbox": [0, 0, 20, 10]})
@@ -293,7 +301,6 @@ class StateTests(unittest.TestCase):
             return json.loads(output.getvalue())
 
         with patch.object(pipeline, "load_packaged_router", return_value=(lm, model)) as load, \
-                patch.object(pipeline, "assess_page", side_effect=AssertionError("rules router used")), \
                 patch.object(pipeline, "run_indra", side_effect=AssertionError("Indra called")):
             self.assertEqual(run()["newly_queued_pages"], 1)
             load.assert_called_once_with()

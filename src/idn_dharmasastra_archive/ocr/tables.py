@@ -9,8 +9,9 @@ from html.parser import HTMLParser
 TABLE_HTML = re.compile(r"^<table(?:\s[^>]*)?>.*?</table>", re.MULTILINE | re.DOTALL)
 TOKEN = re.compile(r"[^\W_]+")
 AMOUNT = re.compile(r"(?:rp\.?\s*)?\d+(?:[.,]\d+)*", re.IGNORECASE)
-UNIT = re.compile(r"(?:unit|buah|m[²³23?]?|cm[²³23?]?|kg|liter|%)", re.IGNORECASE)
-COMBINED_RATE = re.compile(r"((?:rp\.?\s*)?\d{1,3}(?:\.\d{3})+(?:,\d+)?)\s+(/(?:hari|jam|bulan|tahun|unit))", re.IGNORECASE)
+# An amount grouped in thousands, then a slash and letters: the shape of a rate, whichever unit follows.
+COMBINED_RATE = re.compile(r"((?:rp\.?\s*)?\d{1,3}(?:\.\d{3})+(?:,\d+)?)\s+(/[^\W\d_]{1,12}[²³]?)", re.IGNORECASE)
+UNIT_LENGTH = 12
 FURNITURE = {"Page-Header", "Page-Footer"}
 
 
@@ -140,9 +141,19 @@ def pair_tables(page: dict) -> None:
             block["table_warning"] = "rendered_table_alignment_unconfirmed"
 
 
+def unit_like(text: str) -> bool:
+    """A short text with a letter or a unit sign in it that is not a number, a percentage or a dash."""
+    return (0 < len(text) <= UNIT_LENGTH and any(char.isalpha() or char in "%²³" for char in text)
+            and not re.fullmatch(r"[\s.,%()/+-]*\d[\d\s.,%()/+-]*", text))
+
+
 def has_amount_unit_columns(table: dict) -> bool:
-    """Find repeated amount and unit cells at the right edge, even if labels shift."""
-    count = 0
+    """Find an amount column beside a column of repeated short texts at the right edge, even if labels shift.
+
+    A unit column is told by its statistics, not by which units it holds: of the rows that end in an
+    amount and one more cell, at least two and at least half carry the same short non-numeric text.
+    """
+    amounts, units = 0, Counter()
     for row in table["rows"]:
         if len(row) < 2:
             continue
@@ -151,10 +162,12 @@ def has_amount_unit_columns(table: dict) -> bool:
             unit["column"] == table["column_count"] - 1
             and amount["column"] == unit["column"] - 1
             and AMOUNT.fullmatch(amount["text"])
-            and UNIT.fullmatch(unit["text"])
         ):
-            count += 1
-    return count >= 2
+            amounts += 1
+            if unit_like(unit["text"]):
+                units[unit["text"].casefold()] += 1
+    common = units.most_common(1)
+    return bool(common) and common[0][1] >= 2 and common[0][1] * 2 >= amounts
 
 
 def compatible_columns(first: dict, second: dict) -> bool:

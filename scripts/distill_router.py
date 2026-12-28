@@ -26,6 +26,7 @@ from idn_dharmasastra_archive.ocr.router_ml import (
     TreeEnsembleRouter,
     extract_page_features,
     furniture_line_indices,
+    load_packaged_router,
 )
 from idn_dharmasastra_archive.ocr.sources import source_file, year_of
 from idn_dharmasastra_archive.ocr.state import base_jenis, jenis_of
@@ -33,9 +34,10 @@ from idn_dharmasastra_archive.ocr.tiered import VLM_TABLE, cpu_text, render_page
 from idn_dharmasastra_archive.ocr.vlm_guard import check_page, plain
 
 EVAL_PATH = Path(__file__).resolve().parents[1] / "docs/examples/unseen-full-page-eval.json"
-# Used to split the native training corpus before fitting either LM.
-ENGLISH_WORDS = frozenset("the of and shall which that from with have are is this for by to in".split())
-INDONESIAN_WORDS = frozenset("yang dan dari dengan untuk pada dalam oleh atau ini itu adalah tidak".split())
+# The seed models split the native training corpus before either model is fitted again (see english_page).
+ENGLISH_MARGIN = 4.0     # bits per character the English model must save over the Indonesian one
+ENGLISH_MIN_LETTERS = 100
+ENGLISH_MAX_DIGITS = 0.05
 NUMBERS = re.compile(r"(\d+(?:[.,]\d+)*)(?:\s*(%))?")
 SAMPLE_ROUTES = {"accept_local_ocr", "retry_contrast", "escalate_hard_page"}
 DOC_CAP = 3
@@ -89,15 +91,20 @@ def eligible_records(records_dirs: list[Path], held_out: EvalDocuments):
             yield path, record
 
 
-def english_page(text: str) -> bool:
-    words = re.findall(r"[^\W\d_]+", text.casefold())
-    en = sum(word in ENGLISH_WORDS for word in words)
-    id_count = sum(word in INDONESIAN_WORDS for word in words)
-    return en >= 8 and en >= 3 * id_count and en >= 0.1 * len(words)
+def english_page(text: str, seed: DualCharLM) -> bool:
+    """A page the seed models read as English: long enough, mostly letters, and the English model saves
+    ``ENGLISH_MARGIN`` bits per character. Short pages and number tables are too noisy for the two models."""
+    letters = sum(char.isalpha() for char in text)
+    digits = sum(char.isdigit() for char in text)
+    if seed.en is None or letters < ENGLISH_MIN_LETTERS or digits > ENGLISH_MAX_DIGITS * (letters + digits):
+        return False
+    bits = seed.bits_per_char(text[:3000])
+    return bits["id_bpc"] - bits["en_bpc"] >= ENGLISH_MARGIN
 
 
 def fit_lm(args: argparse.Namespace) -> dict:
     held_out = EvalDocuments.load()
+    seed = DualCharLM.from_dict(read_json(args.seed_lm)) if args.seed_lm else load_packaged_router()[0]
     # Reservoir sampling keeps the cap independent of record and page order.
     rng, pages, seen = random.Random(42), [], set()
     count = 0
@@ -119,7 +126,7 @@ def fit_lm(args: argparse.Namespace) -> dict:
                     pages[slot] = text
     corpora = {False: [], True: []}
     for text in pages:
-        corpora[english_page(text)].append(text)
+        corpora[english_page(text, seed)].append(text)
     if not corpora[False]:
         raise ValueError("No eligible Indonesian Tier 1 pages")
     lm = DualCharLM(CharNGramLM.fit(corpora[False]),
@@ -443,6 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     fit = commands.add_parser("fit-lm", help="fit the character LM on Tier 1 Poppler pages")
     fit.add_argument("--out", type=Path, required=True)
     fit.add_argument("--max-pages", type=int, default=5000)
+    fit.add_argument("--seed-lm", type=Path, help="models that tell English pages apart (default: the packaged ones)")
     sampling = commands.add_parser("sample", help="render a stratified sample for the Colab runner")
     sampling.add_argument("--out-dir", type=Path, required=True)
     sampling.add_argument("--pages", type=int, default=250)

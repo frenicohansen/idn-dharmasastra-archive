@@ -61,7 +61,7 @@ class OfficeTests(unittest.TestCase):
     def test_writer_numbering_table_and_pageless_citations_reach_search(self):
         with patch.object(office, "convert", return_value=WRITER):
             entry = self.make_rtf()
-            file = tiered.convert_file(entry, 1976, self.args)
+            file = tiered.convert_file(entry, 1976, self.args, model=tiered.load_packaged_router())
         page = file["pages"][0]
         self.assertIsNone(file["page_count"])
         self.assertIsNone(page["source_page"])
@@ -70,7 +70,7 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual([block["text"] for block in page["blocks"][:5]],
                          ["Pasal 1", "(3) Hak warga", "a. Daftar", "Ketentuan:", "(4) Surat lama"])
         self.assertEqual([item["label"] for item in file["outline"]], ["Pasal 1"])
-        self.assertEqual(tiered.reroute_file(file), {})
+        self.assertEqual(tiered.reroute_file(file, tiered.load_packaged_router()), {})
         self.assertEqual(page["status"], "needs_review")
 
         record = {**tiered.conversion_header(42, "indra-ocr 1.3.1"), "files": [file]}
@@ -208,7 +208,7 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(view["markdown"], page["candidates"]["onlyoffice_x2t"]["text"])
         self.assertTrue(view["blocks"])
         before = json.loads(json.dumps(view))
-        tiered.reroute_file({"id": "pp_18_1976", "pages": [view]})
+        tiered.reroute_file({"id": "pp_18_1976", "pages": [view]}, tiered.load_packaged_router())
         self.assertEqual(view, before)
 
     def test_libreoffice_is_not_replaced_when_it_works_and_spreadsheets_never_fall_back(self):

@@ -42,9 +42,21 @@ On justified scans Indra 1.3.1 cuts a printed line into fragments at wide gaps, 
 
 Check: 330 random justified Tier 1 PP and UU pages were rendered at 300 DPI, read with Indra tiny and compared with the native text, split by regulation. The tuning half had 8 pages improved, 0 worse (sequence error 2.07% to 1.98%). A fresh held-out half had 7 improved, 0 worse and 103 unchanged (4.45% to 4.28%). A first draw of that half found one worse page, a typewriter scan where a fragment jumped a line above it. That led to the rule that a fragment only moves past lines printed below it. Stored scans: 14.8% of auto-accepted Indra prose pages change (PP 16.6%, UU/Perppu 13.0%, Perda 4.7%). Of 15 random changed stored pages checked against the scan, none moved text wrongly. Gaps that no neighbouring row spans stay unfixed, for example PP 13/2019 page 12.
 
-## Rules router
+## Old spelling in `search_text`
 
-`quality.py` routes each Indra page to `accept_local_ocr`, `retry_contrast` or `escalate_hard_page` under `--router rules`. A flag is either of the last two. The lexicon (`ocr/data/id_legal_lexicon.txt`, 3,752 words) was mined from words in at least three regulations outside this evaluation set, and its generator script has been removed.
+For laws before 1973, `export.historical_spelling` adds the modern form of a word (`djakarta` to `jakarta`, `jang` to `yang`) by one digraph table. That is a spelling rule, so two learned replacements were tried on 18 pre-1973 files that use old spelling (at least 8 `jang`; 19,807 tokens, 856 word types the modern vocabulary lacks, taken from 300 files after 1990):
+
+| Method | Tokens rescued | Word types |
+| --- | ---: | ---: |
+| Digraph table (present) | 772 (28.5%) | 146 |
+| Letter swaps learned from aligned pairs of old and modern words | 344 (12.7%) | 66 |
+| Nearest modern word by character trigrams | 1,170 (43.2%) | 394 |
+
+The trigram index finds more words but the words are often wrong (`jangan` to `tunjangan`, `kampungnya` to `kampung`, `pemil` to `pemilu`). Where it and the table both answered, they chose the same word for 76 of 94 types. A trigram index cannot bridge `j` and `y`, which is the main change. The learned swaps found only `j` to `y` above the noise floor, so they equal a subset of the table. Neither alternative is as good, so the table stays. The original spelling stays in `search_text` as well, so a wrong modern form costs only noise: the table rewrites 81 of the 2,035 test types that were already modern (`jatim`, `jika`), and the original still matches.
+
+## Removed rules router
+
+A lexicon and rule router (`quality.py`, `--router rules`, a 3,752-word list mined from regulations outside this evaluation set) was removed because no word list covers all cases. The table is its result on the 12 pages, kept as history. `scripts/full_page_benchmark.py` now routes Indra readings with the packaged OCR router and Poppler text with the native router, and gives other engines no route.
 
 | Engine | Routing precision | Routing recall | True positives / flags |
 | --- | ---: | ---: | ---: |
@@ -56,7 +68,7 @@ Tiny flagged all five failing pages with two false alarms, so it is the engine t
 
 ## Native text-layer router
 
-Tier 1 decides whether a Poppler text layer can be trusted with `ocr/native_ml.py`, not with the lexicon rules. It scores the `pdftotext -layout` text with a character language model fitted on Indra readings (`ocr/data/native_lm.json`), character classes, token length statistics, the layout of the lines, the raster coverage and a join score. The join score is how many bits the language model saves by reading two neighbouring pieces as one word, which finds words a font's spacing has split (`Maj elis`). The features hold no word list, spelling rule or word pattern. A gradient-boosted tree model (`ocr/data/native_router_model.json`) runs in pure Python on top, with the same JSON format as the OCR router. The raster rule (coverage below 0.72) is unchanged and runs first.
+Tier 1 decides whether a Poppler text layer can be trusted with `ocr/native_ml.py`, not with word rules. It scores the `pdftotext -layout` text with a character language model fitted on Indra readings (`ocr/data/native_lm.json`), character classes, token length statistics, the layout of the lines, the raster coverage and a join score. The join score is how many bits the language model saves by reading two neighbouring pieces as one word, which finds words a font's spacing has split (`Maj elis`). The features hold no word list, spelling rule or word pattern. A gradient-boosted tree model (`ocr/data/native_router_model.json`) runs in pure Python on top, with the same JSON format as the OCR router. The raster rule (coverage below 0.72) is unchanged and runs first.
 
 Labels come from the page itself. 3,783 pages with a text layer were rendered at 300 DPI, read with Indra tiny and compared with the layer. A layer is good when the character error rate is at most 12% and the token F1 at least 0.85, and bad when the token F1 is below 0.70 while Indra's own reading looks like text. Same words in another order is left unlabelled, because Indra's order model is the likelier one to be wrong there. The old check's decision is never a label. Pages were drawn across `uu`, `pp`, `perda`, `perpres`, `perppu`, ministry and agency types and decades from 1940, with the pages the old check rejected (up to four per regulation) and 300 pages the language model finds suspect added. The split is by regulation (a hash of `bpk_id`). The tuning half fixed the language model (fitted without the pages it scores), the model and the threshold. The held-out half was scored once.
 
@@ -78,12 +90,12 @@ Refit it from samples (one page per row with `file_id`, `bpk_id`, `year`, `page`
 
 ```bash
 uv run --with scikit-learn python scripts/distill_native.py train --samples samples.jsonl.gz \
-  --out-lm native_lm.json --out-model native_router_model.json
+  --out-lm native_lm.json --out-model native_router_model.json --max-accepted-bad N
 uv run python scripts/distill_native.py evaluate --samples samples.jsonl.gz \
   --lm native_lm.json --model native_router_model.json --errors errors.jsonl
 ```
 
-`train` accepts as much as it can while missing no more than half of the bad layers the old check misses on the tuning half, using out-of-fold scores. Keep the samples under `/tmp/dharmasastra-triage/`. The 12-page evaluation pages are excluded by `file_id` and `bpk_id`.
+`train` accepts as much as it can while missing no more than `--max-accepted-bad` bad layers on the tuning half, using out-of-fold scores. Keep the samples under `/tmp/dharmasastra-triage/`. The 12-page evaluation pages are excluded by `file_id` and `bpk_id`.
 
 ## Cross-check guard
 
@@ -94,6 +106,10 @@ On these pages LightOnOCR gave 6 `agree`, 5 `needs_review` and 1 reject (Kampar)
 - Caught: the Kampar note, the Bantaeng month, the detached Temanggung labels and the PaddleOCR-VL loop. No clean page was rejected.
 - False alarms: 2 of 8 clean LightOnOCR pages went to review for added image markup or a spurious Magelang year `1960`. The crest image marker no longer counts unless image markers fill a quarter of the page.
 - Missed: lost table associations, wrong regulation numbers and other PaddleOCR-VL errors, because the guard compares neither table structure nor numbers.
+
+English commentary is found with the packaged character models (`ocr/data/char_lm.json`), not with phrases. A line of at least 5 words and 20 Latin letters counts when the English model beats the Indonesian one by 3 or more bits per character and the CPU reading does not print its words. A treaty text printed in English is therefore not flagged, and neither are Cyrillic lines. On the 95 pilot pages and 184 stored pages that hold both a LightOnOCR and an Indra reading, the old phrase and stop-word lists and the models flag the same 9 pages and every decision is unchanged. The 9 score 4.7 bits or more and the lines of all other pages score below 2. Without the 5-word minimum, capitalised names of people (`R. SOEPENO SOERJODIPRODJO`) score above 4 and flip 4 pages.
+
+Month names are still a list (`MONTHS` in `vlm_guard.py`). Flagging by alignment alone (a word between a day and a year that the two readings print differently) was tried on the same 279 pages. It flagged 7 more pages and all 7 were Indra misreads of `tahun`, `oktober` or `nopember`, because `Nomor 14 Tahun 1977` has the same shape as a date and the character models cannot tell a misspelt word from a rare one. It was dropped.
 
 The rules were written after seeing these failures, so the catches show they work on known cases. `agree` does not certify a page, because both engines can be wrong the same way.
 
@@ -172,6 +188,8 @@ work=/tmp/dharmasastra-triage/distill
 uv run python scripts/distill_router.py fit-lm --records-dir "$records" --out "$work/lm.json"
 uv run python scripts/distill_router.py sample --records-dir "$records" --out-dir "$work" --pages 250
 ```
+
+`fit-lm` tells English pages from Indonesian ones with seed models (`--seed-lm`, default the packaged `ocr/data/char_lm.json`), not with a word list. A page counts as English when it has at least 100 letters, at most 5% digits among letters and digits, and the English model saves 4 bits per character over the Indonesian one. On 63,182 stored Tier 1 pages the old word list marked 25 English. The seed models marked 19: 11 of the same pages and 8 more, all English, French or Japanese (annexes of a trade agreement, a customs convention). They left out 4 Indonesian pages that carry an English title (margin 1 bit or less), and 10 English contents pages whose page numbers push digits over 5% (a stricter test costs recall, a looser one admits name tables). Without the digit cap the models admit tables of capitalised names. The seed was fitted from the word-list split, so the split is as good as the shipped models; the packaged `char_lm.json` is unchanged and the router model was not retrained.
 
 The sample caps each regulation at three pages. It reads PDFs from `.source-cache` beside the records. Use `--local-dir` for originals stored elsewhere or `--fetch` to fill missing files. Run the bundle with the [Colab Tier 3 runner](tiered-pipeline.md#state-ledger). Extract the prediction ZIP into `$work`, then train the router.
 

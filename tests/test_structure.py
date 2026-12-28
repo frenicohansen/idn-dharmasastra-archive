@@ -113,16 +113,35 @@ class LegalStructureTests(unittest.TestCase):
         self.assertEqual([item["label"] for item in outline], ["Pasal 19", "Pasal 20", "Pasal 21"])
         self.assertEqual(pages[1]["blocks"][1]["heading_id"], outline[1]["id"])
 
-    def test_confusable_initial_requires_adjacent_article_numbers(self):
+    def test_a_misread_article_heading_is_flagged_and_keeps_its_text(self):
         source = page(
-            6, ("Section-Header", "Pasal 3"), ("Section-Header", "Tasal 4"),
+            6, ("Section-Header", "Pasal 3"), ("Section-Header", "Fasal 4"),
             ("Text", "Isi pasal."), ("Section-Header", "Pasal 5"),
             ("Section-Header", "Tasal 7"),
         )
         outline = attach_legal_structure([source])
-        self.assertEqual([item["label"] for item in outline], ["Pasal 3", "Pasal 4", "Pasal 5"])
-        self.assertEqual(outline[1]["review"]["original"], "Tasal 4")
-        self.assertEqual(source["blocks"][1]["text"], "Tasal 4")
+        self.assertEqual([item["label"] for item in outline], ["Pasal 3", "Fasal 4", "Pasal 5"])
+        review = outline[1]["review"]
+        self.assertEqual((review["reason"], review["original"], review["evidence"]),
+                         ("possible_misread_article_heading", "Fasal 4", ["next_article_follows"]))
+        self.assertEqual(source["blocks"][1]["text"], "Fasal 4")
+
+    def test_a_misread_heading_with_low_confidence_needs_no_article_after_it(self):
+        def lines(confidence):
+            return [{"text": "Pasal 3", "conf": 0.99}, {"text": "Isi pasal.", "conf": 0.98},
+                    {"text": "Rasal 4", "conf": confidence}, {"text": "Isi lagi.", "conf": 0.97}]
+
+        for confidence, expected in ((0.6, ["Pasal 3", "Rasal 4"]), (0.99, ["Pasal 3"])):
+            source = page(2, ("Section-Header", "Pasal 3"), ("Text", "Isi pasal."),
+                          ("Section-Header", "Rasal 4"), ("Text", "Isi lagi."))
+            source["lines"] = lines(confidence)
+            with self.subTest(confidence=confidence):
+                self.assertEqual([item["label"] for item in attach_legal_structure([source])], expected)
+
+    def test_a_word_and_a_number_that_is_not_the_next_article_stays_text(self):
+        source = page(2, ("Section-Header", "Pasal 3"), ("Section-Header", "Bagian 4"),
+                      ("Section-Header", "Pasal 5"), ("Section-Header", "Ayat 9"))
+        self.assertEqual([item["label"] for item in attach_legal_structure([source])], ["Pasal 3", "Pasal 5"])
 
 
 if __name__ == "__main__":
