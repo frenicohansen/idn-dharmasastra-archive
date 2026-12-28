@@ -536,4 +536,4 @@
 /Details/125852/pergub-prov-kalimantan-utara-no-11-tahun-2013
 /Details/20826/pergub-prov-kalimantan-utara-no-15-tahun-2013-pokok-pokok-pengelolaan-keuangan-d
 #complete
-#checked 2026-12-24
+#checked 2026-12-28
