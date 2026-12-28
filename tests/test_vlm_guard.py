@@ -1,5 +1,12 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr import vlm_guard
 from idn_dharmasastra_archive.ocr.vlm_guard import check_page
 
 PAGE = """LEMBARAN DAERAH KABUPATEN KAMPAR TAHUN 2021 NOMOR 1
@@ -47,9 +54,57 @@ class VlmGuardTests(unittest.TestCase):
         result = check_page(note, PAGE)
         self.assertIn("vlm_meta_commentary_or_placeholder", result["flags"])
         self.assertEqual(result["status"], "reject_fallback_to_ocr")
-        marker = check_page("![image](image_1.png)\n" + PAGE, PAGE)
-        self.assertEqual(marker["flags"], ["vlm_meta_commentary_or_placeholder"])
-        self.assertEqual(marker["status"], "needs_review")
+
+    def test_crest_marker_beside_text_agrees(self):
+        crest = '<div style="text-align: center;">\n  ![image](image_1.png)\n</div>\n' + PAGE
+        self.assertEqual(check_page(crest, PAGE)["status"], "agree")
+
+    def test_page_heavy_with_image_markers_needs_review(self):
+        markers = "".join(f"![image](image_{n}.png)\n" for n in range(1, 9))
+        result = check_page(markers + "Gambar", "Gambar")
+        self.assertEqual(result["flags"], ["vlm_meta_commentary_or_placeholder"])
+        self.assertEqual(result["status"], "needs_review")
+        # A cut loop of markers still fills a quarter of the page; a crest on a short page does not.
+        cut = "".join(f"![image](image_{n}.png)\n" for n in range(1, 17)) + PAGE
+        self.assertEqual(check_page(cut, PAGE)["flags"], ["vlm_meta_commentary_or_placeholder"])
+        self.assertEqual(check_page("![image](image_1.png)\n" + PAGE, PAGE)["flags"], [])
+        # Against a full page of OCR text the missing words reject it as well.
+        self.assertEqual(check_page(markers, PAGE)["status"], "reject_fallback_to_ocr")
+
+    def test_repeat_the_cpu_reading_prints_joined_on_one_line_is_not_a_loop(self):
+        letters = "abcdefghijkl"
+        vlm = "\n".join(f"Huruf {letter}\nCukup jelas." for letter in letters)
+        ocr = "\n".join(f"Huruf {letter} Cukup jelas." for letter in letters)
+        self.assertEqual(check_page(vlm, ocr)["status"], "agree")
+        # The same twelve repeats are a loop when the CPU reading shows one of them.
+        loop = check_page("\n".join(["Cukup jelas."] * 12), "Cukup jelas.")
+        self.assertIn("vlm_repetition_loop", loop["flags"])
+
+    def test_a_cpu_reading_missing_some_repeats_still_counts_them_as_printed(self):
+        vlm = "\n".join(["Cukup jelas."] * 12)
+        ocr = "\n".join(["Cukup jelas."] * 8 + ["Cukup jclas."] * 4)
+        self.assertEqual(check_page(vlm, ocr)["status"], "agree")
+
+    def test_loop_stop_rejects_like_the_token_cap(self):
+        result = check_page(PAGE, PAGE, loop_stopped=True)
+        self.assertEqual(result["flags"], ["vlm_repetition_loop"])
+        self.assertTrue(result["diffs"][0]["loop_stopped"])
+        self.assertEqual(result["status"], "reject_fallback_to_ocr")
+
+    def test_command_line_reads_the_loop_stop_from_the_timing_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            files = {name: Path(temp) / f"{name}.json" for name in ("ocr", "vlm", "timing")}
+            files["ocr"].write_text(json.dumps({"a": PAGE, "b": PAGE}))
+            files["vlm"].write_text(json.dumps({"a": PAGE, "b": PAGE}))
+            files["timing"].write_text(json.dumps({"measurements": [
+                {"case_id": "a", "token_cap_reached": False, "loop_stopped": True},
+                {"case_id": "b", "token_cap_reached": False, "loop_stopped": False}]}))
+            argv = ["vlm_guard", "--ocr", str(files["ocr"]), "--vlm", str(files["vlm"]), "--timing", str(files["timing"])]
+            output = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(output):
+                vlm_guard.main()
+        report = json.loads(output.getvalue())
+        self.assertEqual((report["a"]["status"], report["b"]["status"]), ("reject_fallback_to_ocr", "agree"))
 
     def test_inflated_and_truncated_pages_reject(self):
         for vlm in (PAGE + " " + " ".join(f"kata{i}" for i in range(40)), "LEMBARAN DAERAH", ""):
