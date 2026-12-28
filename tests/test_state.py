@@ -187,7 +187,7 @@ class StateTests(unittest.TestCase):
         self.assertEqual(pipeline.merge_vlm(self.out, {key: "Pasal 1\nkedua"}, {key}), 1)
         saved = json.loads((self.out / "regulations" / "3.json").read_text(encoding="utf-8"))
         vlm = saved["files"][0]["pages"][0]["candidates"][pipeline.VLM]
-        self.assertEqual(vlm, {"text": "Pasal 1\nkedua", "token_cap_reached": True})
+        self.assertEqual(vlm, {"text": "Pasal 1\nkedua", "token_cap_reached": True, "loop_stopped": False})
 
     def test_merge_finds_a_record_added_after_the_ledger_was_built(self):
         self.corpus()

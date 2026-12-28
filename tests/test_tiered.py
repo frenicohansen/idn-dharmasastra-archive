@@ -8,6 +8,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr import export as exporter
 from idn_dharmasastra_archive.ocr import tiered as pipeline
 from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
 
@@ -169,6 +170,46 @@ class TieredPipelineTests(unittest.TestCase):
     def test_vlm_blocks_drop_markup_and_keep_words(self):
         blocks = pipeline.vlm_blocks("![image](a.png)\n# BAB I\n**Pasal 1**\njang berhak")
         self.assertEqual([b["text"] for b in blocks], ["BAB I", "Pasal 1", "jang berhak"])
+
+    def test_vlm_blocks_drop_inline_tags_the_model_writes(self):
+        raw = '<div style="text-align: center;">\n  <strong>PRESIDEN</strong><br/>\n  <strong>REPUBLIK INDONESIA</strong>\n</div>\n\nPasal 1 <small>(1)</small> jang berhak'
+        for block in pipeline.vlm_blocks(raw):
+            self.assertNotRegex(block["text"], r"</?(?:strong|small|br|div)")
+        self.assertIn("Pasal 1 (1) jang berhak", [" ".join(b["text"].split()) for b in pipeline.vlm_blocks(raw)])
+
+    def test_merged_vlm_table_with_spans_and_line_breaks_exports_one_chunk_per_row(self):
+        ocr = "Kelas\nTarif\nRp. 100\nRp. 200"
+        vlm = ('<div style="text-align: center;">\n  ![image](image_1.png)\n</div>\n\n'
+               "<table><thead><tr><th>Kelas</th><th>Tarif</th></tr></thead><tbody>"
+               '<tr><td rowspan="2">Sewa<br/>kios</td><td>Rp. 100</td></tr>'
+               "<tr><td>Rp. 200</td></tr>"
+               '<tr><td colspan="2">Jumlah</td></tr></tbody></table>')
+        file, _ = self.convert([""], [1.0], {1: ocr})
+        self.record(file)
+        key = "perda-kab-contoh_1_1990:p1"
+        self.assertEqual(pipeline.merge_vlm(self.out, {key: vlm}, set()), 1)
+        record = next(pipeline.iter_records(self.out))
+        page = record["files"][0]["pages"][0]
+        self.assertEqual(page["candidates"]["indra_tiny"]["markdown"], ocr)
+        self.assertEqual(page["candidates"]["lightonocr_2_1b"]["text"], vlm)
+        self.assertEqual(page["selected_engine"], "lightonocr_2_1b")
+        table = next(b["table"] for b in page["blocks"] if "table" in b)
+        self.assertEqual(table["rows"][1][0]["text"], "Sewa kios")
+        rows = [i for i in exporter.regulation_records(record) if i["kind"] == "table_row"]
+        self.assertEqual([[f["value"] for f in row["fields"]] for row in rows],
+                         [["Sewa kios", "Rp. 100"], ["Sewa kios", "Rp. 200"], ["Jumlah", "Jumlah"]])
+        self.assertFalse(any("<br" in row["text"] for row in rows))
+
+    def test_a_read_cut_by_the_loop_stop_falls_back_to_the_cpu_reading(self):
+        ocr = "Pasal 1\nretribusi daerah"
+        file, _ = self.convert([""], [1.0], {1: ocr})
+        self.record(file)
+        key = "perda-kab-contoh_1_1990:p1"
+        self.assertEqual(pipeline.merge_vlm(self.out, {key: ocr}, set(), frozenset({key})), 1)
+        page = next(pipeline.iter_records(self.out))["files"][0]["pages"][0]
+        self.assertEqual(page["vlm_guard"]["flags"], ["vlm_repetition_loop"])
+        self.assertTrue(page["candidates"]["lightonocr_2_1b"]["loop_stopped"])
+        self.assertEqual((page["selected_engine"], page["status"]), ("indra_tiny", "needs_review"))
 
     def test_iter_records_streams_in_numeric_id_order_and_parses_lazily(self):
         for bpk_id in (10, 9):
