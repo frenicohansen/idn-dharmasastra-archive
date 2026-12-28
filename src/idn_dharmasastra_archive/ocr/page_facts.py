@@ -15,6 +15,7 @@
   in points with one decimal, in the order of ``pdftotext -bbox-layout``. An empty string starts a new block.
 - ``ink_layer``, only with ``words``: the share of ink outside the word boxes alone. ``image_body`` reads it:
   a page is an image body when at least 80% of its ink and 0.5% of its area lie outside the word boxes.
+  ``drawn_visual`` reads ``ink_out``: 0.7% of the area or more is a chart or a picture.
 
 A file gets ``pdf_facts_v1`` with the Poppler version and the render DPI. A later version writes its own key and
 leaves this one alone.
@@ -44,6 +45,7 @@ MAX_RULE_THICKNESS = 6
 MAX_RULES = 400
 IMAGE_BODY_SHARE = 0.8    # share of a page's ink that lies outside its word boxes: a header over an image body
 IMAGE_BODY_INK = 0.005    # and the least ink there, so that a nearly blank page is not flagged
+VISUAL_INK = 0.007         # share of the inner page that is ink outside every text box: a chart, a seal or a photograph
 PAGE = re.compile(r'<page width="([\d.]+)" height="([\d.]+)"')
 BLOCK = re.compile(r"<block\b")
 LINE = re.compile(r'<line xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)"')
@@ -187,6 +189,15 @@ def image_body(page: dict) -> bool:
     if not facts or "ink_layer" not in facts:
         return False
     return facts["ink_layer"] >= IMAGE_BODY_INK and facts["ink_layer"] >= IMAGE_BODY_SHARE * facts["ink_all"]
+
+
+def drawn_visual(page: dict) -> bool:
+    """The page carries ink that no text box covers, so it holds a chart or a picture that needs a crop.
+
+    Indra labels no pictures, so this is how a chart without a printed title is found. A page without
+    facts says nothing."""
+    facts = page.get(KEY)
+    return bool(facts) and facts["ink_out"] >= VISUAL_INK
 
 
 def invalid_facts(facts: object) -> str | None:

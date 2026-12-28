@@ -17,12 +17,12 @@ from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 
+from .page_facts import drawn_visual
 from .tables import AMOUNT
 from .tiered import annotate
 
 FURNITURE = {"Page-Header", "Page-Footer"}
 VISUAL = ("picture", "figure", "chart", "diagram", "image")
-CHART_TITLE = re.compile(r"(?m)^\s*(?:BAGAN|STRUKTUR ORGANISASI)\b")
 DIALECT = re.compile("oe|dj|tj|nj|sj|ch|j")
 HISTORICAL = {"oe": "u", "dj": "j", "tj": "c", "nj": "ny", "sj": "sy", "ch": "kh", "j": "y"}
 STATUS_RANK = ("auto_accepted", "needs_review", "tier3_queued", "failed")
@@ -210,10 +210,8 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
         content = [block for block in page["blocks"] if block["text"].strip()
                    and (block["label"] not in FURNITURE or block["id"] in by_block)]
         content = content or [block for block in page["blocks"] if block["text"].strip()]
-        # Indra marks no pictures, so a printed chart title also flags the page for a crop.
-        visuals = [block for block in page["blocks"]
-                   if any(word in block["label"].casefold() for word in VISUAL)
-                   or CHART_TITLE.search(block["text"])]
+        # Indra marks no pictures, so a page whose ink lies outside the text boxes is flagged for a crop too.
+        visuals = [block for block in page["blocks"] if any(word in block["label"].casefold() for word in VISUAL)]
         for index, block in enumerate(content):
             for node, text in segments(block, by_block.get(block["id"], [])):
                 if node is None:
@@ -248,7 +246,7 @@ def file_records(record: dict, file: dict, meta: dict) -> list[dict]:
             emit("figure", f"{block['id']}:figure", crumbs, block["text"],
                  [source_ref(file, page, [block["id"]])], {"bbox": block.get("bbox"), "caption": block["text"]},
                  quality_status="visual_crop_required")
-        if not content and not visuals:
+        if not visuals and (not content or drawn_visual(page)):
             emit("figure", f"{file['id']}:p{number}:figure", crumbs, "", [source_ref(file, page)],
                  {"bbox": None, "caption": ""},
                  quality_status="failed" if page["status"] == "failed" else "visual_crop_required")

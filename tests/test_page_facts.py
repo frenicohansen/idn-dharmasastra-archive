@@ -64,6 +64,15 @@ class FactTests(unittest.TestCase):
             self.assertIsNotNone(pf.invalid_facts(facts(**bad)), bad)
         self.assertIsNotNone(pf.invalid_facts(None))
 
+    def test_ink_outside_the_text_boxes_is_a_drawn_visual(self):
+        def page(ink_out):
+            return {pf.KEY: {"ink_out": ink_out}}
+
+        self.assertTrue(pf.drawn_visual(page(0.0357)))   # an organisation chart, perda-kab-magelang_20_2000 p22
+        self.assertTrue(pf.drawn_visual(page(0.007)))
+        self.assertFalse(pf.drawn_visual(page(0.0018)))  # printed text with a stamp
+        self.assertFalse(pf.drawn_visual({}))
+
     def test_a_page_is_an_image_body_when_the_text_layer_leaves_most_of_the_ink_unread(self):
         def page(layer, ink):
             return {pf.KEY: facts(ink_layer=layer, ink_all=ink)}
