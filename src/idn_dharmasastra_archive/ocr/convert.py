@@ -24,7 +24,8 @@ from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_b
                              reading_strength, render_gray, ruled_strip, second_engine, turn_upright)
 from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
-from .record import INDRA, OFFICE_FORMATS, POPPLER, VLM, matching_record, reusable_file, write_record, year_of
+from .read.word_tables import candidate as word_candidate
+from .record import INDRA, OFFICE_FORMATS, POPPLER, POPPLER_WORDS, VLM, matching_record, reusable_file, write_record, year_of
 from .sources import source_file
 from .structure.tables import attach_tables
 from .structure.tables import markdown_rows
@@ -194,12 +195,18 @@ def wants_second(page: dict, model_sha256: str) -> bool:
             and bool(line_boxes(reading)))
 
 
+def wants_words(page: dict) -> bool:
+    """The page's text is the text layer and nobody has looked for tables in the position of its words."""
+    return page["selected_engine"] == POPPLER and page["status"] != "failed" and "word_tables" not in page
+
+
 def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]],
                 second: str | None = None) -> dict | None:
     """Work by file id for the PDFs of ``record`` that need rereading, or None when nothing does.
 
     ``facts`` lists pages without ``pdf_facts``, ``indra`` pages with no engine to take them, ``tables`` pages with
-    a saved Table block, no ruled candidate and no note that the ruled reader looked, and ``gpu`` pages of the GPU
+    a saved Table block, no ruled candidate and no note that the ruled reader looked (a page whose text layer is its
+    text and that has no ``word_tables`` note is listed under ``facts``, because its words come with its facts), and ``gpu`` pages of the GPU
     list that are queued, or will be once Indra has read them, and have no render yet. ``second``, the SHA-256 of the second
     reader's model, lists pages whose Indra reading is their text and that lack a second reading by that model. ``examined`` holds
     ``("gpu", sha256, page)`` for renders already bundled."""
@@ -212,7 +219,7 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
         for page in file["pages"]:
             number, candidates = page["page"], page["candidates"]
             wants_indra = needs_indra(page, year)
-            if KEY not in page or (wants_indra and image_body(page)):
+            if KEY not in page or (wants_indra and image_body(page)) or wants_words(page):
                 lists["facts"].append(number)  # refresh ink outside both readings when Indra reads an image body
             if wants_indra:
                 lists["indra"].append(number)
@@ -236,7 +243,7 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
     ``info`` is what the record knows of the pages: ``boxes`` (Indra line boxes) and ``saved`` (the reading, for a
     page that gets ruled tables) of a page with an Indra reading, ``lines`` (its lines, for a second reading and
     the turn), ``orient`` when the page has no ``orientation`` yet and ``orientation`` when it has, ``flag`` for a
-    Tier 1 page without a reading."""
+    Tier 1 page without a reading and ``words`` for a page whose text layer is its text and has no word tables yet."""
     lists = {job: set(item[job]) for job in JOBS}
     jobs = {}
     for number in sorted(set().union(*lists.values())):
@@ -246,7 +253,7 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "gpu": number in lists["gpu"], "flag": bool(extra.get("flag")),
                              "boxes": extra.get("boxes"), "second": number in lists["second"],
                              "lines": extra.get("lines"), "orient": bool(extra.get("orient")),
-                             "orientation": extra.get("orientation")}
+                             "orientation": extra.get("orientation"), "words": bool(extra.get("words"))}
     return jobs
 
 
@@ -297,6 +304,11 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
             if INDRA in pages[number]["candidates"]:   # beside the reading it is about, never in its place
                 pages[number]["second_reading"] = reading
                 stats["second_pages"] += 1
+        for number, reading in got["words"].items():
+            if reading is not None and POPPLER_WORDS not in pages[number]["candidates"]:
+                pages[number]["candidates"][POPPLER_WORDS] = reading
+            pages[number]["word_tables"] = {POPPLER_WORDS: len(reading["tables"]) if reading else 0}
+            stats["word_table_pages"] += bool(reading and reading["tables"])
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
@@ -431,6 +443,8 @@ def read_chunk(task: dict) -> dict:
                                 if alternative_edits is not None:
                                     result["guided"] = alternative_edits
                     result["facts"] = facts
+                    if job["words"] and "indra" not in result and (found := words.get(number)):
+                        result["words"] = word_candidate(found[1], found[2], facts["rules"])
                 if "indra" in result:
                     frame = np.ascontiguousarray(np.rot90(gray300, -turn["rotation"] // 90))
                     read_second(frame, reading["lines"])
@@ -442,7 +456,7 @@ def read_chunk(task: dict) -> dict:
                                                        markdown_rows(reading["markdown"]), reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                for key in ("indra", "guided", "facts", "ruled", "second", "orientation"):
+                for key in ("indra", "guided", "facts", "words", "ruled", "second", "orientation"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             if job["gpu"]:
@@ -498,7 +512,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "guided", "ruled", "facts", "second", "orientation"):
+                for key in ("indra", "guided", "ruled", "facts", "words", "second", "orientation"):
                     if key in one:
                         got[key][number] = one[key]
                 if one.get("png"):

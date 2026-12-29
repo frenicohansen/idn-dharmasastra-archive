@@ -119,8 +119,8 @@ def turn_upright(png: Path, result: dict, job: dict) -> int:
 
 
 def empty_outcome() -> dict:
-    return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {}, "turn": {},
-            "poppler": None, "errors": []}
+    return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "words": {}, "second": {}, "orientation": {},
+            "turn": {}, "poppler": None, "errors": []}
 
 
 def remaining(work: dict, outcome: dict) -> dict | None:
@@ -145,6 +145,7 @@ def merge_outcome(total: dict, new: dict) -> dict:
         have["guided"].update(got["guided"])
         have["ruled"].update(got["ruled"])
         have["facts"].update(got["facts"])
+        have["words"].update(got["words"])
         have["second"].update(got["second"])
         have["orientation"].update(got["orientation"])
         have["turn"].update(got["turn"])
@@ -189,6 +190,12 @@ def check_outcome(work: dict, outcome: dict) -> None:
         for number, facts in got["facts"].items():
             if problem := page_facts.invalid_facts(facts):
                 raise ValueError(f"{file_id} page {number}: facts {problem}")
+        if not set(got["words"]) <= set(got["facts"]):
+            raise ValueError(f"{file_id}: word tables for pages without facts")
+        for number, reading in got["words"].items():
+            if reading is not None and not (isinstance(reading, dict) and isinstance(reading.get("tables"), list)
+                                           and isinstance(reading.get("doubts"), list)):
+                raise ValueError(f"{file_id} page {number}: invalid word-table reading")
         for number, reading in got["second"].items():
             if problem := second_reader.invalid_second_reading(reading):
                 raise ValueError(f"{file_id} page {number}: second reading {problem}")
@@ -199,6 +206,7 @@ def outcome_to_json(outcome: dict) -> dict:
                       "guided": {str(n): v for n, v in got["guided"].items()},
                       "ruled": {str(n): v for n, v in got["ruled"].items()},
                       "facts": {str(n): v for n, v in got["facts"].items()},
+                      "words": {str(n): v for n, v in got["words"].items()},
                       "second": {str(n): v for n, v in got["second"].items()},
                       "orientation": {str(n): v for n, v in got["orientation"].items()},
                       "turn": {str(n): v for n, v in got["turn"].items()}, "poppler": got["poppler"],
@@ -211,6 +219,7 @@ def outcome_from_json(data: object) -> dict:
                             "guided": {int(n): v for n, v in got.get("guided", {}).items()},
                             "ruled": {int(n): v for n, v in got["ruled"].items()},
                             "facts": {int(n): v for n, v in got["facts"].items()},
+                            "words": {int(n): v for n, v in got.get("words", {}).items()},
                             "second": {int(n): v for n, v in got.get("second", {}).items()},
                             "orientation": {int(n): v for n, v in got.get("orientation", {}).items()},
                             "turn": {int(n): v for n, v in got.get("turn", {}).items()}, "poppler": got["poppler"],

@@ -48,7 +48,7 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from ..convert import apply_outcome, page_jobs, plan_record, read_spec
+from ..convert import apply_outcome, page_jobs, plan_record, read_spec, wants_words
 from ..judge.ocr_router import load_packaged_router
 from ..read import second_reader
 from ..read.indra_worker import verify_lm_file
@@ -161,7 +161,7 @@ class Pass(Run):
     def page_info(self, reg: Regulation, work: dict) -> dict[str, dict[str, dict]]:
         """What the record knows about the pages of ``work``, by file and page, for ``page_jobs``: the Indra line
         boxes, lines and orientation and the saved reading of a page that has one, and ``flag`` for a Tier 1 page that
-        has none."""
+        has none, and ``words`` for a page whose text layer is its text and that has no word tables yet."""
         record = json.loads((self.scan / reg.path).read_text(encoding="utf-8"))
         info = {}
         for file in record["files"]:
@@ -191,6 +191,8 @@ class Pass(Run):
                                                              "lines": reading.get("lines", [])}
                 elif page["selected_engine"] == POPPLER and page["status"] != "failed":
                     pages[str(page["page"])] = {"flag": True}
+                if wants_words(page):
+                    pages.setdefault(str(page["page"]), {})["words"] = True
         return info
 
     def stage(self, batch: Path, shard: list[Regulation], local: Path, cache: Path,

@@ -24,7 +24,7 @@ from idn_dharmasastra_archive.ocr.read import page_facts
 from idn_dharmasastra_archive.ocr.run import records_pass as rp
 from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import second_reader
-from idn_dharmasastra_archive.ocr.record import VLM
+from idn_dharmasastra_archive.ocr.record import POPPLER_WORDS, VLM
 from idn_dharmasastra_archive.ocr.run.state import StateStore
 from idn_dharmasastra_archive.ocr.structure.tables import attach_tables
 
@@ -36,6 +36,9 @@ TABLE = "<table><tr><td>No</td><td>Uraian</td></tr><tr><td>1</td><td>Retribusi</
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
 HARD = {"route": "escalate_hard_page", "reasons": ["table_candidate"], "metrics": {}}
 PNG = pagejobs.PNG + b"fake image"
+WORDS = {"version": 1, "doubts": [], "tables": [{"box": [0, 0, 9, 9], "ruled": False, "columns": [5.0], "column_count": 2,
+                                                  "rows": [[{"text": "a", "column": 0, "colspan": 1, "rowspan": 1,
+                                                             "header": False, "box": [0, 0, 4, 9]}]], "lines": []}]}
 RULED = {"status": "needs_review", "dpi": 300, "tables": [{"box": [0, 0, 9, 9], "cells": []}]}
 
 
@@ -77,6 +80,7 @@ def make_record(bpk_id, pages, file_id=None, with_facts=True):
         set_view(file_id, page)
         if with_facts:
             page[page_facts.KEY] = facts()
+            page["word_tables"] = {POPPLER_WORDS: 0}   # looked at, none found
     file = {"id": file_id, "bpk_id": bpk_id, "format": "pdf", "sha256": "a" * 64, "part": 1, "inner": None,
             "archive_url": f"https://archive.org/download/item/{file_id}.pdf", "status": "processed",
             "page_count": len(pages), "pages": pages}
@@ -99,7 +103,8 @@ def second(lines, text=lambda line: line["text"]):
 
 
 def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=lambda line: line["text"],
-                during_second=lambda number: None, second_fail=(), turned=None):
+                during_second=lambda number: None, second_fail=(), turned=None, words_page=None,
+                words_table=WORDS):
     """Stand in for the reader: a plausible result for every job the spec asks for."""
     spec = json.loads(Path(spec_file).read_text())
     out = Path(spec["out"])
@@ -128,6 +133,8 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
                                                    else job["lines"], second_text)
                 if job["facts"]:
                     got["facts"][number] = facts(ink_layer=0.5 if number in image_body else 0.0)
+                    if job["words"] and number not in got["indra"]:
+                        got["words"][number] = words_table if number == words_page else None
                 if job["saved"] is not None:
                     got["ruled"][number] = None if number in abstain else RULED
                 elif number in got["indra"] and number == 4:
@@ -468,6 +475,20 @@ class RunTests(Setup):
             self.assertEqual({key: new[key] for key in old}, old)
         self.assertEqual(record["files"][0][page_facts.KEY], {"poppler": "26.08.0", "dpi": page_facts.DPI})
         self.assertEqual(record["tier_summary"], before["tier_summary"])
+        self.fetches.clear()
+        self.assertEqual(self.go(self.runner()), [])
+        self.assertEqual(self.fetches, [])
+
+    def test_word_tables_are_a_candidate_and_a_note_and_a_page_that_has_the_note_is_not_listed(self):
+        self.write("words", make_record(9, [native(1), native(2)], with_facts=False))
+        self.reader = lambda spec: fake_reader(spec, words_page=2)
+        self.go(self.runner())
+        first, second_page = self.read("words", 9)["files"][0]["pages"]
+        self.assertEqual(first["word_tables"], {POPPLER_WORDS: 0})
+        self.assertNotIn(POPPLER_WORDS, first["candidates"])
+        self.assertEqual(second_page["word_tables"], {POPPLER_WORDS: 1})
+        self.assertEqual(second_page["candidates"][POPPLER_WORDS], WORDS)
+        self.assertEqual(second_page["candidates"]["poppler"], native(2)["candidates"]["poppler"])
         self.fetches.clear()
         self.assertEqual(self.go(self.runner()), [])
         self.assertEqual(self.fetches, [])

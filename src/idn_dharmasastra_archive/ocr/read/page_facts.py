@@ -66,13 +66,14 @@ def page_sizes(pdfinfo: str) -> dict[int, str]:
     return {n: f"{float(w):.1f} {float(h):.1f} {rotation.get(n, '0')}" for n, (w, h) in sizes.items()}
 
 
-def parse_words(xhtml: str) -> dict[int, tuple[list[str], list[tuple[float, float, float, float]]]]:
-    """Per page of ``pdftotext -bbox-layout`` output, counted from 1 in the order of the file: the line strings
-    and the word boxes in points. An empty string starts a block."""
+def parse_words(xhtml: str) -> dict[int, tuple[list[str], list[tuple[float, float, float, float]], list[str]]]:
+    """Per page of ``pdftotext -bbox-layout`` output, counted from 1 in the order of the file: the line strings,
+    the word boxes in points and the words themselves, in the same order. An empty string starts a block."""
     pages = {}
     for number, part in enumerate(xhtml.split("</page>")[:-1], start=1):
         lines: list[str] = []
         boxes: list[tuple[float, float, float, float]] = []
+        texts: list[str] = []
         for block in BLOCK.split(part)[1:]:
             printed = []
             for line in re.split(r"<line\b", block)[1:]:
@@ -83,14 +84,15 @@ def parse_words(xhtml: str) -> dict[int, tuple[list[str], list[tuple[float, floa
                     for x0, y0, x1, y1, word in words:
                         pieces.append(f"{float(x0):.1f} {float(x1):.1f} {html.unescape(word)}")
                         boxes.append((float(x0), float(y0), float(x1), float(y1)))
+                        texts.append(html.unescape(word))
                     printed.append(" ".join(pieces))
             if printed:
                 lines += ["", *printed]
-        pages[number] = (lines, boxes)
+        pages[number] = (lines, boxes, texts)
     return pages
 
 
-def read_words(pdf: Path, first: int, last: int) -> dict[int, tuple[list[str], list[tuple[float, float, float, float]]]]:
+def read_words(pdf: Path, first: int, last: int) -> dict[int, tuple[list[str], list[tuple[float, float, float, float]], list[str]]]:
     """Words of pages ``first`` to ``last``, keyed by page number."""
     out = capture(["pdftotext", "-bbox-layout", "-f", str(first), "-l", str(last), str(pdf.resolve()), "-"], timeout=300)
     return {first + number - 1: value for number, value in parse_words(out).items()}
@@ -150,6 +152,9 @@ def find_rules(gray, dpi: int = DPI) -> dict[str, list[str]]:
 
     mask = (gray < RULE_INK).astype(np.uint8) * 255
     length, gap, thick = scaled(MIN_RULE, dpi, odd=True), scaled(RULE_GAP, dpi, odd=True), scaled(MAX_RULE_THICKNESS, dpi)
+    # a filled cell (the gray of a header) is thicker than any rule: take it out, or the rules at its edge are part of it
+    blob = np.ones((thick + 1, thick + 1), np.uint8)
+    mask[cv2.dilate(cv2.erode(mask, blob), blob) != 0] = 0
     back = 100 / dpi
     rules = {}
     for name, kernel, close in (("h", (length, 1), (gap, 1)), ("v", (1, length), (1, gap))):
@@ -163,7 +168,7 @@ def find_rules(gray, dpi: int = DPI) -> dict[str, list[str]]:
     return rules
 
 
-def page_facts(gray, size: str, words: tuple[list[str], list[tuple]] | None, indra_boxes: list[list[int]] | None,
+def page_facts(gray, size: str, words: tuple[list[str], list[tuple], list[str]] | None, indra_boxes: list[list[int]] | None,
                dpi: int = DPI) -> dict:
     """All facts of one page. ``gray`` is the page at ``dpi``, ``words`` its text layer as ``parse_words`` gives it,
     ``indra_boxes`` the ``[left, top, right, bottom]`` line boxes of its Indra reading at 300 DPI."""

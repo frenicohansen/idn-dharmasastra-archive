@@ -38,12 +38,13 @@ def facts(**changes):
 class TextLayerTests(unittest.TestCase):
     def test_lines_come_as_strings_with_block_breaks_and_word_boxes_in_points(self):
         pages = pf.parse_words(XHTML)
-        lines, boxes = pages[1]
+        lines, boxes, texts = pages[1]
         self.assertEqual(lines, ["", "50.0 62.0 72.0 100.5 Pasal 104.0 150.0 A&B", "64.0 76.0 72.0 120.0 dua",
                                  "", "700.0 710.0 72.0 90.0 3"])
         self.assertEqual(boxes[0], (72.0, 50.0, 100.55, 62.04))
         self.assertEqual(len(boxes), 4)
-        self.assertEqual(pages[2], ([], []))    # a page with no text layer has no words and no boxes
+        self.assertEqual(texts, ["Pasal", "A&B", "dua", "3"])
+        self.assertEqual(pages[2], ([], [], []))    # a page with no text layer has no words and no boxes
         self.assertEqual(pf.parse_words(""), {})
 
     def test_page_sizes_and_rotation_come_from_pdfinfo(self):
