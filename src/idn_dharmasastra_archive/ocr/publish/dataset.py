@@ -43,7 +43,7 @@ from idn_dharmasastra_archive import ocr
 from ... import facts as bpk
 from ..judge import file_owner, language, mixed
 from ..judge.native import load_packaged_native, total_bits
-from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine
+from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine, sound_scan
 from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
 from ..structure.heading_model import NUMBERED, HeadingModel, packaged, printed_number
@@ -218,7 +218,8 @@ def read_file(file: dict, writer: Writer, links: list[dict], in_structure: bool 
                            skipped=[(file["id"], n) in found for found in skipped],
                            unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing,
                            disputed=disputed)
-        quality = QUALITY.get(page["status"]) if source[n] else None
+        quality = "no_problem_found" if sound_scan(page) else QUALITY.get(page["status"])
+        quality = quality if source[n] else None
         out.append({
             "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
             "reader": READER.get(shown_engine(page), shown_engine(page)),

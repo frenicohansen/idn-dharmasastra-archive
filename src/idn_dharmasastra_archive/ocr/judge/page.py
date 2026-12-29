@@ -7,7 +7,7 @@ from collections import Counter
 
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
-from ..read.page_facts import KEY
+from ..read.page_facts import DPI as RULES_DPI, KEY
 from ..record import INDRA, MIXED, POPPLER, VLM, year_of
 from .digital_text import (active_script_reading, apply_script_verdict, cross_source_quality, script_doubts,
                            update_saved_script_gate)
@@ -20,6 +20,11 @@ UNVERIFIED_RASTER = 0.2   # one raster spans at least this much of both page axe
 SPARSE_RASTER = 0.1       # a smaller raster warrants review when very little native layout is visible
 SPARSE_LINES = 5
 VISUAL_INK = 0.007        # share of the inner page that is ink outside every text box: a chart, a seal or a photograph
+
+LETTERHEAD = 48           # cells of the ink grid (4 of 16 rows) at the top, where the state emblem stands
+STAMP_INK = 3             # an ink cell below them this full, outside every text box: a stamp over names and titles
+SOUND_SCORE = 0.35        # router score below which a queued page without other evidence against it is sound
+RULE_WIDTH, RULE_HEIGHT = 0.25, 0.1   # a ruling line this long, as a share of the page, belongs to a table
 
 
 def shown_engine(page: dict) -> str:
@@ -79,6 +84,34 @@ def drawn_visual(page: dict) -> bool:
     facts says nothing."""
     facts = page.get(KEY)
     return bool(facts) and facts["ink_out"] >= VISUAL_INK
+
+
+def stamped(page: dict) -> bool:
+    """A scanned page that carries much ink outside its text below the letterhead, as a stamp over a name does."""
+    facts = page.get(KEY)
+    return (page["selected_engine"] == INDRA and bool(facts)
+            and any(int(cell) >= STAMP_INK for cell in facts["ink"][LETTERHEAD:]))
+
+
+def sound_scan(page: dict) -> bool:
+    """A queued page of plain prose with nothing stored against its reading, so it needs no doubt for being queued.
+
+    Upright, no ink outside the text below the letterhead, no table and no long ruling line, a moderate router score,
+    and a second reading (a number the two readers dispute is a doubt of its own). Measured blind on 108 pages of 100
+    laws of 2022 and 2024: no misleading error."""
+    facts, score = page.get(KEY), (page.get("quality") or {}).get("score")
+    if (page["status"] != "tier3_queued" or page["selected_engine"] != INDRA or not page.get("second_reading")
+            or not facts or score is None or score >= SOUND_SCORE or drawn_visual(page)
+            or facts["ink"][LETTERHEAD:].strip("0") or page.get("ruled_tables")
+            or any(block.get("label") == "Table" for block in page["candidates"][INDRA].get("blocks") or ())):
+        return False
+    width, height, rotation = map(float, facts["size"].split())
+    if rotation in (90, 270):
+        width, height = height, width
+    points = 72 / RULES_DPI
+    return (0 < width <= height
+            and all(int(line.split()[2]) * points < RULE_WIDTH * width for line in facts["rules"]["h"])
+            and all(int(line.split()[3]) * points < RULE_HEIGHT * height for line in facts["rules"]["v"]))
 
 
 def native_page(page: dict, year: int) -> dict | None:
@@ -169,8 +202,8 @@ def clause_gaps(nodes: list[dict], text: str, marks) -> set[tuple[str, int]]:
         elif kind in ("ayat", *marks) and parent in article:
             article.add(node["id"])
             core = node["number"].casefold()
-            if core == "1" and kind == "angka" and parent in at_k and text[:node["start"]].rstrip()[-1:] in ";,":
-                found.add((node["file"], node["page"]))   # "k. ...;" and then "1.": the letter l read as a one
+            if core == "1" and kind == "angka" and parent in at_k and text[:node["start"]].rstrip()[-1:] != ":":
+                found.add((node["file"], node["page"]))   # "k. ..." and then "1." without a colon: the letter l read as a one
             if core == "k":
                 at_k.add(node["id"])
             place = ord(core) - 96 if core.isalpha() else int(re.match(r"\d+", core)[0])
@@ -208,8 +241,10 @@ def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[
             why.append(name)
     if unreadable:
         why.append("unreadable_number")
-    if page["status"] in ("needs_review", "tier3_queued"):
+    if page["status"] in ("needs_review", "tier3_queued") and not sound_scan(page):
         why.append("reader_check")
+    if page["status"] == "auto_accepted" and stamped(page):
+        why.append("ink_outside_the_text")
     if differing:   # two readers read other numbers on a line; neither reading is changed
         why.append("two_readers_disagree_on_a_number")
     if disputed:

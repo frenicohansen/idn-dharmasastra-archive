@@ -64,7 +64,7 @@ class TextLayer(unittest.TestCase):
         body = "Rincian untuk lampiran " * 12
         page = digital(1, body)
         clear, _ = build(page)
-        page["pdf_facts_v1"] = {"ink_all": 0.02, "ink_layer": 0.018, "ink_out": 0.018}
+        page["pdf_facts_v1"] = {"ink_all": 0.02, "ink_layer": 0.018, "ink_out": 0.018, "ink": "0" * 192}
         doubtful, evidence = build(page)
         self.assertEqual(clear["text"], doubtful["text"])
         self.assertEqual(clear["structure"], doubtful["structure"])
@@ -77,7 +77,7 @@ class TextLayer(unittest.TestCase):
         before, evidence = build(page)
         self.assertEqual("doubtful", evidence[0]["quality"])
         self.assertIn("image_body_unverified", evidence[0]["doubts"])
-        page["pdf_facts_v1"] = {"ink_all": 0.004, "ink_layer": 0.0, "ink_out": 0.0}
+        page["pdf_facts_v1"] = {"ink_all": 0.004, "ink_layer": 0.0, "ink_out": 0.0, "ink": "0" * 192}
         after, evidence = build(page)
         self.assertEqual("no_problem_found", evidence[0]["quality"])
         self.assertEqual(before["text"], after["text"])
@@ -389,7 +389,7 @@ class Scan(unittest.TestCase):
 
     def test_ocr_only_clears_the_image_body_doubt_when_it_covers_the_ink(self):
         page = scanned(1, [plain([("Rincian lampiran.", 100, 200, 900)])])
-        page["pdf_facts_v1"] = {"ink_all": 0.024, "ink_layer": 0.020, "ink_out": 0.012}
+        page["pdf_facts_v1"] = {"ink_all": 0.024, "ink_layer": 0.020, "ink_out": 0.012, "ink": "0" * 192}
         before, evidence = build(page)
         self.assertIn("image_body_partly_unread", evidence[0]["doubts"])
         self.assertEqual("doubtful", evidence[0]["quality"])
