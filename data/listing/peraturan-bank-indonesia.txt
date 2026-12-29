@@ -441,92 +441,92 @@
 /Details/137774/peraturan-bi-no-810pbi2006
 /Details/137958/peraturan-bi-no-88pbi2006
 /Details/137879/peraturan-bi-no-85pbi2006
-/Details/137957/peraturan-bi-no-87pbi2006 invalid-id
-/Details/137967/peraturan-bi-no-826pbi2006 invalid-id
-/Details/137964/peraturan-bi-no-816pbi2006 invalid-id
-/Details/137959/peraturan-bi-no-811pbi2006 invalid-id
-/Details/137970/peraturan-bi-no-830pbi2006 invalid-id
-/Details/137965/peraturan-bi-no-818pbi2006 invalid-id
-/Details/137966/peraturan-bi-no-822pbi2006 invalid-id
-/Details/137963/peraturan-bi-no-815pbi2006 invalid-id
-/Details/137433/peraturan-bi-no-823pbi2006 invalid-id
-/Details/137969/peraturan-bi-no-828pbi2006 invalid-id
-/Details/137826/peraturan-bi-no-83pbi2006 invalid-id
-/Details/137780/peraturan-bi-no-82pbi2006 invalid-id
-/Details/137783/peraturan-bi-no-89pbi2006 invalid-id
-/Details/137962/peraturan-bi-no-814pbi2006 invalid-id
-/Details/137705/peraturan-bi-no-84pbi2006 invalid-id
-/Details/137763/peraturan-bi-no-724pbi2005 invalid-id
-/Details/138003/peraturan-bi-no-744pbi2005 invalid-id
-/Details/137697/peraturan-bi-no-734pbi2005 invalid-id
-/Details/137941/peraturan-bi-no-715pbi2005 invalid-id
-/Details/137985/peraturan-bi-no-728pbi2005 invalid-id
-/Details/137983/peraturan-bi-no-720pbi2005 invalid-id
-/Details/137977/peraturan-bi-no-75pbi2005 invalid-id
-/Details/137935/peraturan-bi-no-726pbi2005 invalid-id
-/Details/137976/peraturan-bi-no-74pbi2005 invalid-id
-/Details/137868/peraturan-bi-no-721pbi2005 invalid-id
-/Details/138004/peraturan-bi-no-745pbi2005 invalid-id
-/Details/137698/peraturan-bi-no-738pbi2005 invalid-id
-/Details/137870/peraturan-bi-no-713pbi2005 invalid-id
-/Details/137390/peraturan-bi-no-742pbi2005 invalid-id
-/Details/137396/peraturan-bi-no-736pbi2005 invalid-id
-/Details/137873/peraturan-bi-no-729pbi2005 invalid-id
-/Details/138005/peraturan-bi-no-747pbi2005 invalid-id
-/Details/137878/peraturan-bi-no-77pbi2005 invalid-id
-/Details/138006/peraturan-bi-no-750pbi2005 invalid-id
-/Details/137782/peraturan-bi-no-725pbi2005 invalid-id
-/Details/136915/peraturan-bi-no-748pbi2005-tahun-2005 invalid-id
-/Details/137872/peraturan-bi-no-749pbi2005 invalid-id
-/Details/137980/peraturan-bi-no-711pbi2005 invalid-id
-/Details/136865/peraturan-bi-no-731pbi2005 invalid-id
-/Details/137827/peraturan-bi-no-752pbi2005 invalid-id
-/Details/136901/peraturan-bi-no-737pbi2005-tahun-2005 invalid-id
-/Details/136891/peraturan-bi-no-718pbi2005-tahun-2005 invalid-id
-/Details/137937/peraturan-bi-no-719pbi2005 invalid-id
-/Details/137978/peraturan-bi-no-76pbi2005 invalid-id
-/Details/137777/peraturan-bi-no-723pbi2005 invalid-id
-/Details/137981/peraturan-bi-no-716pbi2005 invalid-id
-/Details/137975/peraturan-bi-no-73pbi2005 invalid-id
-/Details/137781/peraturan-bi-no-72pbi2005 invalid-id
-/Details/137994/peraturan-bi-no-732pbi2005 invalid-id
-/Details/137745/peraturan-bi-no-730pbi2005 invalid-id
-/Details/138002/peraturan-bi-no-743pbi2005 invalid-id
-/Details/137938/peraturan-bi-no-710pbi2005 invalid-id
-/Details/137767/peraturan-bi-no-735pbi2005 invalid-id
-/Details/137979/peraturan-bi-no-79pbi2005 invalid-id
-/Details/137984/peraturan-bi-no-727pbi2005 invalid-id
-/Details/137942/peraturan-bi-no-78pbi2005 invalid-id
-/Details/137996/peraturan-bi-no-733pbi2005 invalid-id
-/Details/137369/peraturan-bi-no-714pbi2005-tahun-2005 invalid-id
-/Details/137939/peraturan-bi-no-712pbi2005 invalid-id
-/Details/136586/peraturan-bi-no-71pbi2005-tahun-2005 invalid-id
-/Details/137940/peraturan-bi-no-746pbi2005 invalid-id
-/Details/137982/peraturan-bi-no-717pbi2005 invalid-id
-/Details/137711/peraturan-bi-no-740pbi2005 invalid-id
-/Details/137997/peraturan-bi-no-739pbi2005 invalid-id
-/Details/137998/peraturan-bi-no-741pbi2005 invalid-id
-/Details/138007/peraturan-bi-no-751pbi2005 invalid-id
-/Details/137867/peraturan-bi-no-722pbi2005 invalid-id
-/Details/138050/peraturan-bi-no-626pbi2004 invalid-id
-/Details/137741/peraturan-bi-no-64pbi2004 invalid-id
-/Details/137699/peraturan-bi-no-69pbi2004 invalid-id
-/Details/137432/peraturan-bi-no-621pbi2004 invalid-id
-/Details/137768/peraturan-bi-no-624pbi2004 invalid-id
-/Details/138022/peraturan-bi-no-67pbi2004 invalid-id
-/Details/138052/peraturan-bi-no-630pbi2004 invalid-id
-/Details/138025/peraturan-bi-no-618pbi2004 invalid-id
-/Details/138023/peraturan-bi-no-611pbi2004 invalid-id
-/Details/137743/peraturan-bi-no-65pbi2004 invalid-id
-/Details/137833/peraturan-bi-no-613pbi2004 invalid-id
-/Details/138026/peraturan-bi-no-619pbi2004 invalid-id
-/Details/138021/peraturan-bi-no-66pbi2004 invalid-id
-/Details/137778/peraturan-bi-no-617pbi2004 invalid-id
-/Details/136900/peraturan-bi-no-620pbi2004-tahun-2004 invalid-id
-/Details/137634/peraturan-bi-no-623pbi2004 invalid-id
-/Details/138030/peraturan-bi-no-625pbi2004 invalid-id
-/Details/138020/peraturan-bi-no-63pbi2004 invalid-id
-/Details/137709/peraturan-bi-no-610pbi2004 invalid-id
+/Details/137957/peraturan-bi-no-87pbi2006
+/Details/137967/peraturan-bi-no-826pbi2006
+/Details/137964/peraturan-bi-no-816pbi2006
+/Details/137959/peraturan-bi-no-811pbi2006
+/Details/137970/peraturan-bi-no-830pbi2006
+/Details/137965/peraturan-bi-no-818pbi2006
+/Details/137966/peraturan-bi-no-822pbi2006
+/Details/137963/peraturan-bi-no-815pbi2006
+/Details/137433/peraturan-bi-no-823pbi2006
+/Details/137969/peraturan-bi-no-828pbi2006
+/Details/137826/peraturan-bi-no-83pbi2006
+/Details/137780/peraturan-bi-no-82pbi2006
+/Details/137783/peraturan-bi-no-89pbi2006
+/Details/137962/peraturan-bi-no-814pbi2006
+/Details/137705/peraturan-bi-no-84pbi2006
+/Details/137763/peraturan-bi-no-724pbi2005
+/Details/138003/peraturan-bi-no-744pbi2005
+/Details/137697/peraturan-bi-no-734pbi2005
+/Details/137941/peraturan-bi-no-715pbi2005
+/Details/137985/peraturan-bi-no-728pbi2005
+/Details/137983/peraturan-bi-no-720pbi2005
+/Details/137977/peraturan-bi-no-75pbi2005
+/Details/137935/peraturan-bi-no-726pbi2005
+/Details/137976/peraturan-bi-no-74pbi2005
+/Details/137868/peraturan-bi-no-721pbi2005
+/Details/138004/peraturan-bi-no-745pbi2005
+/Details/137698/peraturan-bi-no-738pbi2005
+/Details/137870/peraturan-bi-no-713pbi2005
+/Details/137390/peraturan-bi-no-742pbi2005
+/Details/137396/peraturan-bi-no-736pbi2005
+/Details/137873/peraturan-bi-no-729pbi2005
+/Details/138005/peraturan-bi-no-747pbi2005
+/Details/137878/peraturan-bi-no-77pbi2005
+/Details/138006/peraturan-bi-no-750pbi2005
+/Details/137782/peraturan-bi-no-725pbi2005
+/Details/136915/peraturan-bi-no-748pbi2005-tahun-2005
+/Details/137872/peraturan-bi-no-749pbi2005
+/Details/137980/peraturan-bi-no-711pbi2005
+/Details/136865/peraturan-bi-no-731pbi2005
+/Details/137827/peraturan-bi-no-752pbi2005
+/Details/136901/peraturan-bi-no-737pbi2005-tahun-2005
+/Details/136891/peraturan-bi-no-718pbi2005-tahun-2005
+/Details/137937/peraturan-bi-no-719pbi2005
+/Details/137978/peraturan-bi-no-76pbi2005
+/Details/137777/peraturan-bi-no-723pbi2005
+/Details/137981/peraturan-bi-no-716pbi2005
+/Details/137975/peraturan-bi-no-73pbi2005
+/Details/137781/peraturan-bi-no-72pbi2005
+/Details/137994/peraturan-bi-no-732pbi2005
+/Details/137745/peraturan-bi-no-730pbi2005
+/Details/138002/peraturan-bi-no-743pbi2005
+/Details/137938/peraturan-bi-no-710pbi2005
+/Details/137767/peraturan-bi-no-735pbi2005
+/Details/137979/peraturan-bi-no-79pbi2005
+/Details/137984/peraturan-bi-no-727pbi2005
+/Details/137942/peraturan-bi-no-78pbi2005
+/Details/137996/peraturan-bi-no-733pbi2005
+/Details/137369/peraturan-bi-no-714pbi2005-tahun-2005
+/Details/137939/peraturan-bi-no-712pbi2005
+/Details/136586/peraturan-bi-no-71pbi2005-tahun-2005
+/Details/137940/peraturan-bi-no-746pbi2005
+/Details/137982/peraturan-bi-no-717pbi2005
+/Details/137711/peraturan-bi-no-740pbi2005
+/Details/137997/peraturan-bi-no-739pbi2005
+/Details/137998/peraturan-bi-no-741pbi2005
+/Details/138007/peraturan-bi-no-751pbi2005
+/Details/137867/peraturan-bi-no-722pbi2005
+/Details/138050/peraturan-bi-no-626pbi2004
+/Details/137741/peraturan-bi-no-64pbi2004
+/Details/137699/peraturan-bi-no-69pbi2004
+/Details/137432/peraturan-bi-no-621pbi2004
+/Details/137768/peraturan-bi-no-624pbi2004
+/Details/138022/peraturan-bi-no-67pbi2004
+/Details/138052/peraturan-bi-no-630pbi2004
+/Details/138025/peraturan-bi-no-618pbi2004
+/Details/138023/peraturan-bi-no-611pbi2004
+/Details/137743/peraturan-bi-no-65pbi2004
+/Details/137833/peraturan-bi-no-613pbi2004
+/Details/138026/peraturan-bi-no-619pbi2004
+/Details/138021/peraturan-bi-no-66pbi2004
+/Details/137778/peraturan-bi-no-617pbi2004
+/Details/136900/peraturan-bi-no-620pbi2004-tahun-2004
+/Details/137634/peraturan-bi-no-623pbi2004
+/Details/138030/peraturan-bi-no-625pbi2004
+/Details/138020/peraturan-bi-no-63pbi2004
+/Details/137709/peraturan-bi-no-610pbi2004
 /Details/138024/peraturan-bi-no-612pbi2004 invalid-id
 /Details/136913/peraturan-bi-no-616pbi2004-tahun-2004 invalid-id
 /Details/137874/peraturan-bi-no-615pbi2004 invalid-id
