@@ -43,8 +43,8 @@ class Tree(unittest.TestCase):
 
 class SelectionTests(Tree):
     def test_order_and_exclusions(self):
-        write_mapping(self.mapping, "perda", 1999, 1, 1)       # live runner's
-        write_mapping(self.mapping, "perda", 2000, 2, 2)       # live runner's
+        write_mapping(self.mapping, "perda", 1999, 1, 1)
+        write_mapping(self.mapping, "perda", 2000, 2, 2)
         write_mapping(self.mapping, "perda", 2001, 3, 3)
         write_mapping(self.mapping, "peraturan-menteri-x", 2022, 4, 4)
         write_mapping(self.mapping, "uu", 2019, 5, 5)
@@ -66,7 +66,17 @@ class SelectionTests(Tree):
         self.assertEqual(list(chosen), ["perpres", "uu", "pp", "peraturan-menteri-x", "perda"])
         self.assertEqual([reg.bpk_id for reg in chosen["perpres"]], [7, 6])  # newest year first
         self.assertEqual([reg.bpk_id for reg in chosen["pp"]], [10])
-        self.assertEqual([reg.bpk_id for reg in chosen["perda"]], [3])
+        self.assertEqual([reg.bpk_id for reg in chosen["perda"]], [3, 2, 1])  # newest year first
+
+    def test_perda_converted_by_the_old_backlog_is_not_planned_again(self):
+        for number, year in enumerate((1999, 2000, 2001), 1):
+            write_mapping(self.mapping, "perda", year, number, number)
+        write_ledger(self.base / "dharmasastra-out/perda-historical/batch-001", 1)
+        index, held = run.build_index(self.mapping, set())
+        recorded = set(run.scan_records(self.base / "dharmasastra-out"))
+        self.assertEqual(recorded, {1})
+        chosen = run.candidates(index, recorded, held)
+        self.assertEqual([reg.bpk_id for reg in chosen["perda"]], [3, 2])
 
     def test_multi_file_regulation_is_one_entry_with_summed_size(self):
         first = write_mapping(self.mapping, "pp", 2010, 1, 5, size=100)

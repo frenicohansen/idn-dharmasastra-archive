@@ -50,7 +50,6 @@ EXIT_NETWORK = 75
 NATIONAL = ("perpres", "keputusan-presiden-keppres", "instruksi-presiden-inpres", "undang-undang-darurat",
             "uu", "pp", "perppu")
 REGIONAL = ("perda", "qanun", "pergub", "perbup")
-LIVE_PERDA_MAX_YEAR = 2000
 RECORD_STEM = re.compile(r"(\d+)\.json")
 
 
@@ -195,8 +194,6 @@ def candidates(index: dict[int, Regulation], recorded: set[int], held: set[int])
     chosen: dict[str, list[Regulation]] = defaultdict(list)
     for reg in index.values():
         if reg.bpk_id in recorded or reg.bpk_id in held:
-            continue
-        if reg.jenis == "perda" and reg.year <= LIVE_PERDA_MAX_YEAR:
             continue
         chosen[reg.jenis].append(reg)
     return {jenis: sorted(chosen[jenis], key=lambda reg: (-reg.year, reg.path))
