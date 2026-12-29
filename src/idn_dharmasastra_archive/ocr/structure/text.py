@@ -38,6 +38,12 @@ AMOUNTS = re.compile(r"(?:(?<!\S)\d{1,3}(?:\.\d{3})+(?:,\d+)?(?:\s+|$)){2}")   #
 DOTTED = re.compile(r"(?:…|\s\.|\.\s?\.)\s*$")   # "Pasal 5 ...", the way a catchword ends
 SMALL = re.compile(r"\W*\w{0,3}\W*")   # a list mark, a colon, a stray sign: not a column of its own
 KIND = {".a": "huruf", ".1": "angka", ")a": "huruf-kurung", ")1": "angka-kurung"}
+# "Menimbang : a. bahwa", "Mengingat pula :": the left column of the opening, one or two words, the first in
+# capitals, and a colon. The word is not read; the colon and the place make the label.
+LABEL = re.compile(r"([^\W\d_]+(?: [^\W\d_]+)?)\s*:(?:\s*[:;.])*\s*")   # "Menimbang : : a.": a sign read twice
+BARE = re.compile(r"([a-z]|\d{1,2}) (?=\S)")   # a list mark whose sign was lost: "d bahwa"
+OPENING = 5   # pages an opening may run over before the first heading
+BLOCK = "pembuka"   # a labelled block of the opening; its level puts it under the file and over its items
 WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 UNSPACED = {"CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC"}   # Unicode names of scripts without word spaces
 SAME_ROW = 0.5     # centres closer than this many line heights share a printed line
@@ -105,13 +111,15 @@ def misread_article(text: str, expected: int, next_article: int | None) -> tuple
 class Line:
     """One printed line, or one whole table (``table`` holds its block)."""
 
-    __slots__ = ("block", "gap", "label", "page", "pre", "raw", "table", "text", "x0", "x1", "y0", "y1")
+    __slots__ = ("block", "gap", "hang", "label", "last", "page", "pre", "raw", "table", "text", "x0", "x1", "y0", "y1")
 
     def __init__(self, text, x0, y0, x1, y1, page, block=0, label="Text", table=None):
         self.raw, self.text = text, squash(text)
         self.x0, self.y0, self.x1, self.y1 = x0, y0, x1, y1
         self.page, self.block, self.label, self.table = page, block, label, table
         self.gap, self.pre = 0, False
+        self.hang = None   # where the second line of the paragraph it opens starts, on the same page
+        self.last = None   # the last line of the paragraph it opens
 
     @property
     def height(self):
@@ -746,6 +754,9 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
                 elif not (script(text[-1:]) in UNSPACED and script(l.text[:1]) in UNSPACED):
                     text += " "
                 segments[-1] = page, text
+                if len(segments) == 1 and out[-1][2].page == n:
+                    out[-1][2].hang = l.x0
+                out[-1][2].last = l
                 segments.append((n, l.text))
             else:
                 out.append([("h", *found) if found else "centred" if centred else "p", [(n, l.text)], l])
@@ -763,15 +774,222 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
 
 # --- structure ---------------------------------------------------------------------------------------------------
 
+def item(mark: str) -> tuple[str, str]:
+    """The type and number of a list mark: "(2)" is ayat 2, "b." and "b" huruf b, "3)" angka-kurung 3."""
+    label = solid(mark)
+    core = label.strip("().")
+    if label[0] == "(" and core[0].isdigit():
+        return "ayat", core
+    sign = label[-1] if not label[-1].isalnum() else "."   # a mark whose sign was lost is read as the usual one
+    return KIND[sign + ("1" if core.isdigit() else "a")], core
+
+
+def follows(before: str, after: str) -> bool:
+    """Is ``after`` the number that comes next: "b" after "a", "3" after "2"?"""
+    a, b = before.casefold(), after.casefold()
+    if a.isdigit() and b.isdigit():
+        return int(b) == int(a) + 1
+    return len(a) == len(b) == 1 and a.isalpha() and b.isalpha() and ord(b) == ord(a) + 1
+
+
+def place(number: str) -> int:
+    """Where a mark stands in its list: "c" is 3, "12a" 12."""
+    return ord(number) - 96 if number.isalpha() else int(re.match(r"\d+", number)[0])
+
+
+def column(line: Line) -> float:
+    """How far apart two marks may stand and still share a column: a text layer counts characters."""
+    return 1.5 if line.height == 1 else 0.75 * line.height
+
+
+def opening(found: list[list]) -> dict[int, list[tuple]]:
+    """The labelled blocks of the opening of a file, before its first heading, from the print's own form.
+
+    A block opens with a row at the left edge of the opening that starts with a label and a colon
+    ("Menimbang : a. bahwa ..."); its items hang beside it. A label whose colon was misread or lost counts when it
+    is one word alone on its row, not in capitals, when its text hangs at a column of its own (a word in capitals
+    there is a title that runs over two lines), or when the first mark of a list stands behind it and the next mark
+    follows it ("Mengingat • 1. ...", then "2."). A row is a paragraph, or a printed line of a layout block
+    (``pre``), where no other rule finds the marks. A printed line at the left edge that holds only a label and its
+    colon ("Mengingat :") opens a block also at the end of the paragraph it was joined to; one in the middle, away
+    from the paragraph's column ("Memutuskan :"), closes the block there.
+
+    A block closes at anything but such a row, at a row in the middle of the opening ("Dengan persetujuan ...")
+    unless it stands where the block's text or marks do (a mark lost: "d bahwa", a title over two lines), and at a
+    row that stands at the label's column again. The first row under a label alone on its line ("Menimbang:",
+    "Menetapkan :", "Kedua : Menetapkan :") is its text wherever it stands, and only a colon makes it a label. A
+    list that goes on after such a row (the rest of a letterhead) keeps its block open. A row that starts with the
+    next letter or number of an open list without its sign ("d bahwa" after "c."), or of a list that goes on behind
+    the label ("Menimbang a bahwa", then "b."), is its item. A mark that starts no list, follows none of its kind
+    in the block or before it, is not followed by the next one and looks cut from the line before (a number in
+    brackets past 9 or after a line that ends in a word: "Nomor / 23)", "ayat / (2)") is no item. A label whose text starts with
+    a number is none ("NOMOR : 17 TAHUN 1990").
+
+    Returns, by paragraph, what its rows hold: ("close", row, offset), ("block", row, offset, label) and
+    ("item", row, offset, mark, line or None), with offsets into a printed line of the paragraph or layout block.
+    A paragraph with an empty list holds a mark that is no item."""
+    head = next((at for at, (kind, _, _) in enumerate(found) if isinstance(kind, tuple)), None)
+    if head is None or found[head][1][0][0] > found[0][1][0][0] + OPENING:
+        return {}   # no heading follows soon: an annex or a treaty without the six headings, not an opening
+    rows = []   # paragraph, row, kind, text, where its words start, line
+    for at, (kind, segments, line) in enumerate(found[:head]):
+        if kind == "pre":
+            for row, (page, raw) in enumerate(segments):
+                indent = len(raw) - len(raw.lstrip())
+                rows.append((at, row, kind, raw, indent, Line(raw, indent, 0, len(raw.rstrip()), 1, page)))
+        else:
+            rows.append((at, 0, kind, segments[0][1], 0, line))
+            if kind == "p" and line.last:   # its last printed line, which may belong to the next row
+                raw = segments[-1][1]
+                rows.append((at, len(segments) - 1, "last", raw, len(raw) - len(raw.lstrip()), line.last))
+    edges = defaultdict(list)
+    for _, _, kind, _, _, line in rows:
+        if kind in ("p", "centred", "pre"):
+            edges[line.page].append(line)
+    edge = {n: (min(l.x0 for l in lines), max(l.x1 for l in lines)) for n, lines in edges.items()}
+    marks = [MARK.match(text, base) if kind in ("p", "pre") else None for _, _, kind, text, base, _ in rows]
+    events, label, last, closing, hung = defaultdict(list), None, {}, None, None   # hung: where its text stands
+    loose = set()   # the kinds of list outside the blocks
+
+    def is_item(index: int, kind: str, number: str, seen) -> bool:
+        """Is the mark of row ``index`` an item: of a kind ``seen`` before, the first of a list, followed by the next
+        mark of its kind, or at least no number cut from the line before ("Nomor / 23)", "ayat / (2)")?"""
+        after = next((m for m in marks[index + 1:] if m), None)
+        if kind in seen or place(number) == 1 or after and item(after[1])[0] == kind and follows(number, item(after[1])[1]):
+            return True
+        before = found[rows[index - 1][0]][1][-1][1].rstrip() if index else ""
+        return kind not in ("ayat", "angka-kurung", "huruf-kurung") or not (place(number) > 9 or before[-1:].isalnum())
+
+    for index, (at, row, kind, text, base, line) in enumerate(rows):
+        mark = marks[index]
+        left, right = edge.get(getattr(line, "page", None), (0, 0))
+        if kind == "last":
+            if line.x0 <= left + 0.1 * (right - left) and (alone := LABEL.fullmatch(text.strip())) \
+                    and alone[1][0].isupper():   # "Mengingat :" alone on its line
+                if closing:
+                    events[closing[0]].append(("close", *closing[1:]))
+                events[at].append(("block", row, base, alone[1]))
+                last, closing, label, hung = {}, None, (line, True), None
+            elif label and not closing and is_centred(line, left, right) and found[at][2].hang is not None \
+                    and abs(line.x0 - found[at][2].hang) > column(line):   # "Memutuskan :" in the middle
+                closing = at, row, base
+            continue
+        if kind in ("p", "pre") and not mark and line.x0 <= left + 0.1 * (right - left):
+            name, behind = None, None
+            if (printed := LABEL.match(text, base)) and printed[1][0].isupper() and (
+                    not text[printed.end():][:1].isdigit() or MARK.match(text, printed.end())):   # not "NOMOR : 17 TAHUN"
+                name, behind = printed[1], printed.end()
+            elif label and label[1]:
+                pass   # the text under a label alone on its line
+            elif WORD.fullmatch(lone := text[base:].strip()) and lone[0].isupper() and not lone.isupper():
+                name, behind = lone, len(text)   # "Menetapkan" alone on its line, its colon lost
+            elif (word := re.compile(r"([^\W\d_]+) ?[^\w\s]? ").match(text, base)) and word[1][0].isupper():
+                inner, after = MARK.match(text, word.end()), next((m for m in marks[index + 1:] if m), None)
+                listed = inner and after and item(inner[1])[1] in ("a", "1") and item(after[1])[0] == item(inner[1])[0] \
+                    and follows(item(inner[1])[1], item(after[1])[1])
+                if listed or not word[1].isupper() and line.hang is not None and line.hang - line.x0 >= 0.15 * (right - left):
+                    name, behind = word[1], word.end()
+            if name:
+                if closing:
+                    events[closing[0]].append(("close", *closing[1:]))
+                events[at].append(("block", row, base, name))
+                last, closing, label = {}, None, (line, behind == len(text) or bool(LABEL.fullmatch(text, behind)))
+                # where its text hangs: where its next line starts, or behind the label in a layout block's characters
+                hung = (line.page, line.hang) if line.hang is not None else (line.page, line.x0 + behind - base) \
+                    if kind == "pre" else None
+                after = next((m for m in marks[index + 1:] if m), None)
+                if (inner := MARK.match(text, behind)) or (bare := BARE.match(text, behind)) and after and (
+                        item(after[1])[0] == item(bare[1])[0] and follows(item(bare[1])[1], item(after[1])[1])):
+                    inner = inner or bare   # "Menimbang a bahwa", then "b.": its sign lost
+                    events[at].append(("item", row, behind, inner[1], None))
+                    last = dict([item(inner[1])])
+                continue
+        if label is None:
+            if mark:
+                kind_of, number = item(mark[1])
+                if is_item(index, kind_of, number, loose):
+                    loose.add(kind_of)
+                else:
+                    events.setdefault(at, [])   # a number cut from the title's line before ("No. / 611)") is no item
+            continue
+        start, alone = label
+        label = start, False   # only the first row under a label alone on its line stands at its column
+        if not mark and kind in ("p", "pre", "centred") and (bare := BARE.match(text, base)) and (
+                (read := item(bare[1]))[0] in last and follows(last[read[0]], read[1])):
+            mark = bare   # "d bahwa" after "c.": its dot was lost
+        if mark:
+            kind_of, number = item(mark[1])
+            if closing and not (kind_of in last and 0 < place(number) - place(last[kind_of]) <= 3):
+                events[closing[0]].append(("close", *closing[1:]))
+                closing = label = None   # the block ended where it was closed: this list is not its own
+                continue
+            closing = None   # it goes on after a line between ("PR", the rest of a letterhead), a mark or two misread
+            if is_item(index, kind_of, number, last):
+                events[at].append(("item", row, mark.start(), mark[1], line))
+                last[kind_of], hung = number, (line.page, line.x0)
+            else:
+                events.setdefault(at, [])   # nothing: the mark is no item
+        elif not closing:
+            at_marks = hung and hung[0] == line.page and abs(hung[1] - line.x0) <= column(line)
+            middle = (kind == "centred" or is_centred(line, left, right)) and not at_marks
+            at_label = line.page == start.page and line.x0 <= start.x0 + column(start)
+            if kind not in ("p", "pre", "centred") or not alone and (middle or at_label):
+                closing = at, row, base
+    if closing:
+        events[closing[0]].append(("close", *closing[1:]))
+    return dict(events)
+
+
+def place_item(stack: list[dict], node: dict) -> list[dict]:
+    """The open nodes left once list item ``node`` has closed the items it ends; the last one is its parent.
+
+    A mark that follows an open mark of its kind ("c" after "b", also over an amended article in between) is its
+    sibling. Then the column decides, where both marks were measured on one page: a mark at the column of the last
+    open marks is their sibling whatever its kind ("k." and then "1.", an "l" misread), and the mark after it in
+    the other list ("m.") is its sibling too; one further right is a child. In a block of the opening a list that starts again at its first number is a child of the item before.
+    Without these the type decides: a mark of an open kind closes that one, else it is a child."""
+    kind, number = node["type"], node["number"]
+    for at in range(len(stack) - 1, -1, -1):
+        if stack[at]["type"] == kind and follows(stack[at]["number"], number):
+            return stack[:at]
+        took = stack[at].get("took")   # "m." after "k." and the "1." that stands in for "l."
+        if took and took[0] == kind and took[1].isalpha() == number.isalpha() and place(number) - place(took[1]) == 2:
+            return stack[:at]
+    base = len(stack)
+    while base and stack[base - 1]["level"] == 6:
+        base -= 1
+    if node.get("x") is not None:
+        for at in range(len(stack) - 1, base - 1, -1):
+            other = stack[at]
+            if other.get("x") is None or other["page"] != node["page"]:
+                break
+            if abs(other["x"] - node["x"]) <= node["column"]:
+                if other["type"] != kind:
+                    node["took"] = other["type"], other["number"]   # the place of the next mark of that list
+                return stack[:at]
+            if other["x"] < node["x"]:
+                return stack[:at + 1]
+        else:
+            return stack[:base]
+    if number in ("a", "1") and any(s["type"] == BLOCK for s in stack):
+        return stack
+    if kind in [s["type"] for s in stack]:
+        while stack.pop()["type"] != kind:
+            pass
+    return stack
+
+
 def tree(nodes: list[dict], end: int) -> list[dict]:
-    """Give every node a parent, an end and an id shaped like a citation."""
+    """Give every node a parent, an end and an id shaped like a citation.
+
+    A block of the opening ends at its ``until`` when the next paragraph does not belong to it, and so do its items."""
     stack, used = [], Counter()
     for node in nodes:
         level, kind = node["level"], node["type"]
+        if (ended := next((at for at, s in enumerate(stack) if s.get("until", end) <= node["start"]), None)) is not None:
+            stack = stack[:ended]   # a block of the opening that the paragraphs before have closed
         if level == 6:
-            if kind in [s["type"] for s in stack]:
-                while stack.pop()["type"] != kind:
-                    pass
+            stack = place_item(stack, node)
         elif kind == "pasal":
             roman = not node["number"][:1].isdigit()
             kept = []   # an amended article stands inside the point of Pasal I that amends it
@@ -785,6 +1003,8 @@ def tree(nodes: list[dict], end: int) -> list[dict]:
             stack = kept
         else:
             stack = [s for s in stack if s["level"] < level]
+        if level < 6:   # a heading ends the opening
+            stack = [s for s in stack if s["type"] != BLOCK]
         parent = stack[-1] if stack else None
         if kind == "file":
             ident = node["label"]
@@ -792,7 +1012,7 @@ def tree(nodes: list[dict], end: int) -> list[dict]:
             anchor = parent
             if kind == "pasal":   # articles are numbered through the whole law, so their id skips the chapter
                 anchor = next((s for s in reversed(stack) if s["type"] not in ("bab", "bagian", "paragraf")), None)
-            number = re.sub(r"\W+", "-", node.get("number", "")).strip("-")
+            number = re.sub(r"\W+", "-", node["label"] if kind == BLOCK else node.get("number", "")).strip("-")
             ident = f"{anchor['id'] if anchor else ''}/{kind}" + (f"-{number}" if number else "")
         used[ident] += 1
         node["id"] = ident if used[ident] == 1 else f"{ident}~{used[ident]}"
@@ -806,6 +1026,10 @@ def tree(nodes: list[dict], end: int) -> list[dict]:
         open_nodes.append(node)
     for node in open_nodes:
         node["end"] = end
+    ends = {}
+    for node in nodes:
+        node["end"] = min(node["end"], node.get("until", end), ends.get(node["parent"], end))
+        ends[node["id"]] = node["end"]
     keys = ("id", "parent", "type", "label", "number", "title", "file", "page", "start", "end")
     return [{k: node[k] for k in keys if node.get(k) not in (None, "")} for node in nodes]
 
