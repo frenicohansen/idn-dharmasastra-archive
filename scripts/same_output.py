@@ -59,8 +59,9 @@ REASONS = ("no_reading", "another_law_printed_before_this_one", "number_and_year
 ROUTES = ("accept_native", "accept_local_ocr", "escalate_hard_page", "review_office")
 GROUPS = {"routing": ("routing",), "export": ("export", "search"), "dataset": ("dataset", "outline"),
           "merging": ("merging",), "apply": ("apply",), "evaluation": ("evaluation",), "plan": ("plan", "status"),
-          "ocr": ("ocr-local", "ocr-guided", "ocr-pass")}
-DEFAULT = set(GROUPS) - {"ocr"}   # the slow ocr group, which reads PDFs with Indra, runs only with --with-ocr
+          "ocr-local": ("ocr-local",), "ocr-guided": ("ocr-guided",), "ocr-pass": ("ocr-pass",)}
+OCR = {"ocr-local", "ocr-guided", "ocr-pass"}   # the slow groups, which read PDFs with Indra, run only with --with-ocr
+DEFAULT = set(GROUPS) - OCR
 TARGETS = {
     "tier1_only", "mixed_1_2_queued", "escalate_hard_page",
     "vlm_agree", "vlm_needs_review", "vlm_reject_fallback_to_ocr", "loop_stopped", "token_cap_reached",
@@ -436,15 +437,15 @@ def freeze(archive, manifest, paths, made=None):
     print(f"{len(listing['records'])} records. Uncovered: {', '.join(listing['uncovered'])}")
 
 
-def freeze_ocr(archive, manifest, native, scan, lm, lm_sha256):
-    """Freeze two PDFs from the source cache, their mapping files and the guided reading's model."""
+def freeze_ocr(archive, manifest, native, scan, reread, lm, lm_sha256):
+    """Freeze three PDFs from the source cache, their mapping files and the guided reading's model."""
     listing = load(manifest)
     target = archive / ".work/same-output/ocr"
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
     held = {case["file_id"] for case in load(HELD)["cases"]}
     files, names = {}, {}
-    for kind, path in (("native", native), ("scan", scan)):
+    for kind, path in (("native", native), ("scan", scan), ("reread", reread)):
         if path.stem in held:
             raise ValueError(f"{path.stem} is one of the held-out pages")
         mapping, = ROOT.glob(f"data/mapping/*/*/{path.stem}.yaml")
@@ -882,39 +883,78 @@ def converted(out):
             **ledger(out / "state.sqlite", "regulations", "tier3_queue")}
 
 
-def reading(work, frozen, listing, inputs):
-    """Run the readers on two frozen PDFs: ``tiered-laws local``, with and without the guided reading, and
-    ``records-pass`` on a copy of the first output. What each writes is hashed, bundle renders included."""
-    spec, scratch = listing["ocr"], work / "ocr"
-    for name, checksum in spec["files"].items():
-        data = (frozen / "ocr" / name).read_bytes()
+def readers(work, frozen, listing, name):
+    """The frozen PDFs, mappings and model of ``--with-ocr`` copied under ``work / name``: the mapping files of
+    the three PDFs, the options of the guided reading and the common ones of ``tiered-laws local``."""
+    spec, scratch = listing["ocr"], work / name
+    for file, checksum in spec["files"].items():
+        data = (frozen / "ocr" / file).read_bytes()
         if digest(data) != checksum:
-            raise ValueError(f"Frozen OCR input {name} fails its SHA-256")
-        target = scratch / ("mapping" if name.endswith(".yaml") else "models" if name.endswith(".npz") else "pdfs") / name
+            raise ValueError(f"Frozen OCR input {file} fails its SHA-256")
+        target = scratch / ("mapping" if file.endswith(".yaml") else "models" if file.endswith(".npz") else "pdfs") / file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        if name.endswith(".pdf"):   # the layout of a source cache, for records-pass
-            cached = scratch / "cache" / checksum / name
+        if file.endswith(".pdf"):   # the layout of a source cache, for records-pass
+            cached = scratch / "cache" / checksum / file
             cached.parent.mkdir(parents=True, exist_ok=True)
             cached.write_bytes(data)
-    mappings = {kind: scratch / "mapping" / f"{spec[kind]}.yaml" for kind in ("native", "scan")}
+    mappings = {kind: scratch / "mapping" / f"{spec[kind]}.yaml" for kind in ("native", "scan", "reread")}
     lm = scratch / "models" / spec["lm"]
-    lm_options = ("--lm-model", lm, "--lm-sha256", spec["files"][spec["lm"]])
-    common = ("--local-dir", scratch / "pdfs", "--workers", 1, "--cores", 2)
-    plain, guided = scratch / "local", scratch / "guided"
-    run("tiered-laws", "local", *mappings.values(), "--out", plain, *common,
+    return (scratch, mappings, ("--lm-model", lm, "--lm-sha256", spec["files"][spec["lm"]]),
+            ("--local-dir", scratch / "pdfs", "--workers", 1, "--cores", 2))
+
+
+def reading_local(work, frozen, listing, inputs):
+    """``tiered-laws local`` on the three frozen PDFs, with the Tier 3 bundle."""
+    scratch, mappings, _, common = readers(work, frozen, listing, "ocr-local")
+    run("tiered-laws", "local", *mappings.values(), "--out", scratch / "out", *common,
         "--export-tier3-bundle", scratch / "bundle.zip")
-    run("tiered-laws", "local", mappings["scan"], "--out", guided, *common, *lm_options)
+    return {"ocr-local": {**converted(scratch / "out"), "bundle": zip_members(scratch / "bundle.zip")}}
+
+
+def reading_guided(work, frozen, listing, inputs):
+    """``tiered-laws local`` with the guided reading on the scan and on the PDF that records-pass rereads."""
+    scratch, mappings, lm_options, common = readers(work, frozen, listing, "ocr-guided")
+    run("tiered-laws", "local", mappings["scan"], mappings["reread"], "--out", scratch / "out", *common, *lm_options)
+    return {"ocr-guided": converted(scratch / "out")}
+
+
+def bpk_of(mapping):
+    import re
+    return int(re.search(r"(?m)^bpk_id: (\d+)$", mapping.read_text(encoding="utf-8"))[1])
+
+
+def former_tier1(path):
+    """Make the first page of a record that Tier 2 accepted look as a Tier 1 page did before Indra read it, as the
+    records of ``undo_apply`` do, so that records-pass has an Indra reading to make, with the language model."""
+    record = load(path)
+    for file in record["files"]:
+        for page in file["pages"]:
+            if page["tier"] == 2 and page["status"] == "auto_accepted" and INDRA in page["candidates"]:
+                page["candidates"].pop(INDRA)
+                page.update(tier=1, status="auto_accepted", selected_engine="poppler")
+                path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                return
+    raise ValueError(f"{path.name} has no page that Tier 2 accepted")
+
+
+def reading_pass(work, frozen, listing, inputs):
+    """``records-pass`` with the second reader and the language model on the output of ``local``: one page of the
+    third PDF has lost its Indra reading, so the pass makes it (guided); the other pages Tier 2 accepted get a second
+    reading."""
+    scratch, mappings, lm_options, common = readers(work, frozen, listing, "ocr-pass")
     scan = scratch / "pass"
-    shutil.copytree(plain, scan / "corpus")
+    run("tiered-laws", "local", *mappings.values(), "--out", scan / "corpus", *common)
+    former_tier1(scan / "corpus/regulations" / f"{bpk_of(mappings['reread'])}.json")
+    for ledger_file in (scan / "corpus").glob("state.sqlite*"):
+        ledger_file.unlink()   # the edited record is not what the ledger saw, so the ledger is built again
+    run("tiered-laws", "status", scan / "corpus", "--json")
     model = inputs / "second-reader.onnx"
-    run("records-pass", "--scan", scan, "--work", scratch / "pass-work", "--source-cache", scratch / "cache",
-        "--gpu-pages", plain / "tier3_queue.json", *lm_options,
+    run("records-pass", "--scan", scan, "--work", scratch / "work", "--source-cache", scratch / "cache",
+        "--gpu-pages", scan / "corpus/tier3_queue.json", *lm_options,
         *(("--second-model", model) if model.exists() else ("--no-second-reading",)))
     renders = {path.name: zip_members(path) for path in sorted((scan / "records-pass/gpu-bundles").glob("*.zip"))}
-    return {"ocr-local": {**converted(plain), "bundle": zip_members(scratch / "bundle.zip")},
-            "ocr-guided": converted(guided),
-            "ocr-pass": {**converted(scan / "corpus"), **{f"gpu {name}": members for name, members in renders.items()}}}
+    return {"ocr-pass": {**converted(scan / "corpus"), **{f"gpu {name}": members for name, members in renders.items()}}}
 
 
 def evaluation(inputs):
@@ -949,20 +989,22 @@ def snapshot(out, frozen, manifest, scratch, only=None, with_ocr=False):
             path = inputs / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        chosen = set(only or DEFAULT) | ({"ocr"} if with_ocr else set())
+        chosen = set(only or DEFAULT) | (OCR if with_ocr else set())
         results = {}
         if "plan" in chosen:
             results["plan"], results["status"] = planning(work, source, inputs, listing)
         with ThreadPoolExecutor(max_workers=2) as pool:
             jobs = {name: pool.submit(function, *args) for name, function, args in (
-                ("ocr", reading, (work, frozen, listing, inputs)),
+                ("ocr-local", reading_local, (work, frozen, listing, inputs)),
+                ("ocr-guided", reading_guided, (work, frozen, listing, inputs)),
+                ("ocr-pass", reading_pass, (work, frozen, listing, inputs)),
                 ("export", export_search, (work, source)), ("dataset", dataset, (work, source, listing)),
                 ("routing", routing, (work, source)), ("merging", merging, (work, source)),
                 ("apply", applying, (source, listing)), ("evaluation", evaluation, (inputs,)),
             ) if name in chosen}
             done = {name: future.result() for name, future in jobs.items()}
-        if "ocr" in done:
-            results.update(done.pop("ocr"))
+        for name in OCR & done.keys():
+            results.update(done.pop(name))
         if "export" in done:
             results["export"], results["search"] = done.pop("export")
         if "dataset" in done:
@@ -992,7 +1034,7 @@ def compare(before, after, only=None):
     changed = False
     names = {name for group in only or DEFAULT for name in GROUPS[group]}
     if only is None:   # the slow outputs count only when both snapshots have them
-        names |= set(GROUPS["ocr"]) & old.keys() & new.keys()
+        names |= OCR & old.keys() & new.keys()
     for name in sorted((old.keys() | new.keys()) & names):
         if old.get(name) == new.get(name):
             continue
@@ -1022,11 +1064,12 @@ def main():
     make.add_argument("out", type=Path)
     make.add_argument("--only", help=f"comma-separated outputs to capture, from {', '.join(GROUPS)}")
     make.add_argument("--with-ocr", action="store_true",
-                      help="also run the readers on two frozen PDFs (slow): tiered-laws local, with and without the "
-                           "guided reading, and records-pass")
+                      help="also run the readers on three frozen PDFs (slow): tiered-laws local, with and without the "
+                           "guided reading, and records-pass with the second reader and the language model")
     pdfs = commands.add_parser("ocr-inputs", help="freeze the PDFs, their mappings and the guided model of --with-ocr")
     pdfs.add_argument("native", type=Path, help="a born-digital PDF with a table")
     pdfs.add_argument("scan", type=Path, help="a scanned PDF")
+    pdfs.add_argument("reread", type=Path, help="a PDF with a page that Tier 2 accepts and that has numbers")
     pdfs.add_argument("lm", type=Path, help="the guided reading's model (.npz)")
     pdfs.add_argument("--lm-sha256", required=True)
     more = commands.add_parser("add", help="freeze more stored records and list what they cover")
@@ -1051,7 +1094,7 @@ def main():
                                             **{name: json.loads(value) for name, value in map(
                                                 lambda item: item.split("=", 1), args.arg)}}, args.bpk_id)])
     elif args.command == "ocr-inputs":
-        freeze_ocr(args.archive.resolve(), args.manifest, args.native, args.scan, args.lm, args.lm_sha256)
+        freeze_ocr(args.archive.resolve(), args.manifest, args.native, args.scan, args.reread, args.lm, args.lm_sha256)
     elif args.command == "select":
         select(args.archive.resolve(), args.manifest, args.records_from)
     else:
