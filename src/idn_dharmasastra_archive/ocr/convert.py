@@ -261,19 +261,22 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
 def mixed_candidate(raw: dict, found: dict, lm_sha256: str, protected: set[str]) -> dict:
     """The ``indra_mixed`` candidate of a page, from its raw Indra reading and what the mixed job read.
 
-    Both readings take the guided edits that are not about a protected word. ``judge.mixed`` then chooses the line
+    Both readings take the guided edits that are not about a protected word; the mixed reading takes them in its line
+    texts alone, as its own markup (a table cell) may not hold its lines. ``judge.mixed`` then chooses the line
     texts, and the candidate is the raw reading with the words that differ written in: a reading like any other, with
     ``edits`` (the changed words, as in ``indra_tiny_lm``) and ``disputed``, the lines where the mixed reader read other
     digits, with the second reader's text and whether the line took the mixed digits."""
     stock = guided_reading.apply_edits(raw, found["stock_edits"], lm_sha256, protected)
-    other = guided_reading.apply_edits(found["reading"], found["edits"], lm_sha256, protected)
-    texts, disputed = mixed.combine(stock["lines"], other["lines"], {int(n): text for n, text in found["second"].items()})
-    by_line: dict[int, list[dict]] = {}
-    for edit in mixed.edits(raw["lines"], texts):
-        by_line.setdefault(edit["line"], []).append(edit)
-    candidate = guided_reading.rewrite(raw, by_line, lm_sha256)
-    for line in disputed:   # an edit that did not fit leaves the line as it was
-        line["taken"] = line["taken"] and candidate["lines"][line["line"]]["text"] == line["mixed"]
+    other = guided_reading.edited_lines(found["reading"], found["edits"], protected)
+    texts, disputed = mixed.combine(stock["lines"], other, {int(n): text for n, text in found["second"].items()})
+    candidate = guided_reading.rewrite(raw, mixed.by_line(raw["lines"], texts), lm_sha256)
+    unfit = [number for number, text in enumerate(texts) if candidate["lines"][number]["text"].split() != text.split()]
+    if unfit:   # a line the raw reading cannot take (not found in its markdown, or a changed hyphen at its end) keeps stock's
+        for number in unfit:
+            texts[number] = stock["lines"][number]["text"]
+        candidate = guided_reading.rewrite(raw, mixed.by_line(raw["lines"], texts), lm_sha256)
+    for line in disputed:
+        line["taken"] = line["taken"] and candidate["lines"][line["line"]]["text"].split() == line["mixed"].split()
     return {**candidate, "recognizer_sha256": RECOGNIZER_SHA256, "disputed": disputed}
 
 

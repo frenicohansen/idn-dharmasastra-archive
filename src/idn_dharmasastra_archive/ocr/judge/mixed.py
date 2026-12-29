@@ -144,3 +144,11 @@ def edits(raw: list[dict], texts: list[str]) -> list[dict]:
         found += [{"line": number, "token": at, "box": line["box"], "old": was, "new": now}
                   for at, (was, now) in enumerate(zip(old, new)) if was != now]
     return found
+
+
+def by_line(raw: list[dict], texts: list[str]) -> dict[int, list[dict]]:
+    """``edits`` grouped by line, the form the guided reading writes into a reading."""
+    grouped: dict[int, list[dict]] = {}
+    for edit in edits(raw, texts):
+        grouped.setdefault(edit["line"], []).append(edit)
+    return grouped

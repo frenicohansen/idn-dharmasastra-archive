@@ -151,6 +151,8 @@ Each page and each existing text block carries a predicted `language`. Blocks ha
 
 A page that Indra read and that holds a language-guided reading (`candidates.indra_tiny_lm`) shows that reading as its text. Its `reader` in `pages/` is then `indra_tiny_lm`, `readings.indra_tiny` is still the raw Indra reading, and `changed_words` lists every word it changed: the line and the word of that line in the raw reading, the box, `read` and `published`. The guided reading never changes a digit. A page whose reading the GPU reader replaced is not affected.
 
+A page of a law before 1986 that `records-pass --mixed` read a second time shows `candidates.indra_mixed` before the guided reading: the words a recognizer trained further on old scans reads with more confidence, where it keeps every digit of Indra's reading except on a line the page lists under `disputed_digits` (its second reader printed the same numbers as the mixed reader; every such line also makes the page `doubtful`). `reader` is then `indra_mixed` and `changed_words` lists the words as before.
+
 `structure` lists each Bab, Bagian, Paragraf, Pasal, ayat, huruf, Lampiran and Penjelasan with an id shaped like a citation and its place in `text`. Pasal 2 ayat (1) of UU 18/2008:
 
 ```python
@@ -176,7 +178,7 @@ Before you rely on it:
 
 ## License
 
-- **Code** (everything outside `data/`): [Apache-2.0](LICENSE).
+- **Code** (everything outside `data/`): [Apache-2.0](LICENSE). The models under `src/idn_dharmasastra_archive/ocr/data/` keep their own licenses, stated in the `NOTICE.md` beside them (`indra-mixed/rec.onnx` is derived from Indra 1.3.1 tiny and is Apache-2.0).
 - **Data** (`data/`, such as the mapping files): [CC0 1.0](data/LICENSE).
 
 The regulations themselves are not covered by copyright (Law 28/2014 on Copyright, Article 42).

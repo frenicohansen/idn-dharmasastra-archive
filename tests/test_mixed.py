@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr import convert
 from idn_dharmasastra_archive.ocr.judge import mixed
 from idn_dharmasastra_archive.ocr.judge.page import shown_engine
 
@@ -105,6 +106,36 @@ class Shown(unittest.TestCase):
     def test_a_page_the_gpu_reader_took_over_is_not_changed(self):
         taken = page("lightonocr_2_1b", indra_mixed=self.reading("tahun 1965"))
         self.assertEqual("lightonocr_2_1b", shown_engine(taken))
+
+
+class Candidate(unittest.TestCase):
+    def test_a_line_whose_words_cannot_be_written_keeps_the_guided_reading_of_stock(self):
+        raw_lines = lines("Pasaf menjadi mem-", "bantu orang")
+        raw = {"lines": raw_lines, "markdown": "Pasaf menjadi membantu orang", "blocks": [{"label": "Text", "text": "Pasaf menjadi mem-\nbantu orang"}]}
+        other_lines = lines("Pasal menjadi mem.", "bantu orang", conf=0.9)
+        other = {"lines": other_lines, "markdown": "Pasal menjadi mem. bantu orang",
+                 "blocks": [{"label": "Text", "text": "Pasal menjadi mem.\nbantu orang"}]}
+        stock_edit = {"line": 0, "token": 0, "box": raw_lines[0]["box"], "old": "Pasaf", "new": "Pasal"}
+        found = {"stock_edits": [stock_edit], "reading": other, "edits": [], "second": {}}
+        candidate = convert.mixed_candidate(raw, found, "a" * 64, set())
+        self.assertEqual(["Pasal menjadi mem-", "bantu orang"], [line["text"] for line in candidate["lines"]])
+        self.assertEqual(["Pasal"], [edit["new"] for edit in candidate["edits"]])
+        self.assertEqual("Pasal menjadi membantu orang", candidate["markdown"])
+
+    def test_the_edits_of_the_mixed_reading_count_though_its_markup_does_not_hold_its_lines(self):
+        raw = {"lines": lines("Menimbung : babwa orang"), "markdown": "Menimbung : babwa orang",
+               "blocks": [{"label": "Text", "text": "Menimbung : babwa orang"}]}
+        other = {"lines": lines("Menimbang : babwa orang", conf=0.9), "markdown": "<table><tr><td>Menimbang</td><td>: babwa orang</td></tr></table>",
+                 "blocks": [{"label": "Table", "text": "Menimbang : babwa orang"}]}
+        edit = {"line": 0, "token": 2, "box": other["lines"][0]["box"], "old": "babwa", "new": "bahwa"}
+        candidate = convert.mixed_candidate(raw, {"stock_edits": [], "reading": other, "edits": [edit], "second": {}},
+                                            "a" * 64, set())
+        self.assertEqual(["Menimbang : bahwa orang"], [line["text"] for line in candidate["lines"]])
+        self.assertEqual(["Menimbang", "bahwa"], [edit["new"] for edit in candidate["edits"]])
+        self.assertEqual("Menimbang : bahwa orang", candidate["markdown"])
+        protected = convert.mixed_candidate(raw, {"stock_edits": [], "reading": other, "edits": [edit], "second": {}},
+                                            "a" * 64, {"babwa"})
+        self.assertEqual(["Menimbang : babwa orang"], [line["text"] for line in protected["lines"]])
 
 
 if __name__ == "__main__":

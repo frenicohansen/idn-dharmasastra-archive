@@ -82,12 +82,27 @@ def apply_edits(reading: dict, edits: list[dict], model_sha256: str, protected: 
     before it (a line-end hyphen that Indra joined to the next line is looked for without it), and an edit whose
     line cannot be found there is dropped. ``reading`` is not changed.
     """
+    return rewrite(reading, _unprotected(reading, edits, protected), model_sha256)
+
+
+def _unprotected(reading: dict, edits: list[dict], protected: set[str] | frozenset) -> dict[int, list[dict]]:
+    """The edits on lines of ``reading`` whose old word is not ``protected``, by line."""
     by_line: dict[int, list[dict]] = {}
     for edit in edits:
         core = split_token_edges(edit["old"])
         if core and core[1].lower() not in protected and 0 <= edit["line"] < len(reading["lines"]):
             by_line.setdefault(edit["line"], []).append(edit)
-    return rewrite(reading, by_line, model_sha256)
+    return by_line
+
+
+def edited_lines(reading: dict, edits: list[dict], protected: set[str] | frozenset = frozenset()) -> list[dict]:
+    """The lines of ``reading`` with the unprotected edits written into their texts alone. Markdown and blocks are not
+    looked at, so a line inside a table cell takes its edits too. ``reading`` is not changed."""
+    lines = copy.deepcopy(reading["lines"])
+    for number, found in _unprotected(reading, edits, protected).items():
+        if (text := _edited_text(lines[number]["text"], found)) is not None:
+            lines[number]["text"] = text
+    return lines
 
 
 def rewrite(reading: dict, by_line: dict[int, list[dict]], model_sha256: str) -> dict:
