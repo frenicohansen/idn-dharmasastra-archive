@@ -33,10 +33,6 @@ STAGE_IMPORTS = {
     "evaluate": {"record", "sources", "read", "judge", "structure", "convert", "publish"},
     "run": {"record", "sources", "read", "judge", "structure", "convert", "publish", "run"},
 }
-# Remove an entry when its dependency is moved to the owning stage.
-STAGE_EXCEPTIONS = {
-    ("read.ruled_tables", "structure.tables"),
-}
 
 
 def import_names(tree, package):
@@ -93,7 +89,7 @@ def markdown_files():
 
 class RepositoryInvariantTests(unittest.TestCase):
     def test_ocr_stage_import_rules(self):
-        self.assertEqual(stage_violations(), STAGE_EXCEPTIONS)
+        self.assertEqual(stage_violations(), set())
 
     def test_indra_worker_runs_without_importing_the_package(self):
         worker, = OCR_ROOT.rglob("indra_worker.py")

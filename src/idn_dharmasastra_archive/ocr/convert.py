@@ -28,6 +28,7 @@ from .record import INDRA, OFFICE_FORMATS, POPPLER, VLM, matching_record, reusab
 from .sources import source_file
 from .structure.outline import attach_legal_structure, possible_unmapped_annex
 from .structure.tables import attach_tables
+from .structure.tables import markdown_rows
 from .structure.view import annotate, set_view
 
 
@@ -441,7 +442,7 @@ def read_chunk(task: dict) -> dict:
                     degrees = (result.get("orientation") or job["orientation"] or {}).get("rotation", 0)
                     frame = np.ascontiguousarray(np.rot90(gray300, -degrees // 90))
                     result["ruled"] = review_candidate(read_tables(frame, engines()["ruled"]),
-                                                       reading["markdown"], reading.get("lines", ()))
+                                                       markdown_rows(reading["markdown"]), reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
                 for key in ("indra", "guided", "facts", "ruled", "second", "orientation"):

@@ -6,7 +6,6 @@ from collections import defaultdict
 from difflib import SequenceMatcher
 
 from ..record import DPI
-from ..structure.tables import TABLE_HTML, parse_table
 
 ENGINE = "indra_tiny_ruled_v2"
 MIN_AGREEMENT_CONFIDENCE = 0.85
@@ -221,16 +220,12 @@ def _review_cell(cell, existing, spatial):
     cell["review_status"] = "supported" if supported else "doubtful"
 
 
-def review_candidate(tables, indra_markdown, saved_lines=()):
-    """Combine saved text with ruled geometry and preserve explicit doubts."""
+def review_candidate(tables, current, saved_lines=()):
+    """Combine saved text with ruled geometry and preserve explicit doubts.
+
+    `current` is the rows of each table Indra read, in page order."""
     if not tables:
         return None
-    current = []
-    for match in TABLE_HTML.finditer(indra_markdown):
-        try:
-            current.append(parse_table(match[0], check_amount_units=False)["rows"])
-        except ValueError:
-            continue
 
     for index, table in enumerate(tables):
         existing = {(row, cell["column"]): cell["text"]

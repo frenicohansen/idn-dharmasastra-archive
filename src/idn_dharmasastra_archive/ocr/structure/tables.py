@@ -104,6 +104,17 @@ def parse_table(fragment: str, *, check_amount_units: bool = True) -> dict:
     return {"status": "needs_review", "column_count": column_count, "rows": parser.rows}
 
 
+def markdown_rows(markdown: str) -> list[list[list[dict]]]:
+    """The rows of every table in a Markdown reading that parses, in page order."""
+    current = []
+    for match in TABLE_HTML.finditer(markdown):
+        try:
+            current.append(parse_table(match[0], check_amount_units=False)["rows"])
+        except ValueError:
+            continue
+    return current
+
+
 def tokens(text: str) -> Counter:
     return Counter(TOKEN.findall(text.casefold()))
 

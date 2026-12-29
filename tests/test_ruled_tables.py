@@ -4,6 +4,7 @@ import unittest
 from idn_dharmasastra_archive.ocr.read.ruled_tables import (
     ENGINE, _cells, add_candidate, review_candidate, set_cell_text, split_regions,
 )
+from idn_dharmasastra_archive.ocr.structure.tables import markdown_rows
 
 
 class RuledTableTests(unittest.TestCase):
@@ -33,7 +34,7 @@ class RuledTableTests(unittest.TestCase):
         original = copy.deepcopy(page)
         cells = [{"row": 0, "column": c, "text": text, "confidence": confidence}
                  for c, (text, confidence) in enumerate((("O,80", .95), ("2,01", .79), ("500,", .98), ("", None)))]
-        reading = review_candidate([{"cells": cells}], baseline)
+        reading = review_candidate([{"cells": cells}], markdown_rows(baseline))
         self.assertTrue(add_candidate(page, reading))
         self.assertFalse(add_candidate(page, {"replacement": 1}))
         self.assertEqual(page["candidates"].pop(ENGINE), reading)
@@ -55,7 +56,7 @@ class RuledTableTests(unittest.TestCase):
             {"box": [85, 4, 140, 25], "text": "35.000", "conf": .99},
             {"box": [41, 47, 125, 68], "text": "akhir tahun", "conf": 1.0},
         ]
-        review_candidate([{"cells": cells}], "", lines)
+        review_candidate([{"cells": cells}], [], lines)
         self.assertEqual([(c["row"], c["column"], c["text"]) for c in cells],
                          [(0, 0, "berlaku 2040"), (0, 1, "25.000"), (1, 0, "akhir"), (1, 1, "tahun")])
         self.assertEqual(cells[0]["split_text"], "berlku 2040")
