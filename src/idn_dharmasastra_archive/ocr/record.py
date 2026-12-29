@@ -22,6 +22,7 @@ DPI = 300
 VLM = "lightonocr_2_1b"
 INDRA = "indra_tiny"
 POPPLER = "poppler"
+POPPLER_WORDS = "poppler_words"   # tables from the position of every word of the text layer
 FURNITURE = {"Page-Header", "Page-Footer"}   # the labels of what is printed on every page, not of its body
 OFFICE_FORMATS = frozenset({"doc", "docx", "rtf", "xls", "xlsx"})
 OFFICE_INPUT_LIMIT = 32 * 1024 * 1024
@@ -47,7 +48,8 @@ class Reading(TypedDict, total=False):
 
     Poppler: ``text``. Indra and the guided reading: ``markdown``, ``lines``, ``blocks``, and the guided reading
     adds ``edits`` and ``model_sha256``. LightOnOCR: ``text``, ``token_cap_reached``, ``loop_stopped``.
-    Office: ``text``, ``blocks``. Ruled tables: ``status``, ``dpi``, ``tables``.
+    Office: ``text``, ``blocks``. Ruled tables: ``status``, ``dpi``, ``tables``. ``poppler_words``: ``tables``
+    with their rows, cells and boxes in points, and ``doubts`` for regions that look like a table and are not clear.
     """
 
     text: str
@@ -102,6 +104,7 @@ class Page(TypedDict):
     orientation: NotRequired[dict]
     second_reading: NotRequired[dict]
     ruled_tables: NotRequired[dict]
+    word_tables: NotRequired[dict]                # read: how many tables ``poppler_words`` found; 0 means it looked
     vlm_guard: NotRequired[VlmGuard]              # judge
     possible_missed_headings: NotRequired[list]   # structure; transient, never stored
 
