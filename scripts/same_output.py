@@ -7,10 +7,12 @@ select go in .work/same-output/office/ (one tiered-laws local run per engine).
 from __future__ import annotations
 
 import argparse
+import copy
 import csv
 import gzip
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -40,16 +42,36 @@ EVALUATION = {
     "lines": "training/eval/baseline.json",
     "pilot": "gpu-pilot/tier/guard-set.json",
 }
+# Every value the published output can carry for one page and for the owner of one file.
+DOUBTS = ("reading_order", "table_rows_disagree_with_page", "table_without_reliable_cells", "text_side_by_side",
+          "columns_or_sentences", "figures_without_table", "likely_picture", "image_body_unread",
+          "image_body_unverified", "image_body_partly_unread", "other_script", "article_number_skipped",
+          "clause_number_skipped", "unreadable_number", "reader_check", "two_readers_disagree_on_a_number",
+          "heading_found_by_model")
+QUALITIES = ("no_problem_found", "doubtful", "unread")
+OUTCOMES = ("belongs_here", "belongs_to_another_law", "covers_several_laws", "cannot_tell")
+REASONS = ("no_reading", "another_law_printed_before_this_one", "number_and_year",
+           "same_number_and_year_closer_title", "number_and_year_of_a_law_that_shares_the_file",
+           "number_and_year_of_another_law", "number_and_year_on_a_later_page", "partial_number_and_title",
+           "title_fits_and_no_other_law_claims_it", "another_number_and_year_printed",
+           "number_and_year_do_not_match", "no_number_and_year_printed", "titles_of_several_laws_printed")
+ROUTES = ("accept_native", "accept_local_ocr", "escalate_hard_page", "review_office")
+GROUPS = {"routing": ("routing",), "export": ("export", "search"), "dataset": ("dataset", "outline"),
+          "merging": ("merging",), "apply": ("apply",), "evaluation": ("evaluation",), "plan": ("plan", "status")}
 TARGETS = {
-    "tier1_only", "mixed_1_2_queued", "escalate_hard_page", "retry_contrast",
+    "tier1_only", "mixed_1_2_queued", "escalate_hard_page",
     "vlm_agree", "vlm_needs_review", "vlm_reject_fallback_to_ocr", "loop_stopped", "token_cap_reached",
     "parsed_vlm_table", "unparsed_vlm_table", "failed_page", "incomplete_missing_or_unsupported",
     "libreoffice", "onlyoffice_x2t", "pdf_facts_v1", "image_body", "former_tier1",
     "second_with_number_disagreement", "second_without_number_disagreement",
     "orientation_indra", "orientation_boxes", "ruled_zero", "ruled_candidate", "reordered_indra",
-    "table_links", "column_guide", "old_search_spelling", "other_script", "amends", "possible_missed_headings",
-    "belongs_to_another_law", "every_file_another_laws", "covers_several_laws", "cannot_tell",
-    "rules_router", "lost_characters", "indra_tiny_lm",
+    "table_links", "column_guide", "old_search_spelling", "other_script", "possible_missed_headings",
+    "belongs_to_another_law", "every_file_another_laws", "cannot_tell",
+    "rules_router", "indra_tiny_lm",
+    "amends_true", "amends_false", "amends_unknown", "native:retry_contrast",
+    *(f"doubt:{name}" for name in DOUBTS), *(f"q:{name}" for name in QUALITIES),
+    *(f"owner:{name}" for name in OUTCOMES), *(f"ownerwhy:{name}" for name in REASONS),
+    *(f"route:{name}" for name in ROUTES),
 }
 
 
@@ -317,6 +339,279 @@ def select(archive, manifest, extra):
     print("Uncovered:", ", ".join(sorted(TARGETS - coverage.keys())))
 
 
+def published_tags(path):
+    """What the dataset publishes from one record: page doubts and qualities, owner verdicts, build errors."""
+    from idn_dharmasastra_archive.ocr import dataset, file_owner, heading_model
+
+    owners = file_owner.Known.load(dataset.MAPPING)
+    row = dataset.build_one(path, "", None, owners, model=heading_model.packaged(), in_outline=False)
+    outline = dataset.build_one(path, "", None, owners, model=heading_model.packaged(), in_outline=True)
+    tags = set()
+    if row[2]:
+        return {"lost_characters" if re.search(r"\S+ page \d+: ", row[2]) else "build_error"}
+    for result in (row, outline):
+        for line in gzip.decompress(result[6]).decode().splitlines():
+            page = json.loads(line)
+            tags |= {f"q:{page['quality']}", *(f"doubt:{doubt}" for doubt in page["doubts"])}
+        for line in gzip.decompress(result[5]).decode().splitlines():
+            regulation = json.loads(line)
+            for file in regulation["files"] + regulation.get("files_of_other_laws", []):
+                if verdict := file.get("owner"):
+                    tags |= {f"owner:{verdict['outcome']}", f"ownerwhy:{verdict['reason']}"}
+    return tags
+
+
+def describe(path, bpk_id, audit):
+    from idn_dharmasastra_archive import facts
+    from idn_dharmasastra_archive.ocr import dataset, dataset_text, tiered
+
+    record = load(path)
+    tags, former, queued = classify(record, audit, TARGETS)
+    for file in record["files"]:
+        for page in file["pages"]:
+            if (route := (page.get("quality") or {}).get("route")) in ROUTES:
+                tags.add(f"route:{route}")
+            if INDRA in page["candidates"] and "poppler" in page["candidates"]:
+                route = tiered.native_quality(page["candidates"]["poppler"]["text"], year_of_file(file["id"]),
+                                              page["raster_axis_coverage"])["route"]
+                tags.add(f"native:{route}")
+    if any("indra_tiny_lm" in page["candidates"] for file in record["files"] for page in file["pages"]):
+        tags.add("indra_tiny_lm")
+    known = dataset.facts_of(*dataset_text.scope(record)).get(record["bpk_id"])
+    if known is not None:
+        tags.add({True: "amends_true", False: "amends_false", None: "amends_unknown"}[dataset_text.amends(known)])
+    return tags | published_tags(path), former, queued
+
+
+def year_of_file(file_id):
+    from idn_dharmasastra_archive.ocr.sources import year_of
+    return year_of(file_id)
+
+
+def freeze(archive, manifest, paths, made=None):
+    """Add records to the frozen set: real ones by path, made ones as (parent key, recipe, arguments)."""
+    listing = load(manifest)
+    frozen = archive / ".work/same-output"
+    records = frozen / "records"
+    _, audited = trial_evidence(archive)
+    entries = [(path, None) for path in paths] + [(None, item) for item in made or ()]
+    for key in listing["records"] if not entries else ():   # nothing new: measure the frozen records again
+        data = (records / f"{key}.json").read_bytes()
+        tags, former, queued = describe(records / f"{key}.json", int(key), audited[int(key)])
+        old = set(listing["records"][key]["covers"])
+        listing["records"][key].update(covers=sorted((tags | old) & TARGETS), former_tier1_pages=former)
+        listing["gpu_pages"] = sorted(set(listing["gpu_pages"]) | set(queued[:2]))
+    for path, item in entries:
+        if item:
+            parent, recipe, arguments, key = item
+            source = Path(parent) if parent.endswith(".json") else records / f"{parent}.json"
+            record = RECIPES[recipe](load(source), **arguments)
+            parent = (source.relative_to(archive) if source.is_relative_to(archive) else source).as_posix() \
+                if parent.endswith(".json") else parent
+            data = (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode()
+            origin = {"made": {"from": parent, "recipe": recipe, "arguments": arguments}}
+            key = str(key)
+        else:
+            data, key = path.read_bytes(), path.stem
+            origin = {"source": (path.relative_to(archive) if path.is_relative_to(archive) else path).as_posix()}
+        target = records / f"{key}.json"
+        target.write_bytes(data)
+        tags, former, queued = describe(target, int(key), audited[int(key)])
+        listing["records"][key] = {**origin, "sha256": digest(data), "covers": sorted(tags & TARGETS),
+                                    "former_tier1_pages": former}
+        listing["gpu_pages"] = sorted(set(listing["gpu_pages"]) | set(queued[:2]) | {
+            f"{file['id']}:p{page['page']}" for file in load(target)["files"] for page in file["pages"]
+            if page["status"] == "failed"})   # the list may name a page that no reader could read
+    coverage = {tag for entry in listing["records"].values() for tag in entry["covers"]}
+    listing["uncovered"] = sorted(TARGETS - coverage)
+    listing["records"] = dict(sorted(listing["records"].items(), key=lambda item: int(item[0])))
+    dump(manifest, listing)
+    print(f"{len(listing['records'])} records. Uncovered: {', '.join(listing['uncovered'])}")
+
+
+def renumbered(record, bpk_id, file_id=None):
+    """The same pages under a new BPK id and file id, so that no two frozen records share a page key."""
+    import re
+
+    old = record["files"][0]["id"]
+    if bpk_id == record["bpk_id"] and file_id is None:
+        return copy.deepcopy(record)
+    new = file_id or re.sub(r"_(\d+)_(\d{4})", lambda m: f"_{int(m[1]) + bpk_id}_{m[2]}", old, count=1)
+    text = json.dumps(record, ensure_ascii=False).replace(old, new)
+    record = json.loads(text)
+    record["bpk_id"] = bpk_id
+    for file in record["files"]:
+        file["bpk_id"] = bpk_id
+    return record
+
+
+def refreshed(record):
+    from idn_dharmasastra_archive.ocr import tiered
+
+    for file in record["files"]:
+        tiered.annotate(file)
+    tiered.summarize(record)
+    return record
+
+
+def page_where(record, test):
+    for file in record["files"]:
+        for page in file["pages"]:
+            if test(page):
+                return file, page
+    raise ValueError("no page fits")
+
+
+def made_failed_page(record, bpk_id):
+    """A page that no engine could read, as route_file leaves it."""
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: page["selected_engine"] == INDRA)
+    page["candidates"].pop(INDRA)
+    page.update(tier=2, selected_engine=None, status="failed", quality=None)
+    file["errors"] = [f"page {page['page']}: no reading"]
+    return refreshed(record)
+
+
+def made_unparsed_vlm_table(record, bpk_id):
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: VLM in page["candidates"])
+    page["candidates"][VLM]["text"] += "\n<table><tr></tr></table>\n"
+    return refreshed(record)
+
+
+def made_loop_stopped(record, bpk_id):
+    """A VLM page whose read was cut by the runner's loop stop; the guard is run again as merge does."""
+    from idn_dharmasastra_archive.ocr import tiered
+
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: VLM in page["candidates"])
+    tiered.merge_page(page, page["candidates"][VLM]["text"], False, True)
+    return refreshed(record)
+
+
+def made_second_engine(record, bpk_id):
+    """An extra reading under the name the guided reader will use; the base code only keeps it."""
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: INDRA in page["candidates"])
+    page["candidates"]["indra_tiny_lm"] = {**copy.deepcopy(page["candidates"][INDRA]), "edits": [], "model_sha256": "0" * 64}
+    return refreshed(record)
+
+
+def made_vlm_text(record, bpk_id, mode):
+    """A VLM page that fails the cross-check in one more way; the guard is run again as merge does."""
+    from idn_dharmasastra_archive.ocr import tiered
+
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: VLM in page["candidates"] and len(page["candidates"][VLM]["text"]) > 400)
+    text = page["candidates"][VLM]["text"]
+    line = next(line for line in text.splitlines() if len(line.split()) > 3)
+    text = {"loop": text + ("\n" + line) * 12, "short": " ".join(text.split()[:8]),
+            "third": " ".join(text.split()[: len(text.split()) * 35 // 100]), "long": text + "\n" + text + "\n" + text,
+            "english": text + "\nThis page shows the table of provisions that is printed in the image above.",
+            "marker": "![image](a.png) ![image](b.png)", "figure": "![image](a.png) ![image](b.png)", "partial": text + "\n" + " ".join(text.split()[:12])}[mode]
+    if mode == "figure":   # a page of pictures only: Indra read no word either, so only the markers are left to judge
+        page["candidates"]["indra_tiny"]["lines"] = []
+    tiered.merge_page(page, text, False)
+    return refreshed(record)
+
+
+def made_two_part_id(record, bpk_id):
+    """A record whose file is the first of one part in two, as BPK ids of split files print (name_1_2021_1_1)."""
+    return renumbered(record, bpk_id, record["files"][0]["id"] + "_1_1")
+
+
+def made_ink_out(record, bpk_id, share):
+    """An image-body page that Indra read, with the given share of its original ink still outside text boxes."""
+    from idn_dharmasastra_archive.ocr import page_facts
+
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: page_facts.image_body(page) and page["selected_engine"] == INDRA)
+    page[FACTS]["ink_out"] = round(page[FACTS]["ink_layer"] * share, 4)
+    return record
+
+
+def made_stale_headings(record, bpk_id):
+    """A record that still holds the view-only note of a heading run (old files did)."""
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: page["blocks"] and VLM in page["candidates"])
+    page["possible_missed_headings"] = [{"line": 0, "text": "stale", "kind": "pasal"}]
+    return record
+
+
+def made_boxes_orientation(record, bpk_id):
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: page.get("orientation", {}).get("by") == INDRA_BY)
+    page["orientation"]["by"] = "boxes"
+    return record
+
+
+def made_image_body_poppler(record, bpk_id):
+    """A page that the facts show to be an image, still read from the text layer (before records-pass reroutes it)."""
+    from idn_dharmasastra_archive.ocr import page_facts
+
+    record = renumbered(record, bpk_id)
+    file, page = page_where(record, lambda page: page_facts.image_body(page) and "poppler" in page["candidates"])
+    page["candidates"].pop(INDRA, None)
+    page.update(tier=1, status="auto_accepted", selected_engine="poppler")
+    return refreshed(record)
+
+
+def made_rehomed(record, bpk_id):
+    """The pages of another law's record under a BPK id whose facts the repository holds, with its mapped file."""
+    import yaml
+
+    mapped = next(yaml.safe_load(path.read_text()) for path in (ROOT / "data/mapping").rglob("*.yaml")
+                  if f"bpk_id: {bpk_id}\n" in path.read_text())
+    record = renumbered(record, bpk_id, mapped["id"])
+    for file in record["files"]:
+        file.update({key: mapped[key] for key in ("archive_url", "bpk_detail_url", "bpk_url", "sha256") if key in mapped},
+                    bpk_filename=mapped["bpk_filename"])
+        for page in file["pages"]:
+            page["source_url"] = f"{mapped['archive_url']}#page={page['page']}"
+    return record
+
+
+def made_title_page(record, bpk_id, mode):
+    """The head of page 1 replaced by the title lines a shared file prints, for the file owner's three rarer cases.
+
+    ``before``: the other law's number and year as a title, this law's inside a sentence; ``several``: both as titles;
+    ``other``: a third number and year as the only title."""
+    from idn_dharmasastra_archive.ocr import dataset, file_owner
+
+    known = file_owner.Known.load(dataset.MAPPING)
+    record = renumbered(record, bpk_id)
+    law, file = known.laws[bpk_id], record["files"][0]
+    other = known.laws[next(iter(known.by_sha[file["sha256"]] - {bpk_id}))]
+    head = {"before": f"NOMOR {other.number} TAHUN {other.year}\nTENTANG\nKETENTUAN UMUM\n"
+                      f"sebagaimana diubah dengan nomor {law.number} tahun {law.year}\n",
+            "several": f"NOMOR {other.number} TAHUN {other.year}\nNOMOR {law.number} TAHUN {law.year}\nTENTANG\nKETENTUAN UMUM\n",
+            "other": "NOMOR 99 TAHUN 1998\nTENTANG\nKETENTUAN LAIN\n"}[mode]
+    for candidate in file["pages"][0]["candidates"].values():
+        for key in ("text", "markdown"):
+            if key in candidate:
+                candidate[key] = head
+        candidate.pop("lines", None)
+        candidate.pop("blocks", None)
+    return refreshed(record)
+
+
+def made_pages(record, bpk_id, keep):
+    """A few pages of a long record, as the record of a short law."""
+    record = renumbered(record, bpk_id)
+    record["files"][0]["pages"] = [page for page in record["files"][0]["pages"] if page["page"] in keep]
+    return refreshed(record)
+
+
+INDRA_BY = "indra"
+RECIPES = {
+    "title_page": made_title_page, "pages": made_pages, "vlm_text": made_vlm_text, "two_part_id": made_two_part_id,
+    "ink_out": made_ink_out, "stale_headings": made_stale_headings,
+    "failed_page": made_failed_page, "unparsed_vlm_table": made_unparsed_vlm_table, "loop_stopped": made_loop_stopped,
+    "indra_tiny_lm": made_second_engine, "orientation_boxes": made_boxes_orientation,
+    "image_body_unread": made_image_body_poppler, "rehomed": made_rehomed,
+}
+
+
 def run(name, *args, allowed=(0,)):
     command = [str(Path(sys.executable).parent / name), *map(str, args)]
     env = {**os.environ, "PYTHONHASHSEED": "0", "PYTHON_CPU_COUNT": "2",
@@ -488,12 +783,29 @@ def export_search(work, source):
     results.update({p.relative_to(out).as_posix(): capture(p) for p in sorted((out / "html").glob("*"))})
     db = work / "search.sqlite"
     run("search-laws", "build", out / "records.jsonl", "--out", db)
-    return results, ledger(db, "chunks", "chunks_fts")
+    return results, {**ledger(db, "chunks", "chunks_fts"), **queries(out / "records.jsonl", db)}
 
 
-def dataset(work, source):
-    out = work / "dataset"
-    result = run("build-dataset", out, source.parent, allowed=(0, 1))
+def queries(records, db):
+    """Search the built index with words and filters taken from the records themselves."""
+    rows = [json.loads(line) for line in open(records, encoding="utf-8")]
+    words = Counter(word for row in rows for word in row["text"].lower().split() if word.isalpha() and len(word) > 5)
+    common = [word for word, _ in words.most_common(6)]
+    first = rows[len(rows) // 2]
+    runs = [[common[0]], [" ".join(common[:2])], ["--raw-fts", " OR ".join(common[2:4])], [common[4], "--json"],
+            [common[0], "--bpk-id", str(first["bpk_id"])], [common[1], "--tahun", str(first["tahun"])],
+            [common[0], "--min-year", "1950", "--max-year", "2030", "--limit", "3"],
+            [common[0], "--jenis", first["jenis"], "--json"]]
+    runs += [[common[0], "--kind", kind, "--json"] for kind in sorted({row["kind"] for row in rows})]
+    runs += [[common[1], "--min-quality", quality, "--json"] for quality in ("no_problem_found", "doubtful")]
+    found = {}
+    for number, extra in enumerate(runs):
+        result = run("search-laws", "query", db, extra[0], *extra[1:], allowed=(0, 2))
+        found[f"query {number}"] = digest(result.stdout + b"\0" + str(result.returncode).encode())
+    return found
+
+
+def dataset_outputs(out, result):
     outputs = {"exit status": digest(str(result.returncode).encode()), "summary": result_bytes(result.stdout),
                "index.csv": capture(out / "index.csv", lines=True)}
     for directory in ("pages", "regulations"):
@@ -502,13 +814,30 @@ def dataset(work, source):
     return outputs
 
 
+def dataset(work, source, manifest):
+    out = work / "dataset"
+    outputs = dataset_outputs(out, run("build-dataset", out, source.parent, allowed=(0, 1)))
+    # The model's lines as outline nodes belong to the pages that have such lines.
+    chosen = work / "outline-input/regulations"
+    chosen.mkdir(parents=True)
+    for key, entry in manifest["records"].items():
+        if "possible_missed_headings" in entry["covers"]:
+            shutil.copy(source / f"{key}.json", chosen)
+    out = work / "outline"
+    return outputs, dataset_outputs(out, run("build-dataset", out, chosen.parent, "--headings-in-outline", allowed=(0, 1)))
+
+
 def evaluation(inputs):
     args = [flag for kind in EVALUATION for flag in (
         f"--{kind}", inputs / kind if kind.startswith("tables") else next((inputs / kind).iterdir()))]
-    return {"report": result_bytes(run("evaluate-ocr", "--json", *args).stdout)}
+    report = run("evaluate-ocr", "--json", *args)
+    saved = inputs / "report.json"
+    saved.write_bytes(report.stdout)
+    return {"report": result_bytes(report.stdout), "summary": result_bytes(run("evaluate-ocr", *args).stdout),
+            "changes": result_bytes(run("evaluate-ocr", "--baseline", saved, *args).stdout)}
 
 
-def snapshot(out, frozen, manifest, scratch):
+def snapshot(out, frozen, manifest, scratch, only=None):
     started = time.monotonic()
     listing = load(manifest)
     input_root = frozen / "inputs"
@@ -530,19 +859,30 @@ def snapshot(out, frozen, manifest, scratch):
             path = inputs / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        plan, status = planning(work, source, inputs, listing)
+        chosen = set(only or GROUPS)
+        results = {}
+        if "plan" in chosen:
+            results["plan"], results["status"] = planning(work, source, inputs, listing)
         with ThreadPoolExecutor(max_workers=2) as pool:
             jobs = {name: pool.submit(function, *args) for name, function, args in (
-                ("routing", routing, (work, source)), ("export/search", export_search, (work, source)),
-                ("dataset", dataset, (work, source)), ("merging", merging, (work, source)),
+                ("export", export_search, (work, source)), ("dataset", dataset, (work, source, listing)),
+                ("routing", routing, (work, source)), ("merging", merging, (work, source)),
                 ("apply", applying, (source, listing)), ("evaluation", evaluation, (inputs,)),
-            )}
-            results = {name: future.result() for name, future in jobs.items()}
-        results["plan"], results["status"] = plan, status
-        results["export"], results["search"] = results.pop("export/search")
-        results["merging"], merge_equal = results["merging"]
+            ) if name in chosen}
+            done = {name: future.result() for name, future in jobs.items()}
+        if "export" in done:
+            results["export"], results["search"] = done.pop("export")
+        if "dataset" in done:
+            results["dataset"], results["outline"] = done.pop("dataset")
+        merge_equal = 0
+        if "merging" in done:
+            results["merging"], merge_equal = done.pop("merging")
+        results.update(done)
         out.mkdir(parents=True, exist_ok=True)
         dump(out / "snapshot.json", results)
+        if chosen != set(GROUPS):
+            print(f"Snapshot of {', '.join(sorted(chosen))} in {time.monotonic() - started:.2f}s: {out / 'snapshot.json'}")
+            return
         stored_bytes = record_hashes(source)
         merged = {name: value for name, value in results["merging"].items() if name.endswith(".json") and name in stored_bytes}
         reapplied = {name: value for name, value in results["apply"].items() if name.endswith(".json")}
@@ -554,10 +894,11 @@ def snapshot(out, frozen, manifest, scratch):
     print(f"Snapshot in {time.monotonic() - started:.2f}s: {out / 'snapshot.json'}")
 
 
-def compare(before, after):
+def compare(before, after, only=None):
     old, new = (load(path / "snapshot.json") for path in (before, after))
     changed = False
-    for name in sorted(old.keys() | new.keys()):
+    names = {name for group in only or GROUPS for name in GROUPS[group]}
+    for name in sorted((old.keys() | new.keys()) & names):
         if old.get(name) == new.get(name):
             continue
         changed = True
@@ -584,16 +925,33 @@ def main():
                         help="additional directory of saved OCR records, such as finished audit excerpts")
     make = commands.add_parser("snapshot", help="capture the current revision's outputs")
     make.add_argument("out", type=Path)
+    make.add_argument("--only", help=f"comma-separated outputs to capture, from {', '.join(GROUPS)}")
+    more = commands.add_parser("add", help="freeze more stored records and list what they cover")
+    more.add_argument("records", type=Path, nargs="*")
+    make_one = commands.add_parser("make", help="freeze a record made from a frozen one by a recipe")
+    make_one.add_argument("parent")
+    make_one.add_argument("recipe", choices=sorted(RECIPES))
+    make_one.add_argument("bpk_id", type=int)
+    make_one.add_argument("--arg", action="append", default=[], metavar="NAME=JSON", help="more recipe arguments")
     diff = commands.add_parser("compare", help="show the first difference in each output")
     diff.add_argument("before", type=Path)
     diff.add_argument("after", type=Path)
+    diff.add_argument("--only", help="compare only these outputs")
     args = parser.parse_args()
     if args.command == "compare":
-        return compare(args.before, args.after)
-    if args.command == "select":
+        return compare(args.before, args.after, args.only and args.only.split(","))
+    if args.command == "add":
+        freeze(args.archive.resolve(), args.manifest, [path.resolve() for path in args.records])
+    elif args.command == "make":
+        freeze(args.archive.resolve(), args.manifest, [],
+               [(args.parent, args.recipe, {"bpk_id": args.bpk_id,
+                                            **{name: json.loads(value) for name, value in map(
+                                                lambda item: item.split("=", 1), args.arg)}}, args.bpk_id)])
+    elif args.command == "select":
         select(args.archive.resolve(), args.manifest, args.records_from)
     else:
-        snapshot(args.out, args.archive / ".work/same-output", args.manifest, args.scratch)
+        snapshot(args.out, args.archive / ".work/same-output", args.manifest, args.scratch,
+                 args.only and args.only.split(","))
     return 0
 
 

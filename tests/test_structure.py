@@ -1,6 +1,6 @@
 import unittest
 
-from idn_dharmasastra_archive.ocr.heading_model import HeadingModel, has_number_slot, printed_number
+from idn_dharmasastra_archive.ocr.heading_model import HeadingModel, has_number_slot, numeral, printed_number
 from idn_dharmasastra_archive.ocr.structure import attach_legal_structure, list_structure, possible_unmapped_annex
 
 
@@ -84,6 +84,9 @@ class LegalStructureTests(unittest.TestCase):
     def test_number_field_survives_heading_spacing_errors(self):
         self.assertEqual(printed_number("BA B XI", "bab"), "XI")
         self.assertEqual(printed_number("Paragraf5", "paragraf"), "5")
+
+    def test_a_number_is_read_as_digits_ordinal_word_or_roman_numeral(self):
+        self.assertEqual([12, 2, 3, 1, 14, 9, None], [numeral(text) for text in ("12", "Kedua", "ke tiga", "kesatu", "XIV", "ix", "bukan")])
 
     def test_number_gate_tolerates_ocr_errors_and_rejects_bare_words(self):
         for text, kind in (("Pasal .", "pasal"), ("Pasal ini", "pasal"), ("BAB ...", "bab"), ("Bagian", "bagian")):

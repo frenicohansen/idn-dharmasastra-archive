@@ -93,6 +93,11 @@ class TableStructureTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(COMBINED_RATE.fullmatch(text))
 
+    def test_a_table_that_is_never_closed_is_not_a_table(self):
+        self.assertTrue(parse_table("<table><tr><td>a</td></tr></table>"))
+        with self.assertRaises(ValueError):
+            parse_table("<table><tr><td>a</td></tr>")
+
     def test_a_unit_column_is_told_by_short_repeated_texts_beside_amounts(self):
         def table(*rows):
             html = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)

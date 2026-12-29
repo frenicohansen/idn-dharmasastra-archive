@@ -80,6 +80,13 @@ class Decide(unittest.TestCase):
         file = self.file(title_page("PERATURAN WALIKOTA SUNGAI PENUH", 47, 2022, "TUNJANGAN"), sha="m", inner_path="b/47.pdf")
         self.assertEqual(owner.OTHER, owner.decide(file, THREE, known)["outcome"])
 
+    def test_another_number_with_a_partly_alike_subject_is_still_another_law(self):
+        hotel = law(3, "perda-kota-sungai-penuh_3_2022", "perda kota sungai penuh no 3 tahun 2022 tentang pajak hotel")
+        member = lambda subject: self.file(title_page("PERATURAN DAERAH KOTA SUNGAI PENUH", 47, 2022, subject),
+                                           sha="m", inner_path="b/47.pdf")
+        self.assertEqual(owner.OTHER, owner.decide(member("RETRIBUSI PARKIR"), hotel, known_of(hotel))["outcome"])
+        self.assertNotEqual(owner.OTHER, owner.decide(member("PAJAK RESTORAN"), hotel, known_of(hotel))["outcome"])
+
     def test_nothing_printed_cannot_be_told(self):
         result = owner.decide(self.file(page("....\n")), THREE, known_of(THREE))
         self.assertEqual((owner.UNCLEAR, "no_number_and_year_printed"), (result["outcome"], result["reason"]))

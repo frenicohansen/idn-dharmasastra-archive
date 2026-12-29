@@ -4,9 +4,18 @@
       "source": ".work/second-reader/pass-scan-B/pp/regulations/5495.json",
       "sha256": "bb29c1223ab1acaf72542314b650086dcb6b944fb3f4b864f3d3cc29869bfd48",
       "covers": [
+        "doubt:reader_check",
+        "doubt:two_readers_disagree_on_a_number",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page",
         "ruled_candidate",
         "ruled_zero",
         "second_with_number_disagreement",
@@ -18,7 +27,12 @@
       "source": ".work/second-reader/pass-scan-A/pp/regulations/5789.json",
       "sha256": "811de030f6635325c9a5db153204ba8a045924dea7d742e2f93d7834b94c3405",
       "covers": [
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
+        "q:no_problem_found",
+        "reordered_indra",
+        "route:accept_local_ocr",
         "ruled_zero"
       ],
       "former_tier1_pages": []
@@ -27,8 +41,54 @@
       "source": "/tmp/dharmasastra-triage/image-body-followup/final/33405.json",
       "sha256": "bfcfc7e2e6d4b8b22e31990db8069a4525da279b7be6424669845be6a65489c1",
       "covers": [
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
         "pdf_facts_v1",
+        "q:no_problem_found",
+        "q:unread",
+        "route:accept_local_ocr",
+        "route:accept_native",
         "rules_router"
+      ],
+      "former_tier1_pages": []
+    },
+    "38594": {
+      "made": {
+        "from": "uu-perppu/regulations/38594.json",
+        "recipe": "pages",
+        "arguments": {
+          "bpk_id": 38594,
+          "keep": [
+            7,
+            8,
+            9
+          ]
+        }
+      },
+      "sha256": "580b8b904bcd90d90acec8af3db070448404d959d79a3db267b91d456a746df7",
+      "covers": [
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:likely_picture",
+        "doubt:other_script",
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
+        "doubt:table_without_reliable_cells",
+        "escalate_hard_page",
+        "mixed_1_2_queued",
+        "native:retry_contrast",
+        "other_script",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
+        "q:doubtful",
+        "q:no_problem_found",
+        "reordered_indra",
+        "route:accept_local_ocr",
+        "route:accept_native",
+        "route:escalate_hard_page",
+        "rules_router",
+        "vlm_needs_review"
       ],
       "former_tier1_pages": []
     },
@@ -38,6 +98,10 @@
       "covers": [
         "belongs_to_another_law",
         "every_file_another_laws",
+        "owner:belongs_to_another_law",
+        "ownerwhy:number_and_year_of_a_law_that_shares_the_file",
+        "q:no_problem_found",
+        "route:accept_native",
         "rules_router",
         "tier1_only"
       ],
@@ -49,8 +113,18 @@
       "covers": [
         "cannot_tell",
         "column_guide",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:belongs_here",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year",
+        "ownerwhy:number_and_year_do_not_match",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "route:escalate_hard_page",
         "rules_router"
       ],
       "former_tier1_pages": []
@@ -59,7 +133,11 @@
       "source": "/tmp/dharmasastra-triage/image-body-followup/final/42527.json",
       "sha256": "d3a8bada44326f75cef3567166105c7ec6819a5fa3584f5632ab251a92f60670",
       "covers": [
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
+        "q:no_problem_found",
+        "route:accept_native",
         "rules_router",
         "tier1_only"
       ],
@@ -69,7 +147,11 @@
       "source": "/tmp/dharmasastra-triage/image-body-followup/final/42528.json",
       "sha256": "e7674f09c52f675cfe5da8c9275a36a5ce105744627dbacd62de35765fa91209",
       "covers": [
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
+        "q:no_problem_found",
+        "route:accept_native",
         "rules_router",
         "tier1_only"
       ],
@@ -80,7 +162,11 @@
       "sha256": "2e94e41b457edeaf605026c92803adbbc520a24f476aebe946c4d0b10a242a60",
       "covers": [
         "old_search_spelling",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
+        "q:no_problem_found",
+        "route:accept_native",
         "rules_router",
         "tier1_only"
       ],
@@ -91,7 +177,11 @@
       "sha256": "e89be23ac5a6201a8dfcf0d14dd8c05070c2b5936ddd5c577c9cd968f56e34b4",
       "covers": [
         "old_search_spelling",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
+        "q:no_problem_found",
+        "route:accept_native",
         "rules_router",
         "tier1_only"
       ],
@@ -102,9 +192,24 @@
       "sha256": "ea8aba24595935d317debd7ce04caa09c25ccfe0a88b6b8ea5cc5ff177b3d392",
       "covers": [
         "cannot_tell",
+        "doubt:figures_without_table",
+        "doubt:likely_picture",
+        "doubt:reader_check",
+        "doubt:table_without_reliable_cells",
         "escalate_hard_page",
         "mixed_1_2_queued",
+        "native:retry_contrast",
+        "owner:belongs_here",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year",
+        "ownerwhy:number_and_year_do_not_match",
         "parsed_vlm_table",
+        "q:doubtful",
+        "q:no_problem_found",
+        "q:unread",
+        "route:accept_local_ocr",
+        "route:accept_native",
+        "route:escalate_hard_page",
         "rules_router",
         "vlm_needs_review"
       ],
@@ -115,9 +220,20 @@
       "sha256": "a5fd8af6e0772e1855674ffb5cd26854118618d3d65d934cc3d62ab97266ee16",
       "covers": [
         "cannot_tell",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
         "escalate_hard_page",
         "mixed_1_2_queued",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:accept_native",
+        "route:escalate_hard_page",
         "rules_router"
       ],
       "former_tier1_pages": []
@@ -126,9 +242,30 @@
       "source": "perda-first-tranche/regulations/51841.json",
       "sha256": "a98ca366abfd12cbd11f507ae8a1b5745e87ad396e25b53d80307adc561ce3c0",
       "covers": [
+        "doubt:reader_check",
+        "doubt:table_without_reliable_cells",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
+        "q:doubtful",
+        "route:escalate_hard_page",
         "token_cap_reached",
         "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "52120": {
+      "source": "pp/regulations/52120.json",
+      "sha256": "57fceb22f32e6089c1ac1b90e10d7a322ff88d8ae68bdd81d576740e20d4be4c",
+      "covers": [
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
       ],
       "former_tier1_pages": []
     },
@@ -140,12 +277,60 @@
       ],
       "former_tier1_pages": []
     },
+    "54712": {
+      "source": "archive/keputusan-presiden-keppres/batch-002/regulations/54712.json",
+      "sha256": "ce786d7372dfbb9446ef0358a77ac2fa558ebacbd07e20e6af1d35dac505dcd4",
+      "covers": [
+        "doubt:image_body_unverified",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "55524": {
+      "source": "archive/keputusan-presiden-keppres/batch-003/regulations/55524.json",
+      "sha256": "5645b1510be7919d6d3d74f07ae5eb3f69dc983bf580bbc8d184a0f3732e17a1",
+      "covers": [
+        "owner:belongs_here",
+        "ownerwhy:title_fits_and_no_other_law_claims_it",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "57592": {
+      "source": "archive/keputusan-presiden-keppres/batch-002/regulations/57592.json",
+      "sha256": "cce598ce9e739173af50d77a7011dd262332e69b5960d72a5e7e110f321863ae",
+      "covers": [
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:belongs_to_another_law",
+        "ownerwhy:number_and_year_of_another_law",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page"
+      ],
+      "former_tier1_pages": []
+    },
     "57787": {
       "source": "pp/regulations/57787.json",
       "sha256": "2b2eaa55438d0286c55cd3c71b555d0f9d2506595d2e92eaaa8cb7eb3f127cef",
       "covers": [
         "belongs_to_another_law",
         "every_file_another_laws",
+        "owner:belongs_to_another_law",
+        "ownerwhy:number_and_year_of_a_law_that_shares_the_file",
+        "q:no_problem_found",
+        "route:accept_native",
         "rules_router",
         "tier1_only"
       ],
@@ -155,8 +340,17 @@
       "source": "/tmp/dharmasastra-triage/image-body-followup/final/62761.json",
       "sha256": "dfaad9d833e14751ee4310a40fa6ba47662ef21199751cf5ccdf309c1a0c08f6",
       "covers": [
+        "doubt:reader_check",
         "escalate_hard_page",
-        "pdf_facts_v1"
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year_on_a_later_page",
+        "pdf_facts_v1",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page"
       ],
       "former_tier1_pages": []
     },
@@ -165,7 +359,17 @@
       "sha256": "fdbc028b065bb80c2a6c7c9f11ce654a0ad87bef6b4341052b283d983d7f6107",
       "covers": [
         "cannot_tell",
+        "doubt:article_number_skipped",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "route:escalate_hard_page",
         "rules_router"
       ],
       "former_tier1_pages": []
@@ -175,8 +379,16 @@
       "sha256": "a6e5434d6154c3ad6474649947962a437a037e38952bbb041e278d5ca3bbf6a9",
       "covers": [
         "cannot_tell",
+        "doubt:reader_check",
         "escalate_hard_page",
         "mixed_1_2_queued",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:accept_native",
+        "route:escalate_hard_page",
         "rules_router"
       ],
       "former_tier1_pages": []
@@ -233,7 +445,12 @@
       "source": ".work/same-output/office/69488.json",
       "sha256": "3f822a75daba93450abc5928bcd74ee684688793734f646f7256d3a6b991c491",
       "covers": [
+        "old_search_spelling",
         "onlyoffice_x2t",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
+        "q:no_problem_found",
+        "route:accept_native",
         "tier1_only"
       ],
       "former_tier1_pages": []
@@ -242,12 +459,21 @@
       "source": "/tmp/dharmasastra-triage/image-body-followup/final/73183.json",
       "sha256": "875f5faf7912ca893a6c6b816b87eb754c2a7c7cb40464e21d71acd16b758eb2",
       "covers": [
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
         "escalate_hard_page",
         "former_tier1",
         "image_body",
+        "native:retry_contrast",
         "orientation_indra",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
         "pdf_facts_v1",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "route:escalate_hard_page",
         "rules_router"
       ],
       "former_tier1_pages": [
@@ -259,11 +485,31 @@
         "perpres_92_2017:p289"
       ]
     },
+    "76497": {
+      "source": "/tmp/dharmasastra-triage/office/records/regulations/76497.json",
+      "sha256": "9ce05f48a240707490eaebf8d0a04b0244aca6d0dcf380fd4a8014f81274d9c9",
+      "covers": [
+        "doubt:reader_check",
+        "doubt:table_without_reliable_cells",
+        "libreoffice",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
+        "q:doubtful",
+        "route:review_office",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
     "77870": {
       "source": ".work/same-output/office/77870.json",
       "sha256": "7b0a0429b648f76023291f34fd3c08bb08637ce8ef5a1005f4b18af7b973110c",
       "covers": [
         "libreoffice",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:no_problem_found",
+        "route:accept_native",
         "tier1_only"
       ],
       "former_tier1_pages": []
@@ -272,9 +518,51 @@
       "source": "perda-historical/batch-005/regulations/86416.json",
       "sha256": "f3d4c8dc8bea203f222e7cd2047a193027a3e8922dca0bd35d2a1620ffbbfea1",
       "covers": [
+        "column_guide",
+        "doubt:clause_number_skipped",
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page",
         "table_links"
+      ],
+      "former_tier1_pages": []
+    },
+    "90342": {
+      "source": "archive/keputusan-presiden-keppres/batch-026/regulations/90342.json",
+      "sha256": "d05b22f381cf035ed8869c8bc4aaf7b7f2457cf2b191be7beb4057c35e48d2d7",
+      "covers": [
+        "doubt:unreadable_number",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:doubtful",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "90350": {
+      "source": "archive/keputusan-presiden-keppres/batch-026/regulations/90350.json",
+      "sha256": "0d46221098ea0f0b79c8a4c3bc9e55e50c01fbd1aaffbb269732d5ba25dd7aca",
+      "covers": [
+        "doubt:columns_or_sentences",
+        "old_search_spelling",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
       ],
       "former_tier1_pages": []
     },
@@ -282,10 +570,94 @@
       "source": ".work/second-reader/pass-scan-B/batch-004/regulations/128087.json",
       "sha256": "2330f97bef4713107192dc794ca372ba57d181dcb725e5ba2de2567e8bc67a3b",
       "covers": [
+        "column_guide",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page",
         "ruled_candidate",
         "second_without_number_disagreement"
+      ],
+      "former_tier1_pages": []
+    },
+    "129541": {
+      "made": {
+        "from": "41578",
+        "recipe": "rehomed",
+        "arguments": {
+          "bpk_id": 129541
+        }
+      },
+      "sha256": "81d8bd37da2bb54de44347a69f5380635e288812a8ebcf40eea84f53bdd99047",
+      "covers": [
+        "amends_unknown",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "129543": {
+      "made": {
+        "from": "41578",
+        "recipe": "rehomed",
+        "arguments": {
+          "bpk_id": 129543
+        }
+      },
+      "sha256": "ee393730767e08caa2f279945ce6de3d7ae7f375217989e1c18a7c5d6f4e8bab",
+      "covers": [
+        "amends_false",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "149209": {
+      "made": {
+        "from": "41578",
+        "recipe": "rehomed",
+        "arguments": {
+          "bpk_id": 149209
+        }
+      },
+      "sha256": "0999371d6e79183ac059cdcf32df68d8784d2d2c38902f452d955cc97f644492",
+      "covers": [
+        "amends_true",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "151386": {
+      "source": "archive/keputusan-presiden-keppres/batch-015/regulations/151386.json",
+      "sha256": "8c799bd00ebb72233289567c90b8529cb52df99dac9a4ea3578bebc1f3f2c781",
+      "covers": [
+        "doubt:reader_check",
+        "doubt:text_side_by_side",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:doubtful",
+        "route:escalate_hard_page"
       ],
       "former_tier1_pages": []
     },
@@ -293,12 +665,24 @@
       "source": "/tmp/dharmasastra-triage/image-body-followup/final/161846.json",
       "sha256": "1ad2726f7026555445cdf88ff1ca72e5e48a8e815bce167c073200f4ec0020ef",
       "covers": [
+        "doubt:image_body_partly_unread",
+        "doubt:likely_picture",
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
         "escalate_hard_page",
         "former_tier1",
         "image_body",
         "mixed_1_2_queued",
+        "native:retry_contrast",
         "orientation_indra",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
         "pdf_facts_v1",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:accept_native",
+        "route:escalate_hard_page",
         "ruled_candidate",
         "rules_router"
       ],
@@ -313,11 +697,92 @@
         "pp_16_2021:p2265"
       ]
     },
+    "170898": {
+      "made": {
+        "from": "archive/perda/batch-045/regulations/170898.json",
+        "recipe": "title_page",
+        "arguments": {
+          "bpk_id": 170898,
+          "mode": "other"
+        }
+      },
+      "sha256": "67531cdc0960888f6d143fbf22e60d82101e9f7ac02b6418bf6cecf503fa7011",
+      "covers": [
+        "doubt:clause_number_skipped",
+        "owner:belongs_to_another_law",
+        "ownerwhy:another_number_and_year_printed",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "177882": {
+      "made": {
+        "from": "archive/perda/batch-037/regulations/177882.json",
+        "recipe": "title_page",
+        "arguments": {
+          "bpk_id": 177882,
+          "mode": "before"
+        }
+      },
+      "sha256": "b6499dbe04c9ace668bf25577cc3bd2c75dd7b90422eb4aaa08adb40805a0ec4",
+      "covers": [
+        "doubt:image_body_unverified",
+        "owner:belongs_to_another_law",
+        "ownerwhy:another_law_printed_before_this_one",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "200657": {
+      "source": "archive/perda/batch-044/regulations/200657.json",
+      "sha256": "ad3a4929b1516b7f8705f09f4503a0400d7a8df8eaf5020d82bbcc46006e4e9a",
+      "covers": [
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
+        "escalate_hard_page",
+        "mixed_1_2_queued",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:accept_native",
+        "route:escalate_hard_page",
+        "rules_router"
+      ],
+      "former_tier1_pages": []
+    },
+    "232885": {
+      "source": "archive/perda/batch-026/regulations/232885.json",
+      "sha256": "aed870def6809eaaec09ceba8924d3676d9e03a24b241c4f7c0bb4e4396c8dae",
+      "covers": [
+        "owner:belongs_here",
+        "ownerwhy:partial_number_and_title",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
     "267940": {
       "source": "archive/perda/batch-023/regulations/267940.json",
       "sha256": "e6538fe508209715f7fd707dd71fc105131d9a063dd926d708c4e6e4a6f80ec9",
       "covers": [
-        "cannot_tell"
+        "cannot_tell",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:no_reading",
+        "q:unread",
+        "route:accept_local_ocr"
       ],
       "former_tier1_pages": []
     },
@@ -325,7 +790,46 @@
       "source": "archive/perda/batch-023/regulations/267947.json",
       "sha256": "f9f9721afe6fd6d45d7ade31e493e4a11f6f9265e605821a928c5a10116ee586",
       "covers": [
-        "cannot_tell"
+        "cannot_tell",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:no_reading",
+        "q:unread",
+        "route:accept_local_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "291780": {
+      "made": {
+        "from": "archive/perda/batch-017/regulations/291780.json",
+        "recipe": "title_page",
+        "arguments": {
+          "bpk_id": 291780,
+          "mode": "several"
+        }
+      },
+      "sha256": "9ca39eba10717cf7da7b4677cbe728c30482c5102bd2aecb90fc02dfa772be2a",
+      "covers": [
+        "doubt:image_body_unverified",
+        "owner:covers_several_laws",
+        "ownerwhy:titles_of_several_laws_printed",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "293378": {
+      "source": "/tmp/dharmasastra-triage/perda-t4-50/search-pilot/regulations/293378.json",
+      "sha256": "4e2445200dcaad1cea94bceab4d791ad37ba4d9a0ebaa034eb5057d1ca28a779",
+      "covers": [
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
+        "q:no_problem_found",
+        "rules_router",
+        "vlm_agree"
       ],
       "former_tier1_pages": []
     },
@@ -334,9 +838,16 @@
       "sha256": "ef20726d035dedf51389cc24e310a2aaba8720d747ca5b6ce67e3976d54eef50",
       "covers": [
         "cannot_tell",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
         "possible_missed_headings",
-        "reordered_indra"
+        "q:doubtful",
+        "reordered_indra",
+        "route:escalate_hard_page"
       ],
       "former_tier1_pages": []
     },
@@ -345,8 +856,16 @@
       "sha256": "69206fa09c1baef7f2b5c338fb79bf069dbeb72cf2ba73b533eb9cc4c75dad1b",
       "covers": [
         "cannot_tell",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
         "possible_missed_headings",
+        "q:doubtful",
+        "route:escalate_hard_page",
         "vlm_reject_fallback_to_ocr"
       ],
       "former_tier1_pages": []
@@ -355,8 +874,18 @@
       "source": "perda-historical/batch-004/regulations/295599.json",
       "sha256": "127bd05e7af74affaf663a48f19aa7c005ebc009a13f739cced84db924021c56",
       "covers": [
+        "column_guide",
+        "doubt:clause_number_skipped",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page",
         "table_links"
       ],
       "former_tier1_pages": []
@@ -365,9 +894,16 @@
       "source": ".work/second-reader/pass-scan-A/batch-001/regulations/303003.json",
       "sha256": "18a69e8f2bc642ec11601cf0eefc3743656f5bb9b97a0b799647cb06d0fe9b35",
       "covers": [
+        "doubt:reader_check",
         "escalate_hard_page",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page",
         "ruled_candidate",
         "ruled_zero"
       ],
@@ -378,9 +914,16 @@
       "sha256": "182d0aa392039d9911c810c32a8249482b069a98d57b60fcb76740fe907e5ae5",
       "covers": [
         "cannot_tell",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
         "possible_missed_headings",
-        "reordered_indra"
+        "q:doubtful",
+        "reordered_indra",
+        "route:escalate_hard_page"
       ],
       "former_tier1_pages": []
     },
@@ -389,8 +932,19 @@
       "sha256": "1c5962c35321fb06f46a7edfd90881f0ca8d501c3b40f2f152d42e76025de0a8",
       "covers": [
         "cannot_tell",
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:likely_picture",
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
+        "doubt:table_without_reliable_cells",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
         "possible_missed_headings",
+        "q:doubtful",
+        "route:escalate_hard_page",
         "vlm_reject_fallback_to_ocr"
       ],
       "former_tier1_pages": []
@@ -399,9 +953,19 @@
       "source": ".work/second-reader/pass-scan-B/uu-perppu/regulations/307273.json",
       "sha256": "9ca8b27f0b416c290e8b3bc9246ce049c4996c9d833badbc52aa10003d11f9df",
       "covers": [
+        "doubt:reader_check",
+        "doubt:table_without_reliable_cells",
+        "doubt:two_readers_disagree_on_a_number",
         "escalate_hard_page",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "reordered_indra",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page",
         "ruled_zero",
         "second_with_number_disagreement",
         "second_without_number_disagreement"
@@ -412,9 +976,17 @@
       "source": ".work/second-reader/pass-scan-B/uu-perppu/regulations/332356.json",
       "sha256": "37ebbb45ca6386817579d951028b6e25a2ec9073455f5ff1d6f8b11ece7aec12",
       "covers": [
+        "doubt:reader_check",
         "escalate_hard_page",
+        "owner:belongs_here",
+        "ownerwhy:number_and_year",
         "pdf_facts_v1",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "reordered_indra",
+        "route:accept_local_ocr",
+        "route:escalate_hard_page",
         "ruled_zero",
         "second_without_number_disagreement"
       ],
@@ -425,7 +997,15 @@
       "sha256": "eddd7c714247c5025a5d4347f34c8ddf37d2ae50dd591f1210c644769844b88f",
       "covers": [
         "cannot_tell",
+        "doubt:article_number_skipped",
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:doubtful",
+        "route:escalate_hard_page",
         "vlm_needs_review"
       ],
       "former_tier1_pages": []
@@ -435,8 +1015,17 @@
       "sha256": "f1f613ff7a8d8e0aab85eb158d13bdf8bbd259d54ea43d56d660486d01521f71",
       "covers": [
         "cannot_tell",
+        "doubt:article_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:escalate_hard_page",
         "vlm_agree"
       ],
       "former_tier1_pages": []
@@ -446,10 +1035,38 @@
       "sha256": "4cb2bb091091f43f4e64fdc25426d088369d97423e4d3b1d9686d2a3eaeacd91",
       "covers": [
         "cannot_tell",
+        "doubt:article_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "doubt:table_without_reliable_cells",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
         "parsed_vlm_table",
         "possible_missed_headings",
+        "q:doubtful",
+        "route:escalate_hard_page",
         "vlm_needs_review"
+      ],
+      "former_tier1_pages": []
+    },
+    "338184": {
+      "source": "perda-next-tranche/regulations/338184.json",
+      "sha256": "1d4fbeeee860674975e11613ab0b8d36d86e784a593a99f632b5566c861cc990",
+      "covers": [
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "doubt:reading_order",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "owner:cannot_tell",
+        "ownerwhy:no_number_and_year_printed",
+        "q:doubtful",
+        "route:escalate_hard_page"
       ],
       "former_tier1_pages": []
     },
@@ -458,7 +1075,13 @@
       "sha256": "1a2a6515deedce73f658461397493c92051a6440d9ab7fe8d06c81b5ecb4b845",
       "covers": [
         "cannot_tell",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:doubtful",
+        "route:escalate_hard_page",
         "vlm_needs_review"
       ],
       "former_tier1_pages": []
@@ -468,9 +1091,33 @@
       "sha256": "a104a49a5ce4da7caa929a9228a34d3e7efca3efa9552eddaa30da4093d571a7",
       "covers": [
         "cannot_tell",
+        "doubt:article_number_skipped",
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
         "escalate_hard_page",
+        "native:retry_contrast",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
         "possible_missed_headings",
+        "q:doubtful",
+        "q:no_problem_found",
+        "reordered_indra",
+        "route:escalate_hard_page",
         "vlm_agree"
+      ],
+      "former_tier1_pages": []
+    },
+    "347527": {
+      "source": "archive/perda/batch-001/regulations/347527.json",
+      "sha256": "0ca8a244c91b9226683d235c1148a0a08d2c5208821a25091667ba9c85ad7d5e",
+      "covers": [
+        "owner:belongs_to_another_law",
+        "ownerwhy:same_number_and_year_closer_title",
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
       ],
       "former_tier1_pages": []
     },
@@ -480,21 +1127,440 @@
       "covers": [
         "cannot_tell",
         "column_guide",
-        "escalate_hard_page"
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
+        "escalate_hard_page",
+        "owner:cannot_tell",
+        "ownerwhy:number_and_year_do_not_match",
+        "q:doubtful",
+        "reordered_indra",
+        "route:escalate_hard_page"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000001": {
+      "made": {
+        "from": "338198",
+        "recipe": "failed_page",
+        "arguments": {
+          "bpk_id": 900000001
+        }
+      },
+      "sha256": "e227e879381b37e728034ebcea8199a044fc89df04c6bfab47c3c0626def2cf2",
+      "covers": [
+        "doubt:reader_check",
+        "failed_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "q:unread",
+        "route:escalate_hard_page",
+        "vlm_needs_review"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000002": {
+      "made": {
+        "from": "338386",
+        "recipe": "unparsed_vlm_table",
+        "arguments": {
+          "bpk_id": 900000002
+        }
+      },
+      "sha256": "6b379a8dae16de55e0ac2d6a920193a12bf2c71a6b370ae8acc9f986d216f77d",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "doubt:table_without_reliable_cells",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "reordered_indra",
+        "route:escalate_hard_page",
+        "unparsed_vlm_table",
+        "vlm_agree"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000003": {
+      "made": {
+        "from": "333632",
+        "recipe": "loop_stopped",
+        "arguments": {
+          "bpk_id": 900000003
+        }
+      },
+      "sha256": "840192a1e97d242572a9c929d1f672a4e9a6b72550e0406ae0806d0b073eb2d3",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
+        "escalate_hard_page",
+        "loop_stopped",
+        "native:retry_contrast",
+        "q:doubtful",
+        "route:escalate_hard_page",
+        "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000005": {
+      "made": {
+        "from": "338158",
+        "recipe": "indra_tiny_lm",
+        "arguments": {
+          "bpk_id": 900000005
+        }
+      },
+      "sha256": "566e9c438d19e15768b4ae764897537e15e8394938e69076127687818dc3cd9d",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "doubt:table_without_reliable_cells",
+        "escalate_hard_page",
+        "indra_tiny_lm",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "parsed_vlm_table",
+        "q:doubtful",
+        "route:escalate_hard_page",
+        "vlm_needs_review"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000006": {
+      "made": {
+        "from": "73183",
+        "recipe": "orientation_boxes",
+        "arguments": {
+          "bpk_id": 900000006
+        }
+      },
+      "sha256": "24f29cad256c615cd56b63e07844000924f17b72fa8f11a5f7cdfd0d11ec4663",
+      "covers": [
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "image_body",
+        "native:retry_contrast",
+        "orientation_boxes",
+        "orientation_indra",
+        "pdf_facts_v1",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "route:escalate_hard_page",
+        "rules_router"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000007": {
+      "made": {
+        "from": "161846",
+        "recipe": "image_body_unread",
+        "arguments": {
+          "bpk_id": 900000007
+        }
+      },
+      "sha256": "2a58d29f09a0dad236e33524b31b0f57c5c413fdc6be5bae830cc0ae1cd3fe4c",
+      "covers": [
+        "doubt:image_body_partly_unread",
+        "doubt:image_body_unread",
+        "doubt:likely_picture",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "image_body",
+        "mixed_1_2_queued",
+        "native:retry_contrast",
+        "orientation_indra",
+        "pdf_facts_v1",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_local_ocr",
+        "route:accept_native",
+        "route:escalate_hard_page",
+        "ruled_candidate",
+        "rules_router"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000010": {
+      "made": {
+        "from": "338386",
+        "recipe": "vlm_text",
+        "arguments": {
+          "bpk_id": 900000010,
+          "mode": "loop"
+        }
+      },
+      "sha256": "7f8574031ab5fcb8cbdb90b96d1348bd8bf35614dc1104eb440a644fd100ddfa",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "reordered_indra",
+        "route:escalate_hard_page",
+        "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000011": {
+      "made": {
+        "from": "338198",
+        "recipe": "vlm_text",
+        "arguments": {
+          "bpk_id": 900000011,
+          "mode": "long"
+        }
+      },
+      "sha256": "485e7707d2c066e66d7d2e4a5864bdf66af0309ef8eca1ef1fe576517d01e63b",
+      "covers": [
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "route:escalate_hard_page",
+        "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000012": {
+      "made": {
+        "from": "333632",
+        "recipe": "vlm_text",
+        "arguments": {
+          "bpk_id": 900000012,
+          "mode": "marker"
+        }
+      },
+      "sha256": "e8bf9ebb89baa9b92a152ce274290ac6ca064cacedce2b8b8705281e5daebc1d",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "doubt:table_rows_disagree_with_page",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "route:escalate_hard_page",
+        "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000013": {
+      "made": {
+        "from": "338158",
+        "recipe": "vlm_text",
+        "arguments": {
+          "bpk_id": 900000013,
+          "mode": "english"
+        }
+      },
+      "sha256": "a17c18d409c13f59b616cde23f3fdc4151748a72da9069834afb8b77f0059891",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "parsed_vlm_table",
+        "q:doubtful",
+        "route:escalate_hard_page",
+        "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000014": {
+      "made": {
+        "from": "338386",
+        "recipe": "vlm_text",
+        "arguments": {
+          "bpk_id": 900000014,
+          "mode": "short"
+        }
+      },
+      "sha256": "c5f7d0e8ad077d788698bf6ba7dcc6a387e88f846cbb9fc01d44e6845ac7e6f9",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "reordered_indra",
+        "route:escalate_hard_page",
+        "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000015": {
+      "made": {
+        "from": "55524",
+        "recipe": "two_part_id",
+        "arguments": {
+          "bpk_id": 900000015
+        }
+      },
+      "sha256": "e155c0038e0e14dfd494aa2d66bb8099199afb18ff22f3ec4505cae1d29253b9",
+      "covers": [
+        "q:no_problem_found",
+        "route:accept_native",
+        "rules_router",
+        "tier1_only"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000016": {
+      "made": {
+        "from": "73183",
+        "recipe": "ink_out",
+        "arguments": {
+          "bpk_id": 900000016,
+          "share": 0.3
+        }
+      },
+      "sha256": "931a5fe181580db63f0a18ebaf0f60e6d78b4469a5929b3aada8b7f3264bec66",
+      "covers": [
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "image_body",
+        "native:retry_contrast",
+        "orientation_indra",
+        "pdf_facts_v1",
+        "q:doubtful",
+        "q:no_problem_found",
+        "route:accept_native",
+        "route:escalate_hard_page",
+        "rules_router"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000017": {
+      "made": {
+        "from": "338386",
+        "recipe": "stale_headings",
+        "arguments": {
+          "bpk_id": 900000017
+        }
+      },
+      "sha256": "82de3ff8ed7910a83e04a8d8c3311db02339d523c3eceabe193516ae529333a5",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "q:no_problem_found",
+        "reordered_indra",
+        "route:escalate_hard_page",
+        "vlm_agree"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000018": {
+      "made": {
+        "from": "338158",
+        "recipe": "vlm_text",
+        "arguments": {
+          "bpk_id": 900000018,
+          "mode": "third"
+        }
+      },
+      "sha256": "abe0b45117d7082de1cfca185014becb2dc8deb6be326a002cd9f3f3bbf24e2c",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "old_search_spelling",
+        "q:doubtful",
+        "route:escalate_hard_page",
+        "vlm_reject_fallback_to_ocr"
+      ],
+      "former_tier1_pages": []
+    },
+    "900000019": {
+      "made": {
+        "from": "338386",
+        "recipe": "vlm_text",
+        "arguments": {
+          "bpk_id": 900000019,
+          "mode": "figure"
+        }
+      },
+      "sha256": "cf2a089d98c1b7a7377c6e914335ed26e2bb4082c685d05f248dfa54e6934b24",
+      "covers": [
+        "doubt:article_number_skipped",
+        "doubt:clause_number_skipped",
+        "doubt:heading_found_by_model",
+        "doubt:reader_check",
+        "escalate_hard_page",
+        "native:retry_contrast",
+        "q:doubtful",
+        "q:unread",
+        "reordered_indra",
+        "route:escalate_hard_page",
+        "vlm_needs_review"
       ],
       "former_tier1_pages": []
     }
   },
   "gpu_pages": [
     "keputusan-presiden-keppres_14_1991:p5",
+    "keputusan-presiden-keppres_153_1967:p1",
+    "keputusan-presiden-keppres_1_2013:p3",
     "perda-kab-bantaeng_11_1974:p1",
     "perda-kab-bantaeng_17_1990:p1",
     "perda-kab-bantaeng_17_1990:p3",
     "perda-kab-bantaeng_25_1969:p1",
     "perda-kab-bantaeng_25_1969:p3",
     "perda-kab-bantaeng_5_1973:p2",
+    "perda-kab-bantaeng_7_1970:p1",
+    "perda-kab-bantaeng_7_1970:p2",
     "perda-kab-bantaeng_8_1977:p1",
     "perda-kab-bantaeng_8_1977:p3",
+    "perda-kab-bantaeng_900000006_1973:p2",
+    "perda-kab-bantaeng_900000011_1977:p1",
+    "perda-kab-bantaeng_900000011_1977:p3",
+    "perda-kab-bantaeng_900000016_1973:p2",
+    "perda-kab-bantaeng_900000019_1990:p1",
+    "perda-kab-bantaeng_900000019_1990:p3",
+    "perda-kab-bantaeng_900000020_1977:p1",
+    "perda-kab-bantaeng_900000020_1977:p3",
+    "perda-kab-bantaeng_900000027_1990:p1",
+    "perda-kab-bantaeng_900000027_1990:p3",
+    "perda-kab-bantaeng_900000030_1969:p1",
+    "perda-kab-bantaeng_900000030_1969:p3",
+    "perda-kab-bantaeng_900000031_1990:p1",
+    "perda-kab-bantaeng_900000031_1990:p3",
+    "perda-kab-bantaeng_900000034_1990:p1",
+    "perda-kab-bantaeng_900000034_1990:p3",
+    "perda-kab-bantaeng_900000036_1990:p1",
+    "perda-kab-bantaeng_900000036_1990:p3",
+    "perda-kab-bantaeng_900000038_1969:p1",
+    "perda-kab-bantaeng_900000038_1969:p3",
+    "perda-kab-bantaeng_900000043_1969:p1",
+    "perda-kab-bantaeng_900000043_1969:p3",
+    "perda-kab-bantaeng_900005_1973:p2",
+    "perda-kab-bantaeng_900008_1977:p1",
+    "perda-kab-bantaeng_900008_1977:p3",
+    "perda-kab-bantaeng_900017_1990:p1",
+    "perda-kab-bantaeng_900017_1990:p3",
+    "perda-kab-bantaeng_900025_1969:p1",
+    "perda-kab-bantaeng_900025_1969:p3",
     "perda-kab-batanghari_7_1972:p2",
     "perda-kab-kapuas_14_2000:p2",
     "perda-kab-kapuas_14_2000:p3",
@@ -509,11 +1575,18 @@
     "perda-kab-maluku-tenggara-barat_7_2025:p2",
     "perda-kab-pemalang_6_1999:p2",
     "perda-kab-pemalang_6_1999:p3",
+    "perda-kota-pekalongan_8_2020:p9",
     "perpres_102_2014_2:p1",
     "perpres_105_2024:p3",
     "perpres_105_2024:p5",
     "perpres_84_2019:p1",
     "perpres_84_2019:p2",
+    "perpres_900000098_2017:p25",
+    "perpres_900000098_2017:p9",
+    "perpres_900000108_2017:p25",
+    "perpres_900000108_2017:p9",
+    "perpres_900092_2017:p25",
+    "perpres_900092_2017:p9",
     "perpres_92_2017:p25",
     "perpres_92_2017:p9",
     "pp_10_1946:p3",
@@ -522,13 +1595,20 @@
     "pp_55_2014:p1",
     "pp_55_2014:p2",
     "pp_8_1946:p2",
+    "pp_900000023_2021:p653",
+    "pp_900000023_2021:p750",
+    "pp_900010_1946:p3",
+    "pp_900016_2021:p653",
+    "pp_900016_2021:p750",
     "uu_1_1984_2:p1",
     "uu_1_1984_2:p3",
     "uu_4_1960:p2",
     "uu_5_2025:p2",
     "uu_5_2025:p3",
     "uu_81_2024:p3",
-    "uu_81_2024:p6"
+    "uu_81_2024:p6",
+    "uu_8_2014_2:p4",
+    "uu_8_2014_2:p6"
   ],
   "inputs": {
     "tables2/A01.json": "9057397083baf3f2222cbd32aaacc3aaa48c1d55dff65b9c8fc5370ca190179f",
@@ -555,16 +1635,5 @@
     "pilot/guard-set.json": "1776b7ef3a979ca14b90295c44710126dfc531a14ece06230c1284773111ed14",
     "second-reader.onnx": "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498"
   },
-  "uncovered": [
-    "amends",
-    "covers_several_laws",
-    "failed_page",
-    "indra_tiny_lm",
-    "loop_stopped",
-    "lost_characters",
-    "orientation_boxes",
-    "other_script",
-    "retry_contrast",
-    "unparsed_vlm_table"
-  ]
+  "uncovered": []
 }
