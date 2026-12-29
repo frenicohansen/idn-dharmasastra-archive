@@ -721,6 +721,48 @@ class AmendingLaw(unittest.TestCase):
         self.assertEqual("/pasal-I/angka-2/pasal-3/ayat-1", parents["pasal-I/angka-2/pasal-3/ayat-1/huruf-b"])
         self.assertEqual("/pasal-I", parents["pasal-I/angka-3"])
 
+    def test_a_list_behind_a_colon_is_inside_the_point_when_the_next_point_comes_back_further_left(self):
+        H = self.H
+        parents = self.parents(digital(1, (
+            f"{H}Pasal I\n\nPeraturan A diubah sebagai berikut:\n1. Ketentuan Pasal 4 diubah sehingga berbunyi:\n\n"
+            f"{H}Pasal 4\n\nTim terdiri atas:\na. Ketua : Menteri A;\nb. Anggota : 1. Menteri B;\n"
+            "              2. Menteri C;\n              3. Menteri D.\n"
+            f"2. Di antara Pasal 9 dan Pasal 10 disisipkan 1 (satu) pasal:\n\n{H}Pasal 9A\n\nIsi.\n3. Pasal 11 dihapus.\n\n"
+            f"{H}Pasal II\n\nBerlaku.")))
+        self.assertEqual("/pasal-I/angka-1/pasal-4/huruf-b", parents["pasal-I/angka-1/pasal-4/huruf-b/angka-3"])
+        self.assertEqual("/pasal-I/angka-2", parents["pasal-I/angka-2/pasal-9A"])
+        self.assertEqual("/pasal-I", parents["pasal-I/angka-3"])
+
+    def test_a_list_behind_a_colon_right_of_its_point_is_not_the_point_printed_twice(self):
+        H = self.H
+        parents = self.parents(digital(1, (
+            f"{H}Pasal I\n\nPeraturan A diubah sebagai berikut:\n1. Pasal 2 dihapus.\n"
+            f"2. Ketentuan Pasal 4 diubah sehingga berbunyi:\n\n{H}Pasal 4\n\n"
+            f"Anggota : 1. Menteri B;\n              2. Menteri C;\n              3. Menteri D.\n\n{H}Pasal II\n\nBerlaku.")))
+        self.assertEqual("/pasal-I/angka-2/pasal-4", parents["pasal-I/angka-2/pasal-4/angka-2"])
+        self.assertEqual("/pasal-I/angka-2/pasal-4", parents["pasal-I/angka-2/pasal-4/angka-3"])
+
+    def test_points_stay_points_when_a_list_inside_the_last_one_takes_up_their_numbers(self):
+        H = self.H
+        parents = self.parents(digital(1, (
+            f"{H}Pasal I\n\nPeraturan A diubah sebagai berikut:\n1. Pasal 2 dihapus.\n2. Pasal 3 dihapus.\n3. Pasal 4 dihapus.\n"
+            f"4. Ketentuan Pasal 5 diubah sehingga berbunyi:\n\n{H}Pasal 5\n\n"
+            f"Anggota : 1. Menteri B;\n              2. Menteri C;\n              3. Menteri D.\n\n{H}Pasal II\n\nBerlaku.")))
+        self.assertEqual(["/pasal-I"] * 4, [parents[f"pasal-I/angka-{n}"] for n in range(1, 5)])
+        self.assertEqual("/pasal-I/angka-4/pasal-5", parents["pasal-I/angka-4/pasal-5/angka-3"])
+
+    def test_definitions_that_go_on_over_the_page_at_the_points_column_stay_in_their_article(self):
+        H = self.H
+        parents = self.parents(
+            digital(1, f"{H}Pasal I\n\nPeraturan A diubah sebagai berikut:\n    1. Ketentuan Pasal 1 diubah sehingga berbunyi:"
+                       f"\n\n{H}Pasal 1\n\nDalam Peraturan ini yang dimaksud dengan:\n       1. Menteri adalah menteri itu."),
+            digital(2, "2. Dewan adalah dewan yang dibentuk.\n3. Badan adalah badan yang dibentuk."),
+            digital(3, f"2. Ketentuan Pasal 4 diubah sehingga berbunyi:\n\n{H}Pasal 4\n\nIsi.\n3. Pasal 5 dihapus.\n\n"
+                       f"{H}Pasal II\n\nBerlaku."))
+        self.assertEqual("/pasal-I/angka-1/pasal-1", parents["pasal-I/angka-1/pasal-1/angka-3"])
+        self.assertEqual("/pasal-I/angka-2", parents["pasal-I/angka-2/pasal-4"])
+        self.assertEqual("/pasal-I", parents["pasal-I/angka-3"])
+
     def test_a_law_without_two_roman_articles_is_built_as_without_the_rule(self):
         H = self.H
         laws = [f"{H}BAB I\n{H}UMUM\n\n{H}Pasal 1\n\nIsi:\n1. satu;\n2. dua.\n\n{H}Bagian Kesatu\n{H}Umum\n\n{H}Pasal 2\n\nIsi.",
@@ -728,7 +770,7 @@ class AmendingLaw(unittest.TestCase):
         for law in laws:   # the second "Pasal I" stands alone: a misread "Pasal 1"
             with self.subTest(law=law[:30]):
                 with_rule = self.parents(digital(1, law))
-                with patch.object(text, "amended", lambda stack, node: None):
+                with patch.object(text, "amended", lambda stack, node, later=(): None):
                     self.assertEqual(self.parents(digital(1, law)), with_rule)
 
 

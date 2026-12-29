@@ -15,9 +15,10 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from difflib import SequenceMatcher
 from functools import lru_cache
-from itertools import groupby
+from itertools import groupby, islice
 from statistics import median
 
 from ..record import FURNITURE, POPPLER
@@ -997,7 +998,36 @@ def numeral(number: str) -> int | None:
     return digits[-1] + sum(a if a >= b else -a for a, b in zip(digits, digits[1:]))
 
 
-def amended(stack: list[dict], node: dict) -> list[dict] | None:
+def step(mark: dict, other: dict) -> float | None:
+    """How far right of ``other`` the mark stands, in columns: on one page any clear step counts, across pages, whose
+    margins move, only a step of a few columns. None where either was not measured."""
+    if None in (mark.get("x"), other.get("x")):
+        return None
+    return (mark["x"] - other["x"]) / (mark["column"] * (1 if mark["page"] == other["page"] else 4))
+
+
+def comes_back(node: dict, point: dict, later: Iterable[dict], rival: bool) -> bool:
+    """Whether the run of marks that ``node`` starts ("2.", "3.", ...) was a list inside ``point`` whose "1." stood
+    behind a colon or is still open (``rival``): after the run comes the point's next number again, a clear ``step``
+    left of the run. Without a clear step either way, an open "1." settles it: the number that comes back can then
+    only follow the point."""
+    if place(node["number"]) != 2:   # a list behind a colon hides its "1." only
+        return False
+    run, last_on = node, {node["page"]: node}
+    for other in later:
+        if other["level"] <= 1 or other.get("amends"):
+            return False
+        if other["type"] != node["type"]:
+            continue
+        if follows(run["number"], other["number"]):
+            run = last_on[other["page"]] = other
+            continue
+        left = step(last_on.get(other["page"], run), other)
+        return follows(point["number"], other["number"]) and left is not None and (left > 1 or rival and left >= -1)
+    return False
+
+
+def amended(stack: list[dict], node: dict, later: Iterable[dict] = ()) -> list[dict] | None:
     """The open nodes ``node`` stands in when a Roman article is open, or None when none is.
 
     Everything up to the next Roman article belongs to the open one ("Pasal I"); only an annex or an explanation,
@@ -1005,9 +1035,11 @@ def amended(stack: list[dict], node: dict) -> list[dict] | None:
     item is a point, and a point holds what it changes or inserts: the headings, articles and items printed after
     it nest under it in the usual way, until the next point. The next point is the next number of its list; when a
     list inside the inserted text could go on with the same number, the nearer column decides. A mark at the
-    point's own column, or of a kind no list inside has, is the next point too when it is a few numbers on or the
-    same number printed twice ("2." twice, then "4."); a first number ("1.") starts a list inside, unless it stands
-    at the point's column on the point's page."""
+    point's own column, or of a kind no list inside has, is the next point too when it is a few numbers on or the same
+    number printed twice ("2." twice, then "4."), but not a number printed twice away from the point on its page.
+    Any other mark of the point's kind is inside the point when it stands a clear ``step`` right of it, or is a first
+    number ("1.") away from the point's column on the point's page; so is a run of next numbers that turns out to be
+    a list inside the point (``comes_back``, over the ``later`` nodes)."""
     at = next((at for at in range(len(stack) - 1, -1, -1) if stack[at].get("amends")), None)
     if at is None:
         return None
@@ -1029,14 +1061,17 @@ def amended(stack: list[dict], node: dict) -> list[dict] | None:
         rival = next((s for s in reversed(inside) if s["type"] == kind and follows(s["number"], number)), None)
         apart = {k: abs(node["x"] - s["x"]) for k, s in (("point", last), ("rival", rival))
                  if s and None not in (node.get("x"), s.get("x"))}
+        beside = last["page"] == node["page"] and "point" in apart   # measured on the point's page
+        at_point = beside and apart["point"] <= node["column"]
         if follows(last["number"], number) and (rival is None or apart.get("point", 1) < apart.get("rival", 0)) \
-                or rival is None and (apart.get("point", node.get("column", 0) + 1) <= node["column"] or all(
-                    s["type"] != kind for s in inside)) and 0 <= place(number) - place(last["number"]) <= 3 \
-                and place(number) > 1:
-            return stack[:point]
-        if place(number) == 1 and not (last["page"] == node["page"] and apart.get("point", node["column"] + 1)
-                                       <= node["column"]):
-            return stack[:point + 1] + place_item(inside, node)
+                or rival is None and (apart.get("point", node["column"] + 1) <= node["column"] or all(
+                    s["type"] != kind for s in inside) and not (beside and number == last["number"])) \
+                and 0 <= place(number) - place(last["number"]) <= 3 and place(number) > 1:
+            if not comes_back(node, last, later, rival is not None):
+                return stack[:point]
+        elif not (place(number) == 1 and not at_point or (step(node, last) or 0) > 1):
+            return stack[:at + 1] + place_item(stack[at + 1:], node)
+        return stack[:point + 1] + place_item(inside, node)
     return stack[:at + 1] + place_item(stack[at + 1:], node)
 
 
@@ -1054,11 +1089,11 @@ def tree(nodes: list[dict], end: int) -> list[dict]:
             part = []
         elif roman_article(node) and numeral(node["number"]):
             part.append(node)
-    for node in nodes:
+    for index, node in enumerate(nodes):
         level, kind = node["level"], node["type"]
         if (ended := next((at for at, s in enumerate(stack) if s.get("until", end) <= node["start"]), None)) is not None:
             stack = stack[:ended]   # a block of the opening that the paragraphs before have closed
-        if (inside := amended(stack, node)) is not None:
+        if (inside := amended(stack, node, islice(nodes, index + 1, None))) is not None:
             stack = inside
         elif level == 6:
             stack = place_item(stack, node)
