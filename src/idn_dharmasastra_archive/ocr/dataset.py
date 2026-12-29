@@ -37,6 +37,7 @@ import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
+from idn_dharmasastra_archive import ocr
 from .. import facts as bpk
 from . import dataset_text, file_owner
 from .heading_model import HeadingModel, packaged
@@ -67,8 +68,12 @@ def facts_of(kind: str, region: str | None) -> dict[int, dict]:
 
 def code_version() -> str:
     """Changes with every module that shapes the published text."""
-    folder = Path(__file__).parent
-    return hashlib.sha256(b"".join(path.read_bytes() for path in sorted(folder.glob("*.py")))).hexdigest()
+    folder = Path(ocr.__file__).parent
+    version = hashlib.sha256()
+    for path in sorted(folder.rglob("*.py")):
+        version.update(path.relative_to(folder).as_posix().encode() + b"\0")
+        version.update(hashlib.sha256(path.read_bytes()).digest())
+    return version.hexdigest()
 
 
 def packed(rows: list[dict]) -> bytes:

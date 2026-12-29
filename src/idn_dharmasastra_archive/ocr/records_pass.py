@@ -73,7 +73,7 @@ UNIT = f"""
 set -e
 rm -f /content/result.tgz
 cd {colab_run.REMOTE_REPO} && tar xzf /content/unit.tgz
-uv run python -u -m idn_dharmasastra_archive.ocr.records_pass --remote {colab_run.REMOTE_REPO}/unit.json --result /content/result.tgz
+uv run python -u -m {__spec__.name} --remote {colab_run.REMOTE_REPO}/unit.json --result /content/result.tgz
 """
 
 

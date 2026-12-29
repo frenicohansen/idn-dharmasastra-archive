@@ -241,4 +241,4 @@ class HeadingModel:
 @cache
 def packaged() -> HeadingModel:
     """The one model that ships with the code: round 3, cut 0.93150701 for every kind."""
-    return HeadingModel(files(__package__).joinpath("data", "heading_model.json"))
+    return HeadingModel(files("idn_dharmasastra_archive.ocr").joinpath("data", "heading_model.json"))

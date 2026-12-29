@@ -3,8 +3,10 @@ import ast
 import json
 import re
 import subprocess
+import sys
 import unittest
 from importlib.resources import files
+from importlib.util import resolve_name
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +14,85 @@ FORBIDDEN = ("/home/" + "frenico", "sql" + "zeus", "kag" + "gle")
 # Code and docs only. data/ holds mapping YAML and listings, not prose.
 SCANNED = ("src", "scripts", "tests", "docs")
 SKIPPED_SUFFIXES = {".pyc", ".png", ".pdf", ".zip", ".gz"}
+
+
+OCR_PACKAGE = "idn_dharmasastra_archive.ocr"
+OCR_ROOT = ROOT / "src/idn_dharmasastra_archive/ocr"
+# Assign the flat modules by their eventual home until they have moved.
+FLAT_STAGE = {
+    "sources": "sources", "record": "record", "convert": "convert", "evaluate": "evaluate",
+    "indra_worker": "read", "guided_reading": "read", "office": "read", "office_odf": "read",
+    "second_reader": "read", "orientation": "read", "ruled_tables": "read", "page_facts": "read",
+    "router_ml": "judge", "native_ml": "judge", "vlm_guard": "judge", "file_owner": "judge",
+    "reading_order": "structure", "heading_model": "structure", "structure": "structure",
+    "tables": "structure", "dataset_text": "structure",
+    "export": "publish", "search": "publish", "dataset": "publish",
+    "tiered": "run", "state": "run", "archive_run": "run", "colab_run": "run",
+    "historical_perda": "run", "records_pass": "run",
+}
+STAGE_IMPORTS = {
+    "record": {"record"},
+    "sources": {"record", "sources"},
+    "read": {"record", "sources", "read"},
+    "judge": {"record", "sources", "read", "judge"},
+    "structure": {"record", "sources", "read", "structure"},
+    "convert": {"record", "sources", "read", "judge", "structure", "convert"},
+    "publish": {"record", "sources", "read", "judge", "structure", "publish"},
+    "evaluate": {"record", "sources", "read", "judge", "structure", "convert", "publish"},
+    "run": {"record", "sources", "read", "judge", "structure", "convert", "publish", "run"},
+}
+# Remove an entry when its dependency is moved to the owning stage.
+STAGE_EXCEPTIONS = {
+    ("dataset_text", "native_ml"),
+    ("dataset_text", "state"),
+    ("dataset_text", "tiered"),
+    ("export", "tiered"),
+    ("file_owner", "state"),
+    ("office_odf", "tables"),
+    ("ruled_tables", "tables"),
+    ("search", "state"),
+    ("sources", "office"),
+}
+
+
+def import_names(tree, package):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            module = "." * node.level + (node.module or "")
+            target = resolve_name(module, package)
+            yield target
+            yield from (f"{target}.{alias.name}" for alias in node.names)
+
+
+def ocr_stage(module):
+    parts = module.split(".")
+    return parts[0] if len(parts) > 1 else FLAT_STAGE.get(module, module)
+
+
+def stage_violations():
+    modules = {}
+    for path in OCR_ROOT.rglob("*.py"):
+        parts = path.relative_to(OCR_ROOT).with_suffix("").parts
+        module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+        if module:
+            modules[module] = path
+
+    violations = set()
+    for module, path in modules.items():
+        stage = ocr_stage(module)
+        if stage not in STAGE_IMPORTS:
+            raise AssertionError(f"Unknown OCR stage for {module}")
+        package = OCR_PACKAGE + ("." + module if path.stem == "__init__" else "")
+        if path.stem != "__init__" and "." in module:
+            package += "." + module.rsplit(".", 1)[0]
+        for target in import_names(ast.parse(path.read_bytes()), package):
+            imported = target.removeprefix(OCR_PACKAGE + ".")
+            if target != imported and (imported in modules or imported in STAGE_IMPORTS):
+                if ocr_stage(imported) not in STAGE_IMPORTS[stage]:
+                    violations.add((module, imported))
+    return violations
 
 
 def tracked():
@@ -27,6 +108,15 @@ def markdown_files():
 
 
 class RepositoryInvariantTests(unittest.TestCase):
+    def test_ocr_stage_import_rules(self):
+        self.assertEqual(stage_violations(), STAGE_EXCEPTIONS)
+
+    def test_indra_worker_runs_without_importing_the_package(self):
+        worker, = OCR_ROOT.rglob("indra_worker.py")
+        imports = {name.split(".")[0] for name in import_names(ast.parse(worker.read_bytes()), OCR_PACKAGE)}
+        # OpenCV is already supplied by Indra, and the worker runs by file path.
+        self.assertEqual(imports - sys.stdlib_module_names - {"indra_ocr", "cv2"}, set())
+
     def test_no_accidental_directories_or_archives_are_tracked(self):
         names = [path.as_posix() for path in tracked()]
         self.assertEqual([name for name in names if name.startswith("--")], [])

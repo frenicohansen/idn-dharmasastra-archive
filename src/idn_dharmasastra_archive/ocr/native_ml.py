@@ -129,7 +129,7 @@ def extract_native_features(
 
 @cache
 def load_packaged_native() -> tuple[CharNGramLM, LinearRouter | TreeEnsembleRouter]:
-    data = files(__package__).joinpath("data")
+    data = files("idn_dharmasastra_archive.ocr").joinpath("data")
     lm = CharNGramLM.from_dict(json.loads(data.joinpath("native_lm.json").read_text(encoding="utf-8")))
     return lm, load_router(data.joinpath("native_router_model.json"))
 

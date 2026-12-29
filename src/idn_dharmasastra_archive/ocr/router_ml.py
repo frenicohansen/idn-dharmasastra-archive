@@ -270,7 +270,7 @@ def load_router(path: Traversable) -> LinearRouter | TreeEnsembleRouter:
 
 @cache
 def load_packaged_router() -> tuple[DualCharLM, LinearRouter | TreeEnsembleRouter]:
-    data = files(__package__).joinpath("data")
+    data = files("idn_dharmasastra_archive.ocr").joinpath("data")
     lm = DualCharLM.from_dict(json.loads(data.joinpath("char_lm.json").read_text(encoding="utf-8")))
     return lm, load_router(data.joinpath("router_model.json"))
 

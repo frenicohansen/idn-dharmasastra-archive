@@ -29,7 +29,7 @@ import unicodedata
 
 from .vlm_guard import check_page
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = next((parent for parent in Path(__file__).resolve().parents if (parent / "pyproject.toml").is_file()), Path.cwd())
 REFERENCES = ROOT / "docs/examples/ocr-eval"
 HELD_OUT = ROOT / "docs/examples/unseen-full-page-eval.json"
 SUPPORT_CONFIDENCE = 0.85  # the split-line agreement rule of the ruled-table report

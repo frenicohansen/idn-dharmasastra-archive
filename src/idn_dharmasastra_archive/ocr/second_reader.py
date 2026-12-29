@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import re
+from importlib.resources import files
 from pathlib import Path
 
 from . import orientation
@@ -27,7 +28,7 @@ MODEL_SHA256 = "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498
 MODEL_NAME = "latin_PP-OCRv5_mobile_rec.onnx"
 HEIGHT = 48
 MIN_WIDTH, MAX_WIDTH = 320, 3200
-CHARACTERS = Path(__file__).parent / "data" / "pp_latin_chars.json"
+CHARACTERS = files("idn_dharmasastra_archive.ocr").joinpath("data", "pp_latin_chars.json")
 ROMAN_LETTERS = frozenset("IVXLCDM")
 EDGE = ".,;:()[]"
 JOINERS = ".,/-:"
