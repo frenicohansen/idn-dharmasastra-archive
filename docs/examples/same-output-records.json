@@ -1635,5 +1635,17 @@
     "pilot/guard-set.json": "1776b7ef3a979ca14b90295c44710126dfc531a14ece06230c1284773111ed14",
     "second-reader.onnx": "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498"
   },
-  "uncovered": []
+  "uncovered": [],
+  "ocr": {
+    "native": "uu_14_2011",
+    "scan": "perda-kab-magelang_10_1986",
+    "lm": "indra_id_law_lm.npz",
+    "files": {
+      "indra_id_law_lm.npz": "76451ea32a30454c1606e228d5e1151efd3d5b1ee12b89be2eabbdef5b5c2931",
+      "perda-kab-magelang_10_1986.pdf": "b69c35f6c26893a88b213c8809349cfedcdd836d81012eea164b64a5a134fc9e",
+      "perda-kab-magelang_10_1986.yaml": "2c7a545bb99f85246fc434bb8ba963808703ff51b13c0603ad26cf88a6735967",
+      "uu_14_2011.pdf": "470a6ad34ff81a4da4dea670aa07db3e0b2e271aed814b9ed61611706e17a1aa",
+      "uu_14_2011.yaml": "05ed0fefd815f064fb5e83e0400bf7a14ae1c0ed5037c7a7374b74b80604dbdd"
+    }
+  }
 }

@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -57,7 +58,9 @@ REASONS = ("no_reading", "another_law_printed_before_this_one", "number_and_year
            "number_and_year_do_not_match", "no_number_and_year_printed", "titles_of_several_laws_printed")
 ROUTES = ("accept_native", "accept_local_ocr", "escalate_hard_page", "review_office")
 GROUPS = {"routing": ("routing",), "export": ("export", "search"), "dataset": ("dataset", "outline"),
-          "merging": ("merging",), "apply": ("apply",), "evaluation": ("evaluation",), "plan": ("plan", "status")}
+          "merging": ("merging",), "apply": ("apply",), "evaluation": ("evaluation",), "plan": ("plan", "status"),
+          "ocr": ("ocr-local", "ocr-guided", "ocr-pass")}
+DEFAULT = set(GROUPS) - {"ocr"}   # the slow ocr group, which reads PDFs with Indra, runs only with --with-ocr
 TARGETS = {
     "tier1_only", "mixed_1_2_queued", "escalate_hard_page",
     "vlm_agree", "vlm_needs_review", "vlm_reject_fallback_to_ocr", "loop_stopped", "token_cap_reached",
@@ -430,6 +433,35 @@ def freeze(archive, manifest, paths, made=None):
     listing["records"] = dict(sorted(listing["records"].items(), key=lambda item: int(item[0])))
     dump(manifest, listing)
     print(f"{len(listing['records'])} records. Uncovered: {', '.join(listing['uncovered'])}")
+
+
+def freeze_ocr(archive, manifest, native, scan, lm, lm_sha256):
+    """Freeze two PDFs from the source cache, their mapping files and the guided reading's model."""
+    listing = load(manifest)
+    target = archive / ".work/same-output/ocr"
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    held = {case["file_id"] for case in load(HELD)["cases"]}
+    files, names = {}, {}
+    for kind, path in (("native", native), ("scan", scan)):
+        if path.stem in held:
+            raise ValueError(f"{path.stem} is one of the held-out pages")
+        mapping, = ROOT.glob(f"data/mapping/*/*/{path.stem}.yaml")
+        data = path.read_bytes()
+        if f"sha256: {digest(data)}" not in mapping.read_text(encoding="utf-8"):
+            raise ValueError(f"{path} is not the original that {mapping} names")
+        names[kind] = path.stem
+        for name, content in ((path.name, data), (mapping.name, mapping.read_bytes())):
+            (target / name).write_bytes(content)
+            files[name] = digest(content)
+    data = lm.read_bytes()
+    if digest(data) != lm_sha256:
+        raise ValueError("the model does not match --lm-sha256")
+    (target / lm.name).write_bytes(data)
+    files[lm.name] = lm_sha256
+    listing["ocr"] = {**names, "lm": lm.name, "files": dict(sorted(files.items()))}
+    dump(manifest, listing)
+    print(f"Froze {len(files)} files in {target}")
 
 
 def renumbered(record, bpk_id, file_id=None):
@@ -843,6 +875,53 @@ def dataset(work, source, manifest):
     return outputs, dataset_outputs(out, run("build-dataset", out, chosen.parent, "--headings-in-outline", allowed=(0, 1)))
 
 
+def zip_members(path):
+    """What a bundle holds, by member name: the bytes of each, so a PNG that changes is seen."""
+    with zipfile.ZipFile(path) as bundle:
+        return {name: digest(bundle.read(name)) for name in sorted(bundle.namelist())}
+
+
+def converted(out):
+    """A tiered-laws output directory: its records, queue and ledger."""
+    return {**record_hashes(out / "regulations"), "queue": capture(out / "tier3_queue.json", lines=True),
+            **ledger(out / "state.sqlite", "regulations", "tier3_queue")}
+
+
+def reading(work, frozen, listing, inputs):
+    """Run the readers on two frozen PDFs: ``tiered-laws local``, with and without the guided reading, and
+    ``records-pass`` on a copy of the first output. What each writes is hashed, bundle renders included."""
+    spec, scratch = listing["ocr"], work / "ocr"
+    for name, checksum in spec["files"].items():
+        data = (frozen / "ocr" / name).read_bytes()
+        if digest(data) != checksum:
+            raise ValueError(f"Frozen OCR input {name} fails its SHA-256")
+        target = scratch / ("mapping" if name.endswith(".yaml") else "models" if name.endswith(".npz") else "pdfs") / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        if name.endswith(".pdf"):   # the layout of a source cache, for records-pass
+            cached = scratch / "cache" / checksum / name
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(data)
+    mappings = {kind: scratch / "mapping" / f"{spec[kind]}.yaml" for kind in ("native", "scan")}
+    lm = scratch / "models" / spec["lm"]
+    lm_options = ("--lm-model", lm, "--lm-sha256", spec["files"][spec["lm"]])
+    common = ("--local-dir", scratch / "pdfs", "--workers", 1, "--cores", 2)
+    plain, guided = scratch / "local", scratch / "guided"
+    run("tiered-laws", "local", *mappings.values(), "--out", plain, *common,
+        "--export-tier3-bundle", scratch / "bundle.zip")
+    run("tiered-laws", "local", mappings["scan"], "--out", guided, *common, *lm_options)
+    scan = scratch / "pass"
+    shutil.copytree(plain, scan / "corpus")
+    model = inputs / "second-reader.onnx"
+    run("records-pass", "--scan", scan, "--work", scratch / "pass-work", "--source-cache", scratch / "cache",
+        "--gpu-pages", plain / "tier3_queue.json", *lm_options,
+        *(("--second-model", model) if model.exists() else ("--no-second-reading",)))
+    renders = {path.name: zip_members(path) for path in sorted((scan / "records-pass/gpu-bundles").glob("*.zip"))}
+    return {"ocr-local": {**converted(plain), "bundle": zip_members(scratch / "bundle.zip")},
+            "ocr-guided": converted(guided),
+            "ocr-pass": {**converted(scan / "corpus"), **{f"gpu {name}": members for name, members in renders.items()}}}
+
+
 def evaluation(inputs):
     args = [flag for kind in EVALUATION for flag in (
         f"--{kind}", inputs / kind if kind.startswith("tables") else next((inputs / kind).iterdir()))]
@@ -853,7 +932,7 @@ def evaluation(inputs):
             "changes": result_bytes(run("evaluate-ocr", "--baseline", saved, *args).stdout)}
 
 
-def snapshot(out, frozen, manifest, scratch, only=None):
+def snapshot(out, frozen, manifest, scratch, only=None, with_ocr=False):
     started = time.monotonic()
     listing = load(manifest)
     input_root = frozen / "inputs"
@@ -875,17 +954,20 @@ def snapshot(out, frozen, manifest, scratch, only=None):
             path = inputs / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        chosen = set(only or GROUPS)
+        chosen = set(only or DEFAULT) | ({"ocr"} if with_ocr else set())
         results = {}
         if "plan" in chosen:
             results["plan"], results["status"] = planning(work, source, inputs, listing)
         with ThreadPoolExecutor(max_workers=2) as pool:
             jobs = {name: pool.submit(function, *args) for name, function, args in (
+                ("ocr", reading, (work, frozen, listing, inputs)),
                 ("export", export_search, (work, source)), ("dataset", dataset, (work, source, listing)),
                 ("routing", routing, (work, source)), ("merging", merging, (work, source)),
                 ("apply", applying, (source, listing)), ("evaluation", evaluation, (inputs,)),
             ) if name in chosen}
             done = {name: future.result() for name, future in jobs.items()}
+        if "ocr" in done:
+            results.update(done.pop("ocr"))
         if "export" in done:
             results["export"], results["search"] = done.pop("export")
         if "dataset" in done:
@@ -896,7 +978,7 @@ def snapshot(out, frozen, manifest, scratch, only=None):
         results.update(done)
         out.mkdir(parents=True, exist_ok=True)
         dump(out / "snapshot.json", results)
-        if chosen != set(GROUPS):
+        if not DEFAULT <= chosen:
             print(f"Snapshot of {', '.join(sorted(chosen))} in {time.monotonic() - started:.2f}s: {out / 'snapshot.json'}")
             return
         stored_bytes = record_hashes(source)
@@ -913,7 +995,9 @@ def snapshot(out, frozen, manifest, scratch, only=None):
 def compare(before, after, only=None):
     old, new = (load(path / "snapshot.json") for path in (before, after))
     changed = False
-    names = {name for group in only or GROUPS for name in GROUPS[group]}
+    names = {name for group in only or DEFAULT for name in GROUPS[group]}
+    if only is None:   # the slow outputs count only when both snapshots have them
+        names |= set(GROUPS["ocr"]) & old.keys() & new.keys()
     for name in sorted((old.keys() | new.keys()) & names):
         if old.get(name) == new.get(name):
             continue
@@ -942,6 +1026,14 @@ def main():
     make = commands.add_parser("snapshot", help="capture the current revision's outputs")
     make.add_argument("out", type=Path)
     make.add_argument("--only", help=f"comma-separated outputs to capture, from {', '.join(GROUPS)}")
+    make.add_argument("--with-ocr", action="store_true",
+                      help="also run the readers on two frozen PDFs (slow): tiered-laws local, with and without the "
+                           "guided reading, and records-pass")
+    pdfs = commands.add_parser("ocr-inputs", help="freeze the PDFs, their mappings and the guided model of --with-ocr")
+    pdfs.add_argument("native", type=Path, help="a born-digital PDF with a table")
+    pdfs.add_argument("scan", type=Path, help="a scanned PDF")
+    pdfs.add_argument("lm", type=Path, help="the guided reading's model (.npz)")
+    pdfs.add_argument("--lm-sha256", required=True)
     more = commands.add_parser("add", help="freeze more stored records and list what they cover")
     more.add_argument("records", type=Path, nargs="*")
     make_one = commands.add_parser("make", help="freeze a record made from a frozen one by a recipe")
@@ -963,11 +1055,13 @@ def main():
                [(args.parent, args.recipe, {"bpk_id": args.bpk_id,
                                             **{name: json.loads(value) for name, value in map(
                                                 lambda item: item.split("=", 1), args.arg)}}, args.bpk_id)])
+    elif args.command == "ocr-inputs":
+        freeze_ocr(args.archive.resolve(), args.manifest, args.native, args.scan, args.lm, args.lm_sha256)
     elif args.command == "select":
         select(args.archive.resolve(), args.manifest, args.records_from)
     else:
         snapshot(args.out, args.archive / ".work/same-output", args.manifest, args.scratch,
-                 args.only and args.only.split(","))
+                 args.only and args.only.split(","), args.with_ocr)
     return 0
 
 
