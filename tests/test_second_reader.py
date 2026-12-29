@@ -60,18 +60,40 @@ class Disagreements(unittest.TestCase):
 
 @unittest.skipIf(numpy is None, "numpy and onnxruntime are not installed")
 class Images(unittest.TestCase):
-    def test_upright_keeps_a_page_whose_boxes_hold_the_ink(self):
-        gray = numpy.full((400, 300), 255, dtype=numpy.uint8)
-        gray[50:90, 40:200] = 0
-        self.assertIs(gray, second.upright(gray, [{"text": "1", "box": [40, 50, 200, 90]}]))
+    BOX = [40, 50, 200, 90]
 
-    def test_upright_turns_a_page_stored_in_a_quarter_turned_frame(self):
+    class Reader:
+        """Reads "Pasal 1" where the line's ink is in the crop and noise elsewhere."""
+        def __init__(self):
+            self.pages = 0
+
+        def read(self, crops):
+            self.pages += 1
+            return [("Pasal 1", 0.9) if (crop == 0).mean() > 0.5 and crop.min(axis=0).max() == 255 else ("4Z", 0.9)
+                    for crop in crops]
+
+    def page(self):
         gray = numpy.full((400, 300), 255, dtype=numpy.uint8)
         gray[50:90, 40:200] = 0
-        turned = numpy.ascontiguousarray(numpy.rot90(gray, 1))
-        back = second.upright(turned, [{"text": "1", "box": [40, 50, 200, 90]}])
-        self.assertEqual(gray.shape, back.shape)
-        self.assertTrue((back == gray).all())
+        return gray
+
+    def read(self, gray):
+        reader = self.Reader()
+        return second.read_page(reader, gray, [{"text": "Pasal 1", "box": self.BOX}]), reader.pages
+
+    def test_a_page_whose_boxes_hold_the_ink_is_read_once_as_it_lies(self):
+        self.assertEqual(({0: {"text": "Pasal 1", "conf": 0.9}}, 1), self.read(self.page()))
+
+    def test_a_page_stored_in_a_quarter_turned_frame_is_turned(self):
+        turned = numpy.ascontiguousarray(numpy.rot90(self.page(), 1))
+        self.assertEqual("Pasal 1", self.read(turned)[0][0]["text"])
+
+    def test_more_ink_in_a_turned_frame_does_not_turn_an_upright_page(self):
+        gray = self.page()
+        gray[50:90, 40:60] = 255                  # the line does not fill its box
+        gray[40:201, 200:260] = 0                 # a dark block where a turned frame puts the box
+        self.assertEqual(2, len(second.frames(gray, [{"text": "Pasal 1", "box": self.BOX}])))
+        self.assertEqual("Pasal 1", self.read(gray)[0][0]["text"])
 
     def test_crop_is_clipped_to_the_page(self):
         crop = second.crop_line(numpy.zeros((100, 200), dtype=numpy.uint8), [190, 90, 199, 99])

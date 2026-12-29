@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import re
+from difflib import SequenceMatcher
 from importlib.resources import files
 from pathlib import Path
 
@@ -192,16 +193,17 @@ class SecondReader:
         return results
 
 
-def upright(gray, lines: list[dict]):
-    """The page in the frame its stored line boxes were measured in.
+def frames(gray, lines: list[dict]) -> list:
+    """The frames the stored line boxes may have been measured in: the page as it lies, and the turned one if the
+    boxes hold more ink there.
 
-    Indra turns a sideways page by quarter turns before it reads, and the stored boxes keep that frame.
-    The frame is the quarter turn whose boxes hold the most ink (``orientation.quarter_turns``).
+    Indra turns a sideways page by quarter turns before it reads, and the stored boxes keep that frame. Ink alone
+    does not settle it: a dense upright page can hold more ink in a turned frame.
     """
     import numpy
 
     turns, _ = orientation.quarter_turns(gray, lines)
-    return gray if turns == 0 else numpy.ascontiguousarray(numpy.rot90(gray, -turns))
+    return [gray] if turns == 0 else [gray, numpy.ascontiguousarray(numpy.rot90(gray, -turns))]
 
 
 def crop_line(gray, box, pad_x: int = 8, pad_y: int = 4):
@@ -216,9 +218,19 @@ def read_page(reader: SecondReader, gray, lines: list[dict]) -> dict[int, dict]:
     wanted = [index for index, line in enumerate(lines) if wants_second_reading(line["text"])]
     if not wanted:
         return {}
-    gray = upright(gray, lines)
-    crops = [crop_line(gray, lines[index]["box"]) for index in wanted]
-    return {index: {"text": text, "conf": round(conf, 4)} for index, (text, conf) in zip(wanted, reader.read(crops))}
+    stored = [lines[index]["text"] for index in wanted]
+    best, closest = [], -1.0
+    for frame in frames(gray, lines):   # the right frame is the one whose reading is closest to the stored lines
+        crops = [crop_line(frame, lines[index]["box"]) for index in wanted]
+        if not all(crop.size for crop in crops):   # a box lies outside the page in this frame
+            continue
+        found = reader.read(crops)
+        close = sum(SequenceMatcher(None, text, read, autojunk=False).ratio() for text, (read, _) in zip(stored, found))
+        if close > closest:
+            best, closest = found, close
+    if not best:
+        raise ValueError("the line boxes lie outside the page")
+    return {index: {"text": text, "conf": round(conf, 4)} for index, (text, conf) in zip(wanted, best)}
 
 
 def second_reading(reader: SecondReader, gray, lines: list[dict]) -> dict:
