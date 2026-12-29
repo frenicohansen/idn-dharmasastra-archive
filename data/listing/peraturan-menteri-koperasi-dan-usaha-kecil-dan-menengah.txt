@@ -105,65 +105,65 @@
 /Details/160879/permenkop-ukm-no-08permkukmiii2016-tahun-2016
 /Details/160870/permenkop-ukm-no-03permkukmi2016-tahun-2016
 /Details/161317/permenkop-ukm-no-16-permkukmix2015-tahun-2015
-/Details/161326/permenkop-ukm-no-24permkukmix2015-tahun-2015 invalid-id
-/Details/161306/permenkop-ukm-no-06permkukmvi2015-tahun-2015 invalid-id
-/Details/161322/permenkop-ukm-no-20permkukmix2015-tahun-2015 invalid-id
-/Details/161327/permenkop-ukm-no-25permkukmix2015-tahun-2015 invalid-id
-/Details/161320/permenkop-ukm-no-19permkukmix2015-tahun-2015 invalid-id
-/Details/161318/permenkop-ukm-no-17permkukmix2015-tahun-2015 invalid-id
+/Details/161326/permenkop-ukm-no-24permkukmix2015-tahun-2015
+/Details/161306/permenkop-ukm-no-06permkukmvi2015-tahun-2015
+/Details/161322/permenkop-ukm-no-20permkukmix2015-tahun-2015
+/Details/161327/permenkop-ukm-no-25permkukmix2015-tahun-2015
+/Details/161320/permenkop-ukm-no-19permkukmix2015-tahun-2015
+/Details/161318/permenkop-ukm-no-17permkukmix2015-tahun-2015
 /Details/161305/permenkop-ukm-no-05permkukmiii2015-tahun-2015 invalid-id
-/Details/161311/permenkop-ukm-no-10permkukmix2015-tahun-2015 invalid-id
-/Details/161310/permenkop-ukm-no-09permkukmix2015-tahun-2015 invalid-id
-/Details/161324/permenkop-ukm-no-22permkukmix2015-tahun-2015 invalid-id
-/Details/161302/permenkop-ukm-no-1-permkukmii2015-tahun-2015 invalid-id
-/Details/161304/permenkop-ukm-no-4permkukmiii2015-tahun-2015 invalid-id
-/Details/161312/permenkop-ukm-no-11permkukmix2015-tahun-2015 invalid-id
-/Details/161323/permenkop-ukm-no-21permkukmix2015-tahun-2015 invalid-id
-/Details/161319/permenkop-ukm-no-18permkukmix2015-tahun-2015 invalid-id
-/Details/161303/permenkop-ukm-no-03-permkukmiii2015-tahun-201 invalid-id
-/Details/168736/permenkop-ukm-no-08permkukmix2015-tahun-2015 invalid-id
-/Details/161329/permenkop-ukm-no-26-permkukmxii2015-tahun-201 invalid-id
-/Details/161309/permenkop-ukm-no-08permkukmix2015-tahun-2015 invalid-id
-/Details/161316/permenkop-ukm-no-15permkukmix2015-tahun-2015 invalid-id
-/Details/161313/permenkop-ukm-no-12permkukmix2015-tahun-2015 invalid-id
-/Details/161314/permenkop-ukm-no-13permkukmix2015-tahun-2015 invalid-id
-/Details/161315/permenkop-ukm-no-14permkukmix2015-tahun-2015 invalid-id
-/Details/161325/permenkop-ukm-no-23permkukmix2015-tahun-2015 invalid-id
-/Details/161307/permenkop-ukm-no-7permkukmvii2015-tahun-2015 invalid-id
-/Details/161386/permenkop-ukm-no-08-permkukmix2014-tahun-2014 invalid-id
-/Details/161382/permenkop-ukm-no-05permkukmviii2014-tahun-201 invalid-id
-/Details/161395/permenkop-ukm-no-13permkukmxii2014-tahun-2014 invalid-id
-/Details/161380/permenkop-ukm-no-02permkukmii2014-tahun-2014 invalid-id
-/Details/161388/permenkop-ukm-no-10-permkukmix2014-tahun-2014 invalid-id
-/Details/161391/permenkop-ukm-no-11-permkukmix2014-tahun-2014 invalid-id
-/Details/161384/permenkop-ukm-no-06permkukmviii2014-tahun-201 invalid-id
-/Details/161377/permenkop-ukm-no-1permkukmi2014-tahun-2014 invalid-id
-/Details/161393/permenkop-ukm-no-12-permkukmxi2014-tahun-2014 invalid-id
-/Details/161463/permenkop-ukm-no-01permkukmi2013-tahun-2013 invalid-id
-/Details/161467/permenkop-ukm-no-02permkukmi2013-tahun-2013 invalid-id
-/Details/161471/permenkop-ukm-no-09permkukmxii2013-tahun-2013 invalid-id
-/Details/161469/permenkop-ukm-no-6permkukmv2013-tahun-2013 invalid-id
-/Details/161468/permenkop-ukm-no-3-permkukmii2013-tahun-2013 invalid-id
-/Details/161389/permenkop-ukm-no-11-permkukm-xii-2013-tahun-2 invalid-id
-/Details/161476/permenkop-ukm-no-10permkukmxii2013-tahun-2013 invalid-id
-/Details/161660/permenkop-ukm-no-09-permkukmxii2012-tahun-201 invalid-id
-/Details/161658/permenkop-ukm-no-08-permkukm-2012-tahun-2012 invalid-id
-/Details/161648/permenkop-ukm-no-02permkukmiv2012-tahun-2012 invalid-id
-/Details/161653/permenkop-ukm-no-06permkukmxi2012-tahun-2012 invalid-id
-/Details/161655/permenkop-ukm-no-07permkukmxi2012-tahun-2012 invalid-id
-/Details/161649/permenkop-ukm-no-03permkukmv2012-tahun-2012 invalid-id
-/Details/161651/permenkop-ukm-no-04permkukmvii2012-tahun-2012 invalid-id
-/Details/161710/permenkop-ukm-no-06permkukmviii2011-tahun-201 invalid-id
-/Details/161707/permenkop-ukm-no-5permkukmvi2011-tahun-2011 invalid-id
-/Details/161663/permenkop-ukm-no-12-permkukmxii2011-tahun-201 invalid-id
-/Details/161716/permenkop-ukm-no-10permkukmxii2011-tahun-2011 invalid-id
-/Details/161661/permenkop-ukm-no-11permkukmxii2011-tahun-2011 invalid-id
-/Details/161669/permenkop-ukm-no-02-permkukm-ii-2011-tahun-20 invalid-id
-/Details/161705/permenkop-ukm-no-04permkukmv2011-tahun-2011 invalid-id
-/Details/161712/permenkop-ukm-no-7permkukmix2011-tahun-2011 invalid-id
-/Details/161702/permenkop-ukm-no-3permkukmiv2011-tahun-2011 invalid-id
-/Details/161664/permenkop-ukm-no-13permkukmxii2011-tahun-2011 invalid-id
-/Details/162320/permenkop-ukm-no-06-permkukmxi2010-tahun-2010 invalid-id
-/Details/162323/permenkop-ukm-no-07permkukmxii2010-tahun-2010 invalid-id
+/Details/161311/permenkop-ukm-no-10permkukmix2015-tahun-2015
+/Details/161310/permenkop-ukm-no-09permkukmix2015-tahun-2015
+/Details/161324/permenkop-ukm-no-22permkukmix2015-tahun-2015
+/Details/161302/permenkop-ukm-no-1-permkukmii2015-tahun-2015
+/Details/161304/permenkop-ukm-no-4permkukmiii2015-tahun-2015
+/Details/161312/permenkop-ukm-no-11permkukmix2015-tahun-2015
+/Details/161323/permenkop-ukm-no-21permkukmix2015-tahun-2015
+/Details/161319/permenkop-ukm-no-18permkukmix2015-tahun-2015
+/Details/161303/permenkop-ukm-no-03-permkukmiii2015-tahun-201
+/Details/168736/permenkop-ukm-no-08permkukmix2015-tahun-2015
+/Details/161329/permenkop-ukm-no-26-permkukmxii2015-tahun-201
+/Details/161309/permenkop-ukm-no-08permkukmix2015-tahun-2015
+/Details/161316/permenkop-ukm-no-15permkukmix2015-tahun-2015
+/Details/161313/permenkop-ukm-no-12permkukmix2015-tahun-2015
+/Details/161314/permenkop-ukm-no-13permkukmix2015-tahun-2015
+/Details/161315/permenkop-ukm-no-14permkukmix2015-tahun-2015
+/Details/161325/permenkop-ukm-no-23permkukmix2015-tahun-2015
+/Details/161307/permenkop-ukm-no-7permkukmvii2015-tahun-2015
+/Details/161386/permenkop-ukm-no-08-permkukmix2014-tahun-2014
+/Details/161382/permenkop-ukm-no-05permkukmviii2014-tahun-201
+/Details/161395/permenkop-ukm-no-13permkukmxii2014-tahun-2014
+/Details/161380/permenkop-ukm-no-02permkukmii2014-tahun-2014
+/Details/161388/permenkop-ukm-no-10-permkukmix2014-tahun-2014
+/Details/161391/permenkop-ukm-no-11-permkukmix2014-tahun-2014
+/Details/161384/permenkop-ukm-no-06permkukmviii2014-tahun-201
+/Details/161377/permenkop-ukm-no-1permkukmi2014-tahun-2014
+/Details/161393/permenkop-ukm-no-12-permkukmxi2014-tahun-2014
+/Details/161463/permenkop-ukm-no-01permkukmi2013-tahun-2013
+/Details/161467/permenkop-ukm-no-02permkukmi2013-tahun-2013
+/Details/161471/permenkop-ukm-no-09permkukmxii2013-tahun-2013
+/Details/161469/permenkop-ukm-no-6permkukmv2013-tahun-2013
+/Details/161468/permenkop-ukm-no-3-permkukmii2013-tahun-2013
+/Details/161389/permenkop-ukm-no-11-permkukm-xii-2013-tahun-2
+/Details/161476/permenkop-ukm-no-10permkukmxii2013-tahun-2013
+/Details/161660/permenkop-ukm-no-09-permkukmxii2012-tahun-201
+/Details/161658/permenkop-ukm-no-08-permkukm-2012-tahun-2012
+/Details/161648/permenkop-ukm-no-02permkukmiv2012-tahun-2012
+/Details/161653/permenkop-ukm-no-06permkukmxi2012-tahun-2012
+/Details/161655/permenkop-ukm-no-07permkukmxi2012-tahun-2012
+/Details/161649/permenkop-ukm-no-03permkukmv2012-tahun-2012
+/Details/161651/permenkop-ukm-no-04permkukmvii2012-tahun-2012
+/Details/161710/permenkop-ukm-no-06permkukmviii2011-tahun-201
+/Details/161707/permenkop-ukm-no-5permkukmvi2011-tahun-2011
+/Details/161663/permenkop-ukm-no-12-permkukmxii2011-tahun-201
+/Details/161716/permenkop-ukm-no-10permkukmxii2011-tahun-2011
+/Details/161661/permenkop-ukm-no-11permkukmxii2011-tahun-2011
+/Details/161669/permenkop-ukm-no-02-permkukm-ii-2011-tahun-20
+/Details/161705/permenkop-ukm-no-04permkukmv2011-tahun-2011
+/Details/161712/permenkop-ukm-no-7permkukmix2011-tahun-2011
+/Details/161702/permenkop-ukm-no-3permkukmiv2011-tahun-2011
+/Details/161664/permenkop-ukm-no-13permkukmxii2011-tahun-2011
+/Details/162320/permenkop-ukm-no-06-permkukmxi2010-tahun-2010
+/Details/162323/permenkop-ukm-no-07permkukmxii2010-tahun-2010
 #complete
 #checked 2026-12-28

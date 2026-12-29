@@ -292,9 +292,9 @@
 /Details/268784/permenperin-no-5m-indper22017-tahun-2017
 /Details/167051/permenperin-no-31m-indper82017-tahun-2017
 /Details/195939/permenperin-no-03m-indper12017-tahun-2017
-/Details/166926/permenperin-no-17m-indper32016-tahun-2016 invalid-id
-/Details/167082/permenperin-no-20m-indper32016-tahun-2016 invalid-id
-/Details/167005/permenperin-no-15m-indper32016-tahun-2016 invalid-id
+/Details/166926/permenperin-no-17m-indper32016-tahun-2016
+/Details/167082/permenperin-no-20m-indper32016-tahun-2016
+/Details/167005/permenperin-no-15m-indper32016-tahun-2016
 /Details/167085/permenperin-no-21m-indper22015-tahun-2015
 /Details/166924/permenperin-no-69m-indper82015-tahun-2015
 /Details/166921/permenperin-no-107m-indper112015-tahun-2015

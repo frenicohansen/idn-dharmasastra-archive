@@ -104,24 +104,24 @@
 /Details/260721/peraturan-ojk-no-3-tahun-2023
 /Details/260698/peraturan-ojk-no-2-tahun-2023
 /Details/260692/peraturan-ojk-no-1-tahun-2023
-/Details/227380/peraturan-ojk-no-12pojk052022-tahun-2022 invalid-id
-/Details/227365/peraturan-ojk-no-9pojk052022-tahun-2022 invalid-id
-/Details/227325/peraturan-ojk-no-2pojk032022-tahun-2022 invalid-id
-/Details/227394/peraturan-ojk-no-15pojk042022-tahun-2022 invalid-id
-/Details/227376/peraturan-ojk-no-11pojk032022-tahun-2022 invalid-id
-/Details/227354/peraturan-ojk-no-5pojk032022-tahun-2022 invalid-id
-/Details/227363/peraturan-ojk-no-8pojk042022-tahun-2022 invalid-id
-/Details/227442/peraturan-ojk-no-16pojk032022-tahun-2022 invalid-id
-/Details/227350/peraturan-ojk-no-4pojk042022-tahun-2022 invalid-id
-/Details/227389/peraturan-ojk-no-14pojk042022-tahun-2022 invalid-id
-/Details/227355/peraturan-ojk-no-6pojk072022-tahun-2022 invalid-id
-/Details/227328/peraturan-ojk-no-3pojk032022-tahun-2022 invalid-id
-/Details/227359/peraturan-ojk-no-7pojk052022-tahun-2022 invalid-id
-/Details/227369/peraturan-ojk-no-10pojk052022-tahun-2022 invalid-id
-/Details/227385/peraturan-ojk-no-13pojk052022-tahun-2022 invalid-id
-/Details/227444/peraturan-ojk-no-17pojk042022-tahun-2022 invalid-id
-/Details/227321/peraturan-ojk-no-1pojk032022-tahun-2022 invalid-id
-/Details/227109/peraturan-ojk-no-1pojk042021-tahun-2021 invalid-id
+/Details/227380/peraturan-ojk-no-12pojk052022-tahun-2022
+/Details/227365/peraturan-ojk-no-9pojk052022-tahun-2022
+/Details/227325/peraturan-ojk-no-2pojk032022-tahun-2022
+/Details/227394/peraturan-ojk-no-15pojk042022-tahun-2022
+/Details/227376/peraturan-ojk-no-11pojk032022-tahun-2022
+/Details/227354/peraturan-ojk-no-5pojk032022-tahun-2022
+/Details/227363/peraturan-ojk-no-8pojk042022-tahun-2022
+/Details/227442/peraturan-ojk-no-16pojk032022-tahun-2022
+/Details/227350/peraturan-ojk-no-4pojk042022-tahun-2022
+/Details/227389/peraturan-ojk-no-14pojk042022-tahun-2022
+/Details/227355/peraturan-ojk-no-6pojk072022-tahun-2022
+/Details/227328/peraturan-ojk-no-3pojk032022-tahun-2022
+/Details/227359/peraturan-ojk-no-7pojk052022-tahun-2022
+/Details/227369/peraturan-ojk-no-10pojk052022-tahun-2022
+/Details/227385/peraturan-ojk-no-13pojk052022-tahun-2022
+/Details/227444/peraturan-ojk-no-17pojk042022-tahun-2022
+/Details/227321/peraturan-ojk-no-1pojk032022-tahun-2022
+/Details/227109/peraturan-ojk-no-1pojk042021-tahun-2021
 /Details/227115/peraturan-ojk-no-2pojk032021-tahun-2021 invalid-id
 /Details/227274/peraturan-ojk-no-21pojk042021-tahun-2021 invalid-id
 /Details/227277/peraturan-ojk-no-24pojk042021-tahun-2021 invalid-id
@@ -517,4 +517,4 @@
 /Details/128335/peraturan-ojk-no-5pojk052013-tahun-2013 invalid-id
 /Details/128325/peraturan-ojk-no-1pojk072013-tahun-2013 invalid-id
 #complete
-#checked 2026-12-16
+#checked 2026-12-29
