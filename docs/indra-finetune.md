@@ -36,6 +36,12 @@ The first report said the training data held no line of any test law. That was w
 * Where stock and the mix disagree on a digit (the disputed lines, kept as stock): of 31 real number groups stock was right 3 times, the mix 18 times, both wrong 10 times, 2 unreadable. The digit guard therefore costs more than it saves before 1973 on this sample.
 * Tools added: `old_rule.py`, `page_language.py`, `select50.py` (pages from unseen laws, national types first), `tally50.py`.
 
+## The same rule for 1973 to 1998 (two strata, one frozen bar)
+
+* Rule unchanged except the year window; bar frozen in `combine/FROZEN-mid.json` before any page was chosen (`select_years.py`): a stratum passes alone with 5 fixed per damaged word, lower end of the by-page interval at 3 or more, no printed number worse, no page clearly worse (damaged above fixed and at least 3). Too few changes (under 30 judged words or under 8 pages with a change) means undecided, not passed.
+* A, 1973 to 1985, 30 pages from 30 laws: **236 fixed, 5 damaged (47.2, interval by page 19.4 to 271)**, passes. B, 1986 to 1998, 40 pages from 40 laws: **72 fixed, 14 damaged (5.14, interval 2.47 to 15.2)**, fails on the interval and on one budget-table page (2 fixed, 4 damaged). Clean printed pages show 24 fixed and 1 damaged over both strata; the damage sits on tables (B: 21 fixed, 9 damaged on 8 table pages). No printed number was made worse in either stratum (`tally_mid.py`).
+* Second reader on the disputed digit lines (106 lines of the three tests, `second_check.py`, `second_score.py`): taking the mix number only when PP-OCRv5 Latin gives the same ordered numbers settles 42 lines right and 9 wrong (7 of them lines where stock was also wrong), and leaves 54 unsettled. It is a safe gate for accepting the mix digits, not a way to decide the rest.
+
 ## Tools (`scripts/indra_finetune/`)
 
 Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapshot), `DHARMA_OUT` (the output tree of the archive run), `INDRA_FT_WORK` (scratch and the Colab log). Run 1 also had tools to prove model equality and write-back (`inspect_onnx`, `check_equal`, `writeback_same`); `indra_torch.py` still has the executor and `write_back`, and the proofs are in the run-1 report. The tools run in their own environment (torch CPU, onnx, onnxruntime, safetensors, numpy, pillow); the archiver does not depend on them.
@@ -49,7 +55,7 @@ Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapsh
 | training | `finetune.py` (CTC, QAT, KL anchor on retain lines, per-group validation) |
 | Colab T4 | `pack.py`, `drive_colab.py`, `remote_*.py`, `run2.sh` (what runs on the VM) |
 | scoring | `score.py` (greedy CER), `compare.py` (law-level paired bootstrap), `select_test.py` and `testf.py` (frozen test, reading), `page_run.py` and `page_diff.py` (whole pages end to end through `indra_ocr`; blind X/Y sheets and a tally) |
-| combining | `mix.py`, `combine_lines.py`, `combine_page.py`, `combine_judge.py`, `select40.py`, `select50.py`, `tally50.py`, `old_rule.py`, `page_language.py` |
+| combining | `mix.py`, `combine_lines.py`, `combine_page.py`, `combine_judge.py`, `select40.py`, `select50.py`, `tally50.py`, `old_rule.py`, `page_language.py`, `select_years.py`, `tally_mid.py`, `second_check.py`, `second_score.py` |
 
 ## Rules for any next run
 
