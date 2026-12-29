@@ -24,7 +24,8 @@ from ..record import FURNITURE, POPPLER
 
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"
-REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*[.:]?", "penjelasan": r"\s*[.:]?", "bab": rf"\s*{NUMBER}\s*\.?",
+# "LAMPIRAN I : PERATURAN MENTERI ..." opens an annex, "PENJELASAN PASAL DEMI PASAL" and "PENJELASAN ATAS ..." an explanation
+REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*(?:\.|:.*)?", "penjelasan": r"(?:\s*[.:]?|\s+.+)", "bab": rf"\s*{NUMBER}\s*\.?",
         "bagian": r"\s+(\w+(?:\s\w+)?)\s*\.?", "paragraf": rf"\s+{NUMBER}\s*\.?", "pasal": rf"\s+{NUMBER}\s*\.?"}
 # also printed with a quotation mark before it in an amending law, and letter-spaced: "Pasal 11, B A B II
 HEAD = {kind: re.compile(r"[\"'“”„]?" + r"\s?".join(kind) + rest, re.I) for kind, rest in REST.items()}
@@ -78,8 +79,11 @@ def scripts(counts: Counter) -> list[str]:
 
 
 def heading(text: str) -> tuple[str, str] | None:
+    text = text.strip()
     for kind, pattern in HEAD.items():
-        if match := pattern.fullmatch(text.strip()):
+        if match := pattern.fullmatch(text):
+            if kind == "penjelasan" and letters(text) != "penjelasan" and not text.isupper():
+                return None   # "Penjelasan pasal demi pasal kiranya tidak diperlukan." is a sentence
             return kind, squash(match[1] or "") if match.groups() else ""
     return None
 
@@ -692,9 +696,9 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
             centred = not MARK.match(l.text) and is_centred(l, left, right) and not any(
                 abs(o.x0 - l.x0) <= (1 if by_characters else l.height * 0.6) for o in beside)
             found = strict[id(l)] or misread_article(l.text, article + 1, next_article[id(l)])
-            if found and found[0] == "penjelasan":   # as a title only: the word also heads table columns
+            if found and found[0] == "penjelasan" and letters(l.text) == "penjelasan":   # as a title only: the word also heads table columns
                 under = [abs(o.x0 + o.x1 - l.x0 - l.x1) <= 4 * l.height for o in lines[at + 1:at + 4]]
-                if not (at <= 5 and (centred or any(under[:1])) or len(under) == 3 and all(under)):
+                if not (centred or at <= 5 and any(under[:1]) or len(under) == 3 and all(under)):
                     found = None
             if (found and previous and previous[1] and previous[0].page == n and previous[0].text[-1:] not in ".;:"
                     and l.x0 >= previous[0].x0 - (1 if by_characters else l.height * 0.6)

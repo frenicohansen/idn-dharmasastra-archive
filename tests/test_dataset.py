@@ -304,6 +304,14 @@ class TextLayer(unittest.TestCase):
             f"{FILL}."))))
         self.assertIn("penjelasan", [kind for kind, _ in kinds(regulation)])
 
+    def test_a_title_line_that_goes_on_after_the_word_is_a_heading_a_sentence_is_not(self):
+        for line in ("PENJELASAN UMUM.", "PENJELASAN PASAL DEMI PASAL", "LAMPIRAN I : PERATURAN MENTERI DALAM NEGERI",
+                     "LAMPIRAN : Peraturan Daerah Tingkat I Kalimantan Barat"):
+            self.assertIsNotNone(text.heading(line), line)
+        for line in ("Penjelasan pasal demi pasal kiranya tidak diperlukan.", "Lampiran II Undang-undang ini.",
+                     "lampiran A-1, A-2, A-3 dan A-4."):
+            self.assertIsNone(text.heading(line), line)
+
     def test_page_spans_cut_the_text_of_the_page(self):
         regulation, _ = build(digital(1, "Kalimat pertama."), digital(2, "Kalimat kedua."))
         self.assertEqual(["Kalimat pertama.", "Kalimat kedua."],
