@@ -396,7 +396,18 @@ class BackfillTests(unittest.TestCase):
         imported |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
         self.assertEqual(imported - {"argparse", "os", "re", "sys", "time", "collections.abc", "datetime", "pathlib",
                                      "typing", "", "__future__", "bpk_session"}, set())
-        self.assertIn("Session(delay=args.delay, max_clearances=1", Path(backfill_facts.__file__).read_text())
+        self.assertIn("Session(delay=args.delay, state=", Path(backfill_facts.__file__).read_text())
+
+    def test_only_cloudflare_after_saved_pages_ends_the_run_well(self):
+        target = backfill_facts.Target("uu", None, 1, "/Details/1/x")
+        for result, status in (((3, "Cloudflare: challenged"), 0), ((0, "Cloudflare: challenged"), 1),
+                               ((3, "the site refused"), 1), ((3, ""), 0)):
+            with mock.patch.object(backfill_facts, "targets", lambda *a: [target]), \
+                 mock.patch.object(backfill_facts, "Session", lambda **kw: None), \
+                 mock.patch.object(backfill_facts, "backfill", lambda *a, **kw: result), \
+                 mock.patch.object(backfill_facts.facts, "Store", lambda: mock.Mock(has=lambda *a: False)), \
+                 mock.patch("sys.argv", ["backfill-facts"]), mock.patch("builtins.print"):
+                self.assertEqual(backfill_facts.main(), status, result)
 
 
 class MainTests(unittest.TestCase):

@@ -94,4 +94,4 @@
 /Details/286550/perka-lan-no-3-tahun-2008
 /Details/286549/perka-lan-no-2-tahun-2008
 #complete
-#checked 2026-12-18
+#checked 2026-12-29

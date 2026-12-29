@@ -1,3 +1,4 @@
+/Details/361600/peraturan-kpu-no-2-tahun-2026-tata-cara-pembentukan-peraturan-komisi-pemilihan-u
 /Details/354327/peraturan-kpu-no-1-tahun-2026
 /Details/350916/peraturan-kpu-no-5-tahun-2025
 /Details/350915/peraturan-kpu-no-4-tahun-2025
@@ -300,4 +301,4 @@
 /Details/173475/peraturan-kpu-no-37-tahun-2008
 /Details/173478/peraturan-kpu-no-5-tahun-2008
 #complete
-#checked 2026-12-15
+#checked 2026-12-28

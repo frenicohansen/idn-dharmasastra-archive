@@ -70,4 +70,4 @@
 /Details/175382/peraturan-lipi-no-1-tahun-2016
 /Details/175436/peraturan-lipi-no-13-tahun-2015
 #complete
-#checked 2026-12-18
+#checked 2026-12-29

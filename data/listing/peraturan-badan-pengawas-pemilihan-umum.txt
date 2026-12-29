@@ -1,3 +1,4 @@
+/Details/361614/peraturan-bawaslu-no-2-tahun-2026-rapat-pleno
 /Details/358383/peraturan-bawaslu-no-1-tahun-2026-tata-tertib-pegawai-di-lingkungan-sekretariat
 /Details/350910/peraturan-bawaslu-no-3-tahun-2025
 /Details/332350/peraturan-bawaslu-no-2-tahun-2025
@@ -220,4 +221,4 @@
 /Details/175937/peraturan-bawaslu-no-2-tahun-2010
 /Details/175936/peraturan-bawaslu-no-1-tahun-2010
 #complete
-#checked 2026-12-17
+#checked 2026-12-28

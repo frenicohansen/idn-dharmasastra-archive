@@ -1,3 +1,4 @@
+/Details/361777/uu-no-26-tahun-2026-anggaran-pendapatan-dan-belanja-negara-tahun-anggaran-2027
 /Details/361191/uu-no-28-tahun-2026-satu-data-indonesia
 /Details/350096/uu-no-5-tahun-2026
 /Details/350166/uu-no-4-tahun-2026
@@ -1929,4 +1930,4 @@
 /Details/25029/uu-no-1-tahun-1946
 /Details/25025/uu-no-1-tahun-1945
 #complete
-#checked 2026-12-18
+#checked 2026-12-28

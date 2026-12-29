@@ -95,7 +95,7 @@ About 1.2 KB a line, so 310,000 regulations are some 370 MB of text in about 1,1
 xvfb-run -a uv run --extra bpk backfill-facts [jenis] [--limit N] [--budget-minutes M]
 ```
 
-Reads the page of every regulation in `data/mapping` that has no facts yet, one at a time, 3 seconds apart (`--delay` cannot go lower), through the same browser session as `archive-bpk` and no other way. Each page is saved as it is read, so a stop loses nothing and the next run goes on where this one ended. It stops by itself, exit status 1, when Cloudflare challenges the session again after its one clearance, when the site answers with anything but a page or "gone" (403, 429, 5xx), or when 5 pages in a row cannot be read. Commit `data/facts` afterwards. Do not run it while `archive-bpk` works on the same type.
+Reads the page of every regulation in `data/mapping` that has no facts yet, one at a time, 3 seconds apart (`--delay` cannot go lower), through the same browser session as `archive-bpk` and no other way. Each page is saved as it is read, so a stop loses nothing and the next run goes on where this one ended. It stops by itself when Cloudflare challenges it more often than one run may clear (as for `archive-bpk`; exit status 0 if it saved pages first, 1 if not), and with exit status 1 when the site answers with anything but a page or "gone" (403, 429, 5xx) or when 5 pages in a row cannot be read. Commit `data/facts` afterwards. Do not run it while `archive-bpk` works on the same type.
 
 ## Using the mapping from another repo
 

@@ -169,4 +169,4 @@
 /Details/54146/perpu-no-3-tahun-1950 no-files
 /Details/62854/perpu-no-20-tahun-1947
 #complete
-#checked 2026-12-15
+#checked 2026-12-28

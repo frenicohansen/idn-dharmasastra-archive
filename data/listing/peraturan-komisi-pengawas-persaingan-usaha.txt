@@ -46,4 +46,4 @@
 /Details/176846/peraturan-kppu-no-8-tahun-2010
 /Details/176804/peraturan-kppu-no-1-tahun-2009
 #complete
-#checked 2026-12-17
+#checked 2026-12-28

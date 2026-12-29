@@ -123,4 +123,4 @@
 /Details/169965/permenpar-no-1-tahun-2016
 /Details/284488/permenpar-no-14-tahun-2015
 #complete
-#checked 2026-12-16
+#checked 2026-12-29

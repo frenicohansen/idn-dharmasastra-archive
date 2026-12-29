@@ -45,318 +45,318 @@
 /Details/260626/peraturan-bi-no-3
 /Details/260619/peraturan-bi-no-2
 /Details/260610/peraturan-bi-no-1
-/Details/220290/peraturan-bi-no-249pbi2022 invalid-id
-/Details/220274/peraturan-bi-no-243pbi2022 invalid-id
-/Details/220279/peraturan-bi-no-245pbi2022 invalid-id
-/Details/220269/peraturan-bi-no-241pbi2022 invalid-id
-/Details/220293/peraturan-bi-no-2410pbi2022 invalid-id
-/Details/220285/peraturan-bi-no-247pbi2022 invalid-id
-/Details/220295/peraturan-bi-no-2411pbi2022 invalid-id
-/Details/220319/peraturan-bi-no-2413pbi2022 invalid-id
-/Details/220284/peraturan-bi-no-246pbi2022 invalid-id
-/Details/220277/peraturan-bi-no-244pbi2022 invalid-id
-/Details/220323/peraturan-bi-no-2414pbi2022 invalid-id
-/Details/220298/peraturan-bi-no-2412pbi2022 invalid-id
-/Details/220288/peraturan-bi-no-248pbi2022 invalid-id
-/Details/348111/peraturan-bi-no-2415pbi2022-tahun-2022 invalid-id
-/Details/348114/peraturan-bi-no-2417pbi2022-tahun-2022 invalid-id
-/Details/348116/peraturan-bi-no-2419pbi2022-tahun-2022 invalid-id
-/Details/220271/peraturan-bi-no-242pbi2022 invalid-id
-/Details/219429/peraturan-bi-no-2314pbi2021 invalid-id
-/Details/219459/peraturan-bi-no-2315pbi2021 invalid-id
-/Details/219353/peraturan-bi-no-237pbi2021 invalid-id
-/Details/219295/peraturan-bi-no-233pbi2021 invalid-id
-/Details/219365/peraturan-bi-no-239pbi2021 invalid-id
-/Details/219617/peraturan-bi-no-2316pbi2021 invalid-id
-/Details/219341/peraturan-bi-no-234pbi2021 invalid-id
-/Details/219292/peraturan-bi-no-232pbi2021 invalid-id
-/Details/219372/peraturan-bi-no-2312pbi2021 invalid-id
-/Details/219348/peraturan-bi-no-236pbi2021 invalid-id
-/Details/219370/peraturan-bi-no-2311pbi2021 invalid-id
-/Details/219284/peraturan-bi-no-231pbi2021 invalid-id
-/Details/219376/peraturan-bi-no-2313pbi2021 invalid-id
-/Details/219619/peraturan-bi-no-2317pbi2021 invalid-id
-/Details/219367/peraturan-bi-no-2310pbi2021 invalid-id
-/Details/219354/peraturan-bi-no-238pbi2021 invalid-id
-/Details/219346/peraturan-bi-no-235pbi2021 invalid-id
-/Details/219620/peraturan-bi-no-2318pbi2021 invalid-id
-/Details/219208/peraturan-bi-no-2210pbi2020 invalid-id
-/Details/219243/peraturan-bi-no-2215pbi2020 invalid-id
-/Details/219226/peraturan-bi-no-2212pbi2020 invalid-id
-/Details/218991/peraturan-bi-no-228pbi2020 invalid-id
-/Details/141522/peraturan-bi-no-224pbi2020 invalid-id
-/Details/219260/peraturan-bi-no-2218pbi2020 invalid-id
-/Details/143023/peraturan-bi-no-226pbi2020 invalid-id
-/Details/219248/peraturan-bi-no-2217pbi2020 invalid-id
-/Details/143029/peraturan-bi-no-227pbi2020 invalid-id
-/Details/219265/peraturan-bi-no-2220pbi2020 invalid-id
-/Details/143026/peraturan-bi-no-225pbi2020 invalid-id
-/Details/219273/peraturan-bi-no-2222pbi2020 invalid-id
-/Details/219211/peraturan-bi-no-2211pbi2020 invalid-id
-/Details/219245/peraturan-bi-no-2216pbi2020 invalid-id
-/Details/218989/peraturan-bi-no-222pbi2020 invalid-id
-/Details/219203/peraturan-bi-no-229pbi2020 invalid-id
-/Details/219262/peraturan-bi-no-2219pbi2020 invalid-id
-/Details/219267/peraturan-bi-no-2221pbi2020 invalid-id
-/Details/143034/peraturan-bi-no-223pbi2020 invalid-id
-/Details/218941/peraturan-bi-no-221pbi2020 invalid-id
-/Details/219238/peraturan-bi-no-2213pbi2020 invalid-id
-/Details/219241/peraturan-bi-no-2214pbi2020 invalid-id
-/Details/219277/peraturan-bi-no-2223pbi2020 invalid-id
-/Details/135915/peraturan-bi-no-2112pbi2019-tahun-2019 invalid-id
-/Details/135911/peraturan-bi-no-217pbi2019-tahun-2019 invalid-id
-/Details/135908/peraturan-bi-no-214pbi2019-tahun-2019 invalid-id
-/Details/135917/peraturan-bi-no-2115pbi2019-tahun-2019 invalid-id
-/Details/135905/peraturan-bi-no-211pbi2019-tahun-2019 invalid-id
-/Details/135909/peraturan-bi-no-215pbi2019-tahun-2019 invalid-id
-/Details/135914/peraturan-bi-no-2111pbi2019-tahun-2019 invalid-id
-/Details/135918/peraturan-bi-no-2116pbi2019-tahun-2019 invalid-id
-/Details/135907/peraturan-bi-no-213pbi2019-tahun-2019 invalid-id
-/Details/135906/peraturan-bi-no-212pbi2019-tahun-2019 invalid-id
-/Details/135912/peraturan-bi-no-219pbi2019-tahun-2019 invalid-id
-/Details/135916/peraturan-bi-no-2113pbi2019-tahun-2019 invalid-id
-/Details/135910/peraturan-bi-no-216pbi2019-tahun-2019 invalid-id
-/Details/135913/peraturan-bi-no-2110pbi2019-tahun-2019 invalid-id
-/Details/135873/peraturan-bi-no-205pbi2018-tahun-2018 invalid-id
-/Details/135884/peraturan-bi-no-2016pbi2019-tahun-2018 invalid-id
-/Details/135875/peraturan-bi-no-207pbi2018-tahun-2018 invalid-id
-/Details/135881/peraturan-bi-no-2013pbi2018-tahun-2018 invalid-id
-/Details/135870/peraturan-bi-no-202pbi2018-tahun-2018 invalid-id
-/Details/135869/peraturan-bi-no-201pbi2018-tahun-2018 invalid-id
-/Details/135885/peraturan-bi-no-2017pbi2018-tahun-2018 invalid-id
-/Details/135874/peraturan-bi-no-206pbi2018-tahun-2018 invalid-id
-/Details/135879/peraturan-bi-no-2011pbi2018-tahun-2018 invalid-id
-/Details/135877/peraturan-bi-no-209pbi2018-tahun-2018 invalid-id
-/Details/135880/peraturan-bi-no-2012pbi2018-tahun-2018 invalid-id
-/Details/135876/peraturan-bi-no-208pbi2018-tahun-2018 invalid-id
-/Details/135878/peraturan-bi-no-2010pbi2018-tahun-2018 invalid-id
-/Details/135882/peraturan-bi-no-2014pbi2018-tahun-2018 invalid-id
-/Details/135883/peraturan-bi-no-2015pbi2018-tahun-2018 invalid-id
-/Details/135872/peraturan-bi-no-204pbi2018-tahun-2018 invalid-id
-/Details/135871/peraturan-bi-no-203pbi2018-tahun-2018 invalid-id
-/Details/135770/peraturan-bi-no-196pbi2017-tahun-2017 invalid-id
-/Details/135766/peraturan-bi-no-192pbi2017-tahun-2017 invalid-id
-/Details/135778/peraturan-bi-no-1914pbi2017-tahun-2017 invalid-id
-/Details/135779/peraturan-bi-no-1915pbi2017-tahun-2017 invalid-id
-/Details/135776/peraturan-bi-no-1912pbi2017-tahun-2017 invalid-id
-/Details/135767/peraturan-bi-no-193pbi2017-tahun-2017 invalid-id
-/Details/135773/peraturan-bi-no-199pbi2017-tahun-2017 invalid-id
-/Details/135768/peraturan-bi-no-194pbi2017-tahun-2017 invalid-id
-/Details/135775/peraturan-bi-no-1911pbi2017-tahun-2017 invalid-id
-/Details/135777/peraturan-bi-no-1913pbi2017-tahun-2017 invalid-id
-/Details/135772/peraturan-bi-no-198pbi2017-tahun-2017 invalid-id
-/Details/135769/peraturan-bi-no-195pbi2017 invalid-id
-/Details/135771/peraturan-bi-no-197pbi2017-tahun-2017 invalid-id
-/Details/135757/peraturan-bi-no-191pbi2017-tahun-2017 invalid-id
-/Details/135774/peraturan-bi-no-1910pbi2017-tahun-2017 invalid-id
-/Details/135662/peraturan-bi-no-182pbi2016-tahun-2016 invalid-id
-/Details/135743/peraturan-bi-no-1834pbi2016-tahun-2016 invalid-id
-/Details/135750/peraturan-bi-no-1841pbi2016-tahun-2016 invalid-id
-/Details/135747/peraturan-bi-no-1838pbi2016-tahun-2016 invalid-id
-/Details/135668/peraturan-bi-no-1810pbi2016-tahun-2016 invalid-id
-/Details/135748/peraturan-bi-no-1839pbi2016-tahun-2016 invalid-id
-/Details/135676/peraturan-bi-no-1818pbi2016-tahun-2016 invalid-id
-/Details/135669/peraturan-bi-no-1811pbi2016-tahun-2016 invalid-id
-/Details/135664/peraturan-bi-no-184pbi2016-tahun-2016 invalid-id
-/Details/135684/peraturan-bi-no-1827pbi2016-tahun-2016 invalid-id
-/Details/135666/peraturan-bi-no-186pbi2016-tahun-2016 invalid-id
-/Details/135665/peraturan-bi-no-185pbi2016-tahun-2016 invalid-id
-/Details/135675/peraturan-bi-no-1817pbi2016-tahun-2016 invalid-id
-/Details/135745/peraturan-bi-no-1836pbi2016-tahun-2016 invalid-id
-/Details/135740/peraturan-bi-no-1831pbi2016-tahun-2016 invalid-id
-/Details/136733/peraturan-bi-no-187pbi2016-tahun-2016 invalid-id
-/Details/135741/peraturan-bi-no-1832pbi2016-tahun-2016 invalid-id
-/Details/135685/peraturan-bi-no-1828pbi2016-tahun-2016 invalid-id
-/Details/135744/peraturan-bi-no-1835pbi2016-tahun-2016 invalid-id
-/Details/135754/peraturan-bi-no-1843pbi2016-tahun-2016 invalid-id
-/Details/135679/peraturan-bi-no-1821pbi2016-tahun-2016 invalid-id
-/Details/135749/peraturan-bi-no-1840pbi2016-tahun-2016 invalid-id
-/Details/135661/peraturan-bi-no-181pbi2016-tahun-2016 invalid-id
-/Details/135674/peraturan-bi-no-1816pbi2016-tahun-2016 invalid-id
-/Details/135667/peraturan-bi-no-188pbi2016-tahun-2016 invalid-id
-/Details/135680/peraturan-bi-no-1823pbi2016-tahun-2016 invalid-id
-/Details/135686/peraturan-bi-no-1829pbi2016-tahun-2016 invalid-id
-/Details/135671/peraturan-bi-no-1813pbi2016-tahun-2016 invalid-id
-/Details/135673/peraturan-bi-no-1815pbi2016-tahun-2016 invalid-id
-/Details/136734/peraturan-bi-no-1822pbi2016-tahun-2016 invalid-id
-/Details/135687/peraturan-bi-no-1830pbi2016-tahun-2016 invalid-id
-/Details/135682/peraturan-bi-no-1825pbi2016-tahun-2016 invalid-id
-/Details/135670/peraturan-bi-no-1812pbi2016-tahun-2016 invalid-id
-/Details/135681/peraturan-bi-no-1824pbi2016-tahun-2016 invalid-id
-/Details/135683/peraturan-bi-no-1826pbi2016-tahun-2016 invalid-id
-/Details/135742/peraturan-bi-no-1833pbi2016-tahun-2016 invalid-id
-/Details/135672/peraturan-bi-no-1814pbi2016-tahun-2016 invalid-id
-/Details/135678/peraturan-bi-no-1820pbi2016-tahun-2016 invalid-id
-/Details/135752/peraturan-bi-no-1842pbi2016-tahun-2016 invalid-id
-/Details/135746/peraturan-bi-no-1837pbi2016-tahun-2016 invalid-id
-/Details/136732/peraturan-bi-no-189pbi2016-tahun-2016 invalid-id
-/Details/135677/peraturan-bi-no-1819pbi2016-tahun-2016 invalid-id
-/Details/135663/peraturan-bi-no-183pbi2016-tahun-2016 invalid-id
-/Details/135541/peraturan-bi-no-1721pbi2015-tahun-2015 invalid-id
-/Details/135529/peraturan-bi-no-1713pbi2015-tahun-2015 invalid-id
-/Details/135536/peraturan-bi-no-1718pbi2015-tahun-2015 invalid-id
-/Details/135518/peraturan-bi-no-172pbi2015-tahun-2015 invalid-id
-/Details/135526/peraturan-bi-no-1711pbi2015-tahun-2015 invalid-id
-/Details/135517/peraturan-bi-no-171pbi2015-tahun-2015 invalid-id
-/Details/135531/peraturan-bi-no-1714pbi2015-tahun-2015 invalid-id
-/Details/135525/peraturan-bi-no-1710pbi2015-tahun-2015 invalid-id
-/Details/135522/peraturan-bi-no-177pbi2015-tahun-2015 invalid-id
-/Details/135527/peraturan-bi-no-1712pbi2015-tahun-2015 invalid-id
-/Details/135534/peraturan-bi-no-1716pbi2015-tahun-2015 invalid-id
-/Details/135543/peraturan-bi-no-1723pbi2015-tahun-2015 invalid-id
-/Details/135542/peraturan-bi-no-1722pbi2015-tahun-2015 invalid-id
-/Details/135524/peraturan-bi-no-179pbi2015-tahun-2015 invalid-id
-/Details/135520/peraturan-bi-no-174pbi2015-tahun-2015 invalid-id
-/Details/135519/peraturan-bi-no-173pbi2015-tahun-2015 invalid-id
-/Details/136863/peraturan-bi-no-176pbi2015-tahun-2015 invalid-id
-/Details/135539/peraturan-bi-no-1719pbi2015-tahun-2015 invalid-id
-/Details/135540/peraturan-bi-no-1720pbi2015-tahun-2015 invalid-id
-/Details/135532/peraturan-bi-no-1715pbi2015-tahun-2015 invalid-id
-/Details/135535/peraturan-bi-no-1717pbi2015-tahun-2015 invalid-id
-/Details/135545/peraturan-bi-no-1724pbi2015-tahun-2015 invalid-id
-/Details/135523/peraturan-bi-no-178pbi2015-tahun-2015 invalid-id
-/Details/135521/peraturan-bi-no-175pbi2015-tahun-2015 invalid-id
-/Details/136968/peraturan-bi-no-164pbi2014-tahun-2014 invalid-id
-/Details/135372/peraturan-bi-no-1614pbi2014 invalid-id
-/Details/135377/peraturan-bi-no-1619pbi2014 invalid-id
-/Details/135373/peraturan-bi-no-1615pbi2014 invalid-id
-/Details/135374/peraturan-bi-no-1616pbi2014 invalid-id
-/Details/135362/peraturan-bi-no-167pbi2014-tahun-2014 invalid-id
-/Details/135378/peraturan-bi-no-1620pbi2014 invalid-id
-/Details/135380/peraturan-bi-no-1622pbi2014 invalid-id
-/Details/136973/peraturan-bi-no-166pbi2014-tahun-2014 invalid-id
-/Details/135364/peraturan-bi-no-168pbi2014-tahun-2014 invalid-id
-/Details/135370/peraturan-bi-no-1612pbi2014 invalid-id
-/Details/136967/peraturan-bi-no-163pbi2014-tahun-2014 invalid-id
-/Details/135365/peraturan-bi-no-169pbi2014-tahun-2014 invalid-id
-/Details/135376/peraturan-bi-no-1618pbi2014 invalid-id
-/Details/135367/peraturan-bi-no-1610pbi2014 invalid-id
-/Details/136966/peraturan-bi-no-162pbi2014-tahun-2014 invalid-id
-/Details/135375/peraturan-bi-no-1617pbi2014 invalid-id
-/Details/136965/peraturan-bi-no-161pbi2014-tahun-2014 invalid-id
-/Details/136972/peraturan-bi-no-165pbi2014-tahun-2014 invalid-id
-/Details/135371/peraturan-bi-no-1613pbi2014 invalid-id
-/Details/135368/peraturan-bi-no-1611pbi2014 invalid-id
-/Details/135379/peraturan-bi-no-1621pbi2014 invalid-id
-/Details/136944/peraturan-bi-no-159pbi2013-tahun-2013 invalid-id
-/Details/137020/peraturan-bi-no-1514pbi2013-tahun-2013 invalid-id
-/Details/137016/peraturan-bi-no-1511pbi2013-tahun-2013 invalid-id
-/Details/136592/peraturan-bi-no-1516pbi2013-tahun-2013 invalid-id
-/Details/136579/peraturan-bi-no-154pbi2013-tahun-2013 invalid-id
-/Details/136591/peraturan-bi-no-1515pbi2013-tahun-2013 invalid-id
-/Details/137010/peraturan-bi-no-152pbi2013-tahun-2013 invalid-id
-/Details/136881/peraturan-bi-no-155pbi2013-tahun-2013 invalid-id
-/Details/137017/peraturan-bi-no-1512pbi2013-tahun-2013 invalid-id
-/Details/137014/peraturan-bi-no-1510pbi2013-tahun-2013 invalid-id
-/Details/136589/peraturan-bi-no-156pbi2013-tahun-2013 invalid-id
-/Details/137013/peraturan-bi-no-157pbi2013-tahun-2013 invalid-id
-/Details/137019/peraturan-bi-no-1513pbi2013-tahun-2013 invalid-id
-/Details/137009/peraturan-bi-no-151pbi2013-tahun-2013 invalid-id
-/Details/136788/peraturan-bi-no-158pbi2013-tahun-2013 invalid-id
-/Details/137012/peraturan-bi-no-153pbi2013-tahun-2013 invalid-id
-/Details/136730/peraturan-bi-no-1517pbi2013-tahun-2013 invalid-id
-/Details/137455/peraturan-bi-no-1427pbi2012 invalid-id
-/Details/137448/peraturan-bi-no-1414pbi2012 invalid-id
-/Details/137394/peraturan-bi-no-1421pbi2012 invalid-id
-/Details/137444/peraturan-bi-no-144pbi2012 invalid-id
-/Details/137450/peraturan-bi-no-1417pbi2012 invalid-id
-/Details/136951/peraturan-bi-no-1422pbi2012-tahun-2012 invalid-id
-/Details/137443/peraturan-bi-no-142pbi2012 invalid-id
-/Details/137446/peraturan-bi-no-149pbi2012 invalid-id
-/Details/136885/peraturan-bi-no-145pbi2012-tahun-2012 invalid-id
-/Details/137441/peraturan-bi-no-1418pbi2012 invalid-id
-/Details/137415/peraturan-bi-no-1425pbi2012 invalid-id
-/Details/136578/peraturan-bi-no-1412pbi2012-tahun-2012 invalid-id
-/Details/137451/peraturan-bi-no-1419pbi2012 invalid-id
-/Details/136644/peraturan-bi-no-1420pbi2012-tahun-2012 invalid-id
-/Details/137453/peraturan-bi-no-1424pbi2012 invalid-id
-/Details/137445/peraturan-bi-no-148pbi2012 invalid-id
-/Details/137367/peraturan-bi-no-1410pbi2012-tahun-2012 invalid-id
-/Details/137438/peraturan-bi-no-146pbi2012 invalid-id
-/Details/136585/peraturan-bi-no-1413pbi2012-tahun-2012 invalid-id
-/Details/136904/peraturan-bi-no-141pbi2012-tahun-2012 invalid-id
-/Details/136584/peraturan-bi-no-147pbi2012-tahun-2012 invalid-id
-/Details/137452/peraturan-bi-no-1423pbi2012 invalid-id
-/Details/136646/peraturan-bi-no-143pbi2012 invalid-id
-/Details/137447/peraturan-bi-no-1411pbi2012 invalid-id
-/Details/137449/peraturan-bi-no-1415pbi2012 invalid-id
-/Details/137454/peraturan-bi-no-1426pbi2012 invalid-id
-/Details/136595/peraturan-bi-no-1416pbi2012-tahun-2012 invalid-id
-/Details/137465/peraturan-bi-no-132pbi2011 invalid-id
-/Details/137412/peraturan-bi-no-1324pbi2011 invalid-id
-/Details/137414/peraturan-bi-no-1322pbi2011 invalid-id
-/Details/137478/peraturan-bi-no-1315pbi2011 invalid-id
-/Details/136588/peraturan-bi-no-137pbi2011-tahun-2011 invalid-id
-/Details/137486/peraturan-bi-no-1313pbi2011 invalid-id
-/Details/137391/peraturan-bi-no-1317pbi2011 invalid-id
-/Details/137473/peraturan-bi-no-1311pbi2011 invalid-id
-/Details/136577/peraturan-bi-no-138pbi2011-tahun-2011 invalid-id
-/Details/137428/peraturan-bi-no-1312pbi2011 invalid-id
-/Details/137427/peraturan-bi-no-1310pbi2011 invalid-id
-/Details/137463/peraturan-bi-no-131pbi2011 invalid-id
-/Details/136580/peraturan-bi-no-1321pbi2011-tahun-2011 invalid-id
-/Details/137482/peraturan-bi-no-1325pbi2011 invalid-id
-/Details/137431/peraturan-bi-no-133pbi2011 invalid-id
-/Details/137467/peraturan-bi-no-135pbi2011 invalid-id
-/Details/137469/peraturan-bi-no-136pbi2011 invalid-id
-/Details/137474/peraturan-bi-no-1314pbi2011 invalid-id
-/Details/137485/peraturan-bi-no-1327pbi2011 invalid-id
-/Details/137484/peraturan-bi-no-1326pbi2011 invalid-id
-/Details/137466/peraturan-bi-no-134pbi2011 invalid-id
-/Details/137393/peraturan-bi-no-1318pbi2011 invalid-id
-/Details/137379/peraturan-bi-no-1316pbi2011-tahun-2011 invalid-id
+/Details/220290/peraturan-bi-no-249pbi2022
+/Details/220274/peraturan-bi-no-243pbi2022
+/Details/220279/peraturan-bi-no-245pbi2022
+/Details/220269/peraturan-bi-no-241pbi2022
+/Details/220293/peraturan-bi-no-2410pbi2022
+/Details/220285/peraturan-bi-no-247pbi2022
+/Details/220295/peraturan-bi-no-2411pbi2022
+/Details/220319/peraturan-bi-no-2413pbi2022
+/Details/220284/peraturan-bi-no-246pbi2022
+/Details/220277/peraturan-bi-no-244pbi2022
+/Details/220323/peraturan-bi-no-2414pbi2022
+/Details/220298/peraturan-bi-no-2412pbi2022
+/Details/220288/peraturan-bi-no-248pbi2022
+/Details/348111/peraturan-bi-no-2415pbi2022-tahun-2022
+/Details/348114/peraturan-bi-no-2417pbi2022-tahun-2022
+/Details/348116/peraturan-bi-no-2419pbi2022-tahun-2022
+/Details/220271/peraturan-bi-no-242pbi2022
+/Details/219429/peraturan-bi-no-2314pbi2021
+/Details/219459/peraturan-bi-no-2315pbi2021
+/Details/219353/peraturan-bi-no-237pbi2021
+/Details/219295/peraturan-bi-no-233pbi2021
+/Details/219365/peraturan-bi-no-239pbi2021
+/Details/219617/peraturan-bi-no-2316pbi2021
+/Details/219341/peraturan-bi-no-234pbi2021
+/Details/219292/peraturan-bi-no-232pbi2021
+/Details/219372/peraturan-bi-no-2312pbi2021
+/Details/219348/peraturan-bi-no-236pbi2021
+/Details/219370/peraturan-bi-no-2311pbi2021
+/Details/219284/peraturan-bi-no-231pbi2021
+/Details/219376/peraturan-bi-no-2313pbi2021
+/Details/219619/peraturan-bi-no-2317pbi2021
+/Details/219367/peraturan-bi-no-2310pbi2021
+/Details/219354/peraturan-bi-no-238pbi2021
+/Details/219346/peraturan-bi-no-235pbi2021
+/Details/219620/peraturan-bi-no-2318pbi2021
+/Details/219208/peraturan-bi-no-2210pbi2020
+/Details/219243/peraturan-bi-no-2215pbi2020
+/Details/219226/peraturan-bi-no-2212pbi2020
+/Details/218991/peraturan-bi-no-228pbi2020
+/Details/141522/peraturan-bi-no-224pbi2020
+/Details/219260/peraturan-bi-no-2218pbi2020
+/Details/143023/peraturan-bi-no-226pbi2020
+/Details/219248/peraturan-bi-no-2217pbi2020
+/Details/143029/peraturan-bi-no-227pbi2020
+/Details/219265/peraturan-bi-no-2220pbi2020
+/Details/143026/peraturan-bi-no-225pbi2020
+/Details/219273/peraturan-bi-no-2222pbi2020
+/Details/219211/peraturan-bi-no-2211pbi2020
+/Details/219245/peraturan-bi-no-2216pbi2020
+/Details/218989/peraturan-bi-no-222pbi2020
+/Details/219203/peraturan-bi-no-229pbi2020
+/Details/219262/peraturan-bi-no-2219pbi2020
+/Details/219267/peraturan-bi-no-2221pbi2020
+/Details/143034/peraturan-bi-no-223pbi2020
+/Details/218941/peraturan-bi-no-221pbi2020
+/Details/219238/peraturan-bi-no-2213pbi2020
+/Details/219241/peraturan-bi-no-2214pbi2020
+/Details/219277/peraturan-bi-no-2223pbi2020
+/Details/135915/peraturan-bi-no-2112pbi2019-tahun-2019
+/Details/135911/peraturan-bi-no-217pbi2019-tahun-2019
+/Details/135908/peraturan-bi-no-214pbi2019-tahun-2019
+/Details/135917/peraturan-bi-no-2115pbi2019-tahun-2019
+/Details/135905/peraturan-bi-no-211pbi2019-tahun-2019
+/Details/135909/peraturan-bi-no-215pbi2019-tahun-2019
+/Details/135914/peraturan-bi-no-2111pbi2019-tahun-2019
+/Details/135918/peraturan-bi-no-2116pbi2019-tahun-2019
+/Details/135907/peraturan-bi-no-213pbi2019-tahun-2019
+/Details/135906/peraturan-bi-no-212pbi2019-tahun-2019
+/Details/135912/peraturan-bi-no-219pbi2019-tahun-2019
+/Details/135916/peraturan-bi-no-2113pbi2019-tahun-2019
+/Details/135910/peraturan-bi-no-216pbi2019-tahun-2019
+/Details/135913/peraturan-bi-no-2110pbi2019-tahun-2019
+/Details/135873/peraturan-bi-no-205pbi2018-tahun-2018
+/Details/135884/peraturan-bi-no-2016pbi2019-tahun-2018
+/Details/135875/peraturan-bi-no-207pbi2018-tahun-2018
+/Details/135881/peraturan-bi-no-2013pbi2018-tahun-2018
+/Details/135870/peraturan-bi-no-202pbi2018-tahun-2018
+/Details/135869/peraturan-bi-no-201pbi2018-tahun-2018
+/Details/135885/peraturan-bi-no-2017pbi2018-tahun-2018
+/Details/135874/peraturan-bi-no-206pbi2018-tahun-2018
+/Details/135879/peraturan-bi-no-2011pbi2018-tahun-2018
+/Details/135877/peraturan-bi-no-209pbi2018-tahun-2018
+/Details/135880/peraturan-bi-no-2012pbi2018-tahun-2018
+/Details/135876/peraturan-bi-no-208pbi2018-tahun-2018
+/Details/135878/peraturan-bi-no-2010pbi2018-tahun-2018
+/Details/135882/peraturan-bi-no-2014pbi2018-tahun-2018
+/Details/135883/peraturan-bi-no-2015pbi2018-tahun-2018
+/Details/135872/peraturan-bi-no-204pbi2018-tahun-2018
+/Details/135871/peraturan-bi-no-203pbi2018-tahun-2018
+/Details/135770/peraturan-bi-no-196pbi2017-tahun-2017
+/Details/135766/peraturan-bi-no-192pbi2017-tahun-2017
+/Details/135778/peraturan-bi-no-1914pbi2017-tahun-2017
+/Details/135779/peraturan-bi-no-1915pbi2017-tahun-2017
+/Details/135776/peraturan-bi-no-1912pbi2017-tahun-2017
+/Details/135767/peraturan-bi-no-193pbi2017-tahun-2017
+/Details/135773/peraturan-bi-no-199pbi2017-tahun-2017
+/Details/135768/peraturan-bi-no-194pbi2017-tahun-2017
+/Details/135775/peraturan-bi-no-1911pbi2017-tahun-2017
+/Details/135777/peraturan-bi-no-1913pbi2017-tahun-2017
+/Details/135772/peraturan-bi-no-198pbi2017-tahun-2017
+/Details/135769/peraturan-bi-no-195pbi2017
+/Details/135771/peraturan-bi-no-197pbi2017-tahun-2017
+/Details/135757/peraturan-bi-no-191pbi2017-tahun-2017
+/Details/135774/peraturan-bi-no-1910pbi2017-tahun-2017
+/Details/135662/peraturan-bi-no-182pbi2016-tahun-2016
+/Details/135743/peraturan-bi-no-1834pbi2016-tahun-2016
+/Details/135750/peraturan-bi-no-1841pbi2016-tahun-2016
+/Details/135747/peraturan-bi-no-1838pbi2016-tahun-2016
+/Details/135668/peraturan-bi-no-1810pbi2016-tahun-2016
+/Details/135748/peraturan-bi-no-1839pbi2016-tahun-2016
+/Details/135676/peraturan-bi-no-1818pbi2016-tahun-2016
+/Details/135669/peraturan-bi-no-1811pbi2016-tahun-2016
+/Details/135664/peraturan-bi-no-184pbi2016-tahun-2016
+/Details/135684/peraturan-bi-no-1827pbi2016-tahun-2016
+/Details/135666/peraturan-bi-no-186pbi2016-tahun-2016
+/Details/135665/peraturan-bi-no-185pbi2016-tahun-2016
+/Details/135675/peraturan-bi-no-1817pbi2016-tahun-2016
+/Details/135745/peraturan-bi-no-1836pbi2016-tahun-2016
+/Details/135740/peraturan-bi-no-1831pbi2016-tahun-2016
+/Details/136733/peraturan-bi-no-187pbi2016-tahun-2016
+/Details/135741/peraturan-bi-no-1832pbi2016-tahun-2016
+/Details/135685/peraturan-bi-no-1828pbi2016-tahun-2016
+/Details/135744/peraturan-bi-no-1835pbi2016-tahun-2016
+/Details/135754/peraturan-bi-no-1843pbi2016-tahun-2016
+/Details/135679/peraturan-bi-no-1821pbi2016-tahun-2016
+/Details/135749/peraturan-bi-no-1840pbi2016-tahun-2016
+/Details/135661/peraturan-bi-no-181pbi2016-tahun-2016
+/Details/135674/peraturan-bi-no-1816pbi2016-tahun-2016
+/Details/135667/peraturan-bi-no-188pbi2016-tahun-2016
+/Details/135680/peraturan-bi-no-1823pbi2016-tahun-2016
+/Details/135686/peraturan-bi-no-1829pbi2016-tahun-2016
+/Details/135671/peraturan-bi-no-1813pbi2016-tahun-2016
+/Details/135673/peraturan-bi-no-1815pbi2016-tahun-2016
+/Details/136734/peraturan-bi-no-1822pbi2016-tahun-2016
+/Details/135687/peraturan-bi-no-1830pbi2016-tahun-2016
+/Details/135682/peraturan-bi-no-1825pbi2016-tahun-2016
+/Details/135670/peraturan-bi-no-1812pbi2016-tahun-2016
+/Details/135681/peraturan-bi-no-1824pbi2016-tahun-2016
+/Details/135683/peraturan-bi-no-1826pbi2016-tahun-2016
+/Details/135742/peraturan-bi-no-1833pbi2016-tahun-2016
+/Details/135672/peraturan-bi-no-1814pbi2016-tahun-2016
+/Details/135678/peraturan-bi-no-1820pbi2016-tahun-2016
+/Details/135752/peraturan-bi-no-1842pbi2016-tahun-2016
+/Details/135746/peraturan-bi-no-1837pbi2016-tahun-2016
+/Details/136732/peraturan-bi-no-189pbi2016-tahun-2016
+/Details/135677/peraturan-bi-no-1819pbi2016-tahun-2016
+/Details/135663/peraturan-bi-no-183pbi2016-tahun-2016
+/Details/135541/peraturan-bi-no-1721pbi2015-tahun-2015
+/Details/135529/peraturan-bi-no-1713pbi2015-tahun-2015
+/Details/135536/peraturan-bi-no-1718pbi2015-tahun-2015
+/Details/135518/peraturan-bi-no-172pbi2015-tahun-2015
+/Details/135526/peraturan-bi-no-1711pbi2015-tahun-2015
+/Details/135517/peraturan-bi-no-171pbi2015-tahun-2015
+/Details/135531/peraturan-bi-no-1714pbi2015-tahun-2015
+/Details/135525/peraturan-bi-no-1710pbi2015-tahun-2015
+/Details/135522/peraturan-bi-no-177pbi2015-tahun-2015
+/Details/135527/peraturan-bi-no-1712pbi2015-tahun-2015
+/Details/135534/peraturan-bi-no-1716pbi2015-tahun-2015
+/Details/135543/peraturan-bi-no-1723pbi2015-tahun-2015
+/Details/135542/peraturan-bi-no-1722pbi2015-tahun-2015
+/Details/135524/peraturan-bi-no-179pbi2015-tahun-2015
+/Details/135520/peraturan-bi-no-174pbi2015-tahun-2015
+/Details/135519/peraturan-bi-no-173pbi2015-tahun-2015
+/Details/136863/peraturan-bi-no-176pbi2015-tahun-2015
+/Details/135539/peraturan-bi-no-1719pbi2015-tahun-2015
+/Details/135540/peraturan-bi-no-1720pbi2015-tahun-2015
+/Details/135532/peraturan-bi-no-1715pbi2015-tahun-2015
+/Details/135535/peraturan-bi-no-1717pbi2015-tahun-2015
+/Details/135545/peraturan-bi-no-1724pbi2015-tahun-2015
+/Details/135523/peraturan-bi-no-178pbi2015-tahun-2015
+/Details/135521/peraturan-bi-no-175pbi2015-tahun-2015
+/Details/136968/peraturan-bi-no-164pbi2014-tahun-2014
+/Details/135372/peraturan-bi-no-1614pbi2014
+/Details/135377/peraturan-bi-no-1619pbi2014
+/Details/135373/peraturan-bi-no-1615pbi2014
+/Details/135374/peraturan-bi-no-1616pbi2014
+/Details/135362/peraturan-bi-no-167pbi2014-tahun-2014
+/Details/135378/peraturan-bi-no-1620pbi2014
+/Details/135380/peraturan-bi-no-1622pbi2014
+/Details/136973/peraturan-bi-no-166pbi2014-tahun-2014
+/Details/135364/peraturan-bi-no-168pbi2014-tahun-2014
+/Details/135370/peraturan-bi-no-1612pbi2014
+/Details/136967/peraturan-bi-no-163pbi2014-tahun-2014
+/Details/135365/peraturan-bi-no-169pbi2014-tahun-2014
+/Details/135376/peraturan-bi-no-1618pbi2014
+/Details/135367/peraturan-bi-no-1610pbi2014
+/Details/136966/peraturan-bi-no-162pbi2014-tahun-2014
+/Details/135375/peraturan-bi-no-1617pbi2014
+/Details/136965/peraturan-bi-no-161pbi2014-tahun-2014
+/Details/136972/peraturan-bi-no-165pbi2014-tahun-2014
+/Details/135371/peraturan-bi-no-1613pbi2014
+/Details/135368/peraturan-bi-no-1611pbi2014
+/Details/135379/peraturan-bi-no-1621pbi2014
+/Details/136944/peraturan-bi-no-159pbi2013-tahun-2013
+/Details/137020/peraturan-bi-no-1514pbi2013-tahun-2013
+/Details/137016/peraturan-bi-no-1511pbi2013-tahun-2013
+/Details/136592/peraturan-bi-no-1516pbi2013-tahun-2013
+/Details/136579/peraturan-bi-no-154pbi2013-tahun-2013
+/Details/136591/peraturan-bi-no-1515pbi2013-tahun-2013
+/Details/137010/peraturan-bi-no-152pbi2013-tahun-2013
+/Details/136881/peraturan-bi-no-155pbi2013-tahun-2013
+/Details/137017/peraturan-bi-no-1512pbi2013-tahun-2013
+/Details/137014/peraturan-bi-no-1510pbi2013-tahun-2013
+/Details/136589/peraturan-bi-no-156pbi2013-tahun-2013
+/Details/137013/peraturan-bi-no-157pbi2013-tahun-2013
+/Details/137019/peraturan-bi-no-1513pbi2013-tahun-2013
+/Details/137009/peraturan-bi-no-151pbi2013-tahun-2013
+/Details/136788/peraturan-bi-no-158pbi2013-tahun-2013
+/Details/137012/peraturan-bi-no-153pbi2013-tahun-2013
+/Details/136730/peraturan-bi-no-1517pbi2013-tahun-2013
+/Details/137455/peraturan-bi-no-1427pbi2012
+/Details/137448/peraturan-bi-no-1414pbi2012
+/Details/137394/peraturan-bi-no-1421pbi2012
+/Details/137444/peraturan-bi-no-144pbi2012
+/Details/137450/peraturan-bi-no-1417pbi2012
+/Details/136951/peraturan-bi-no-1422pbi2012-tahun-2012
+/Details/137443/peraturan-bi-no-142pbi2012
+/Details/137446/peraturan-bi-no-149pbi2012
+/Details/136885/peraturan-bi-no-145pbi2012-tahun-2012
+/Details/137441/peraturan-bi-no-1418pbi2012
+/Details/137415/peraturan-bi-no-1425pbi2012
+/Details/136578/peraturan-bi-no-1412pbi2012-tahun-2012
+/Details/137451/peraturan-bi-no-1419pbi2012
+/Details/136644/peraturan-bi-no-1420pbi2012-tahun-2012
+/Details/137453/peraturan-bi-no-1424pbi2012
+/Details/137445/peraturan-bi-no-148pbi2012
+/Details/137367/peraturan-bi-no-1410pbi2012-tahun-2012
+/Details/137438/peraturan-bi-no-146pbi2012
+/Details/136585/peraturan-bi-no-1413pbi2012-tahun-2012
+/Details/136904/peraturan-bi-no-141pbi2012-tahun-2012
+/Details/136584/peraturan-bi-no-147pbi2012-tahun-2012
+/Details/137452/peraturan-bi-no-1423pbi2012
+/Details/136646/peraturan-bi-no-143pbi2012
+/Details/137447/peraturan-bi-no-1411pbi2012
+/Details/137449/peraturan-bi-no-1415pbi2012
+/Details/137454/peraturan-bi-no-1426pbi2012
+/Details/136595/peraturan-bi-no-1416pbi2012-tahun-2012
+/Details/137465/peraturan-bi-no-132pbi2011
+/Details/137412/peraturan-bi-no-1324pbi2011
+/Details/137414/peraturan-bi-no-1322pbi2011
+/Details/137478/peraturan-bi-no-1315pbi2011
+/Details/136588/peraturan-bi-no-137pbi2011-tahun-2011
+/Details/137486/peraturan-bi-no-1313pbi2011
+/Details/137391/peraturan-bi-no-1317pbi2011
+/Details/137473/peraturan-bi-no-1311pbi2011
+/Details/136577/peraturan-bi-no-138pbi2011-tahun-2011
+/Details/137428/peraturan-bi-no-1312pbi2011
+/Details/137427/peraturan-bi-no-1310pbi2011
+/Details/137463/peraturan-bi-no-131pbi2011
+/Details/136580/peraturan-bi-no-1321pbi2011-tahun-2011
+/Details/137482/peraturan-bi-no-1325pbi2011
+/Details/137431/peraturan-bi-no-133pbi2011
+/Details/137467/peraturan-bi-no-135pbi2011
+/Details/137469/peraturan-bi-no-136pbi2011
+/Details/137474/peraturan-bi-no-1314pbi2011
+/Details/137485/peraturan-bi-no-1327pbi2011
+/Details/137484/peraturan-bi-no-1326pbi2011
+/Details/137466/peraturan-bi-no-134pbi2011
+/Details/137393/peraturan-bi-no-1318pbi2011
+/Details/137379/peraturan-bi-no-1316pbi2011-tahun-2011
 /Details/137480/peraturan-bi-no-1323pbi2011 invalid-id
-/Details/137479/peraturan-bi-no-1320pbi2011 invalid-id
-/Details/137471/peraturan-bi-no-139pbi2011 invalid-id
-/Details/136574/peraturan-bi-no-1319pbi2011-tahun-2011 invalid-id
-/Details/136645/peraturan-bi-no-123pbi2010-tahun-2010 invalid-id
-/Details/137409/peraturan-bi-no-1217pbi2010 invalid-id
-/Details/136887/peraturan-bi-no-1211pbi2010-tahun-2010 invalid-id
-/Details/137502/peraturan-bi-no-124pbi2010 invalid-id
-/Details/137518/peraturan-bi-no-1226pbi2010 invalid-id
-/Details/136576/peraturan-bi-no-122pbi2010-tahun-2010 invalid-id
-/Details/137509/peraturan-bi-no-1214pbi2010 invalid-id
-/Details/137510/peraturan-bi-no-1215pbi2010 invalid-id
-/Details/137374/peraturan-bi-no-1225pbi2010-tahun-2010 invalid-id
-/Details/136605/peraturan-bi-no-1212pbi2010 invalid-id
-/Details/136902/peraturan-bi-no-1210pbi2010-tahun-2010 invalid-id
-/Details/137504/peraturan-bi-no-127pbi2010 invalid-id
-/Details/136786/peraturan-bi-no-126pbi2010-tahun-2010 invalid-id
-/Details/137402/peraturan-bi-no-1222pbi2010 invalid-id
-/Details/137517/peraturan-bi-no-1224pbi2010 invalid-id
-/Details/137410/peraturan-bi-no-1218pbi2010 invalid-id
-/Details/137514/peraturan-bi-no-1220pbi2010 invalid-id
-/Details/137516/peraturan-bi-no-1223pbi2010 invalid-id
-/Details/137501/peraturan-bi-no-1212pbi2010 invalid-id
-/Details/137426/peraturan-bi-no-1219pbi2010 invalid-id
-/Details/137511/peraturan-bi-no-1216pbi2010 invalid-id
-/Details/136606/peraturan-bi-no-1213pbi2010-tahun-2010 invalid-id
-/Details/137505/peraturan-bi-no-128pbi2010 invalid-id
-/Details/137508/peraturan-bi-no-129pbi2010 invalid-id
-/Details/137515/peraturan-bi-no-1221pbi2010 invalid-id
-/Details/136893/peraturan-bi-no-125pbi2010-tahun-2010 invalid-id
-/Details/137574/peraturan-bi-no-1129pbi2009 invalid-id
-/Details/137376/peraturan-bi-no-1121pbi2009-tahun-2009 invalid-id
-/Details/137564/peraturan-bi-no-1117pbi2009 invalid-id
-/Details/137570/peraturan-bi-no-1125pbi2009 invalid-id
-/Details/137569/peraturan-bi-no-1123pbi2009 invalid-id
-/Details/137576/peraturan-bi-no-1133pbi2009 invalid-id
-/Details/137577/peraturan-bi-no-1116pbi2009 invalid-id
-/Details/137567/peraturan-bi-no-1120pbi2009 invalid-id
-/Details/136604/peraturan-bi-no-1130pbi2009-tahun-2009 invalid-id
-/Details/137565/peraturan-bi-no-1118pbi2009 invalid-id
-/Details/135357/peraturan-bi-no-119pbi2009 invalid-id
-/Details/137571/peraturan-bi-no-1126pbi2009 invalid-id
-/Details/136916/peraturan-bi-no-1132pbi2009-tahun-2009 invalid-id
-/Details/137401/peraturan-bi-no-1114pbi2009 invalid-id
-/Details/137533/peraturan-bi-no-1115pbi2009 invalid-id
-/Details/135351/peraturan-bi-no-111pbi2009 invalid-id
-/Details/137572/peraturan-bi-no-1127pbi2009 invalid-id
-/Details/135359/peraturan-bi-no-1110pbi2009 invalid-id
-/Details/137532/peraturan-bi-no-1111pbi2009 invalid-id
-/Details/137531/peraturan-bi-no-115pbi2009 invalid-id
-/Details/135352/peraturan-bi-no-112pbi2009 invalid-id
-/Details/135361/peraturan-bi-no-1112pbi2009-tahun-2009 invalid-id
+/Details/137479/peraturan-bi-no-1320pbi2011
+/Details/137471/peraturan-bi-no-139pbi2011
+/Details/136574/peraturan-bi-no-1319pbi2011-tahun-2011
+/Details/136645/peraturan-bi-no-123pbi2010-tahun-2010
+/Details/137409/peraturan-bi-no-1217pbi2010
+/Details/136887/peraturan-bi-no-1211pbi2010-tahun-2010
+/Details/137502/peraturan-bi-no-124pbi2010
+/Details/137518/peraturan-bi-no-1226pbi2010
+/Details/136576/peraturan-bi-no-122pbi2010-tahun-2010
+/Details/137509/peraturan-bi-no-1214pbi2010
+/Details/137510/peraturan-bi-no-1215pbi2010
+/Details/137374/peraturan-bi-no-1225pbi2010-tahun-2010
+/Details/136605/peraturan-bi-no-1212pbi2010
+/Details/136902/peraturan-bi-no-1210pbi2010-tahun-2010
+/Details/137504/peraturan-bi-no-127pbi2010
+/Details/136786/peraturan-bi-no-126pbi2010-tahun-2010
+/Details/137402/peraturan-bi-no-1222pbi2010
+/Details/137517/peraturan-bi-no-1224pbi2010
+/Details/137410/peraturan-bi-no-1218pbi2010
+/Details/137514/peraturan-bi-no-1220pbi2010
+/Details/137516/peraturan-bi-no-1223pbi2010
+/Details/137501/peraturan-bi-no-1212pbi2010
+/Details/137426/peraturan-bi-no-1219pbi2010
+/Details/137511/peraturan-bi-no-1216pbi2010
+/Details/136606/peraturan-bi-no-1213pbi2010-tahun-2010
+/Details/137505/peraturan-bi-no-128pbi2010
+/Details/137508/peraturan-bi-no-129pbi2010
+/Details/137515/peraturan-bi-no-1221pbi2010
+/Details/136893/peraturan-bi-no-125pbi2010-tahun-2010
+/Details/137574/peraturan-bi-no-1129pbi2009
+/Details/137376/peraturan-bi-no-1121pbi2009-tahun-2009
+/Details/137564/peraturan-bi-no-1117pbi2009
+/Details/137570/peraturan-bi-no-1125pbi2009
+/Details/137569/peraturan-bi-no-1123pbi2009
+/Details/137576/peraturan-bi-no-1133pbi2009
+/Details/137577/peraturan-bi-no-1116pbi2009
+/Details/137567/peraturan-bi-no-1120pbi2009
+/Details/136604/peraturan-bi-no-1130pbi2009-tahun-2009
+/Details/137565/peraturan-bi-no-1118pbi2009
+/Details/135357/peraturan-bi-no-119pbi2009
+/Details/137571/peraturan-bi-no-1126pbi2009
+/Details/136916/peraturan-bi-no-1132pbi2009-tahun-2009
+/Details/137401/peraturan-bi-no-1114pbi2009
+/Details/137533/peraturan-bi-no-1115pbi2009
+/Details/135351/peraturan-bi-no-111pbi2009
+/Details/137572/peraturan-bi-no-1127pbi2009
+/Details/135359/peraturan-bi-no-1110pbi2009
+/Details/137532/peraturan-bi-no-1111pbi2009
+/Details/137531/peraturan-bi-no-115pbi2009
+/Details/135352/peraturan-bi-no-112pbi2009
+/Details/135361/peraturan-bi-no-1112pbi2009-tahun-2009
 /Details/137568/peraturan-bi-no-1122pbi2009 invalid-id
 /Details/137381/peraturan-bi-no-117pbi2009-tahun-2009 invalid-id
 /Details/137573/peraturan-bi-no-1128pbi2009 invalid-id

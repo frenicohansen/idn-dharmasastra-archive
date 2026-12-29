@@ -26,6 +26,6 @@
 /Details/228172/perka-bpkp-no-19-tahun-2013
 /Details/232361/perka-bpkp-no-18-tahun-2013
 /Details/232360/perka-bpkp-no-11-tahun-2013
-/Details/232366/perka-bpkp-no-per-1633kjf2012-tahun-2012 invalid-id
+/Details/232366/perka-bpkp-no-per-1633kjf2012-tahun-2012
 #complete
-#checked 2026-12-16
+#checked 2026-12-29

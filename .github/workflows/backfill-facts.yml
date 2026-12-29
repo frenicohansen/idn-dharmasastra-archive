@@ -1,0 +1,74 @@
+name: Backfill BPK facts
+
+# Reads the BPK page of every regulation that was archived before the archiver kept the page's
+# facts, and commits them to data/facts. backfill-facts skips regulations that have facts, so each
+# run goes on where the last one ended. A run starts the next one itself, an hour after its own start (GitHub
+# skipped the hourly schedule), and stops doing so when it saved nothing or nothing is left. It asks for one page at a time, 3 s apart, and
+# passes Cloudflare as often as the archiver does; a run that uses those up after saving pages succeeds. Delete this workflow once a run prints "0 regulation(s)
+# without facts".
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Max pages to read (0 = until the time is up)"
+        default: "0"
+
+permissions:
+  contents: write
+  actions: write   # to start the next run
+
+concurrency:
+  group: backfill-facts
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - name: Note the start
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}   # the tip when the job starts: a run that waited sees the last run's facts
+      - uses: astral-sh/setup-uv@v7
+      - name: Install (browser for BPK)
+        run: |
+          sudo apt-get install -y -qq xvfb >/dev/null
+          uv sync --extra bpk
+          uv run --extra bpk scrapling install
+      - name: Read the pages
+        env:
+          BPK_STATE_FILE: ${{ runner.temp }}/bpk-state.json
+          PYTHONUNBUFFERED: "1"
+          LIMIT: ${{ inputs.limit || '0' }}
+        shell: bash   # with pipefail, so that tee does not hide a failure
+        run: xvfb-run -a uv run --extra bpk backfill-facts --limit "$LIMIT" --budget-minutes 320 | tee "$RUNNER_TEMP/facts.log"
+      - name: Commit facts
+        if: always()   # keep what was read even when the site refused or the run timed out
+        run: |
+          [ -d data/facts ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/facts
+          git diff --cached --quiet && exit 0
+          git commit -qm "feat(facts): add facts of regulations archived earlier"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q && exit 0
+            sleep $((i * 20))
+          done
+          echo "::error::could not push the facts"
+          exit 1
+      - name: Start the next run an hour after this one
+        if: ${{ !cancelled() && (inputs.limit || '0') == '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r saved left < <(sed -nE 's/^done ([0-9]+) saved, ([0-9]+) left.*/\1 \2/p' "$RUNNER_TEMP/facts.log") || true
+          if [ "${saved:-0}" -eq 0 ] || [ "${left:-0}" -eq 0 ]; then
+            echo "Saved ${saved:-0}, left ${left:-unknown}: not starting another run"
+            exit 0
+          fi
+          wait=$((STARTED + 3600 - $(date +%s)))
+          [ "$wait" -le 0 ] || sleep "$wait"
+          gh workflow run backfill-facts.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
