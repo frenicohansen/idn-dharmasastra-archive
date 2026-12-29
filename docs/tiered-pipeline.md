@@ -13,6 +13,24 @@
 Each page keeps every raw reading under `candidates`. `selected_engine` names the reading that `markdown` and `blocks` were built from. Views are rebuilt from the candidates at export, so a fix to how a view is built reaches old records without new OCR. A VLM reading never overwrites the OCR one. Records use `schema_version: 2`.
 The guard decides the page. `agree` selects LightOnOCR and auto-accepts. A page cut by the runner's loop stop is always rejected. `needs_review` selects LightOnOCR and marks the page for review. `reject_fallback_to_ocr` keeps Indra tiny and marks the page for review.
 
+## Code layout
+
+The code under `src/idn_dharmasastra_archive/ocr/` is one stage per folder, in the order a page goes through them. A stage imports only `record`, `sources` and the stages before it (`tests/test_repo_invariants.py` checks this), and nothing imports `run`. `judge` and `structure` never import each other.
+
+| Stage | Modules | Does |
+| --- | --- | --- |
+| `record` | `record.py` | the record format, engine names, paths, reading and writing records |
+| `sources` | `sources.py` | finds and fetches the original files |
+| `read` | `poppler`, `indra`, `indra_worker`, `second_reader`, `guided_reading`, `ruled_tables`, `orientation`, `page_facts`, `page_jobs`, `office`, `office_odf` | one engine reads one page and stores its raw reading under `candidates` |
+| `judge` | `native`, `ocr_router`, `vlm_guard`, `file_owner`, `page` | decides whether a reading is accepted, doubtful or must be read again |
+| `structure` | `text`, `view`, `outline`, `tables`, `heading_model`, `reading_order` | builds text, outline, tables and views from the candidates |
+| `convert` | `convert.py` | turns one PDF into one record: the loop of read, judge, read again, and `apply_outcome` for pages read later |
+| `evaluate` | `evaluate.py` | scores readings against stored ones (`evaluate-ocr`) |
+| `publish` | `export`, `search`, `dataset` | chunks and HTML (`export-laws`), the search index (`search-laws`), the open dataset (`build-dataset`) |
+| `run` | `tiered`, `state`, `records_pass`, `archive_run`, `colab_run` | the commands, the ledger, scheduling, the whole-archive run and the Colab lanes |
+
+`ocr/data/` holds the packaged models. `read/indra_worker.py` runs inside `uv run --with indra-ocr`, so it imports only the standard library and `indra_ocr`.
+
 ## Commands
 
 Keep outputs outside the repository, for example under `/tmp/dharmasastra-triage/`.
