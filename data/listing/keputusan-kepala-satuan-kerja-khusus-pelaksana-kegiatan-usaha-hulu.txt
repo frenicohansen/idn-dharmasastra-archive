@@ -21,6 +21,6 @@
 /Details/283772/keputusan-kepala-skk-migas-no-kep---0154-skko
 /Details/283319/keputusan-kepala-skk-migas-no-kep--0182-skk00
 /Details/283242/keputusan-kepala-skk-migas-no-kep--0182-skk00
-/Details/283721/keputusan-kepala-skk-migas-no-kep-0008sko0000 invalid-id
+/Details/283721/keputusan-kepala-skk-migas-no-kep-0008sko0000
 #complete
 #checked 2026-12-29
