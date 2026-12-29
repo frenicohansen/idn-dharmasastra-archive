@@ -669,92 +669,92 @@
 /Details/215539/pmk-no-68pmk032022
 /Details/220251/pmk-no-122pmk022022
 /Details/221416/pmk-no-124pmk052022
-/Details/231157/pmk-no-167pmk052022 invalid-id
-/Details/231151/pmk-no-159pmk022022 invalid-id
-/Details/234556/pmk-no-202pmk052022 invalid-id
-/Details/232833/pmk-no-169pmk0102022-tahun-2022 invalid-id
-/Details/238717/pmk-no-204pmk072022 invalid-id
-/Details/232903/pmk-no-179pmk022022 invalid-id
-/Details/235442/pmk-no-208pmk072022 invalid-id
-/Details/209223/pmk-no-201pmk052021 invalid-id
-/Details/189799/pmk-no-179pmk052021 invalid-id
-/Details/185201/pmk-no-149pmk032021 invalid-id
-/Details/185377/pmk-no-154pmk012021 invalid-id
-/Details/174850/pmk-no-105pmk052021 invalid-id
-/Details/185179/pmk-no-143pmk022021 invalid-id
-/Details/209958/pmk-no-228pmk012021 invalid-id
-/Details/177413/pmk-no-123pmk022021 invalid-id
-/Details/190767/pmk-no-181pmk012021 invalid-id
-/Details/185214/pmk-no-150pmk052021 invalid-id
-/Details/166273/pmk-no-42pmk052021 invalid-id
-/Details/172500/pmk-no-78pmk0102021 invalid-id
-/Details/162658/pmk-no-19pmk072021 invalid-id
-/Details/162660/pmk-no-21pmk0102021 invalid-id
-/Details/185193/pmk-no-145pmk062021 invalid-id
-/Details/187698/pmk-no-171pmk052021 invalid-id
-/Details/188892/pmk-no-170pmk022021 invalid-id
-/Details/168822/pmk-no-51pmk062021 invalid-id
-/Details/170784/pmk-no-74pmk042021 invalid-id
-/Details/172502/pmk-no-80pmk042021 invalid-id
-/Details/173530/pmk-no-96pmk032021 invalid-id
-/Details/172501/pmk-no-79pmk052021 invalid-id
-/Details/187692/pmk-no-168pmk082021 invalid-id
-/Details/172510/pmk-no-90pmk052021 invalid-id
-/Details/179355/pmk-no-132pmk052021 invalid-id
-/Details/159857/pmk-no-7pmk052021 invalid-id
-/Details/209395/pmk-no-209pmk032021 invalid-id
-/Details/177395/pmk-no-118pmk012021 invalid-id
-/Details/209956/pmk-no-225pmk062021 invalid-id
-/Details/184494/pmk-no-135pmk042021 invalid-id
-/Details/200592/pmk-no-199pmk022021 invalid-id
-/Details/197500/pmk-no-193pmk0102021 invalid-id
-/Details/177836/pmk-no-122pmk042021 invalid-id
-/Details/187689/pmk-no-167pmk052021 invalid-id
-/Details/175326/pmk-no-110pmk052021 invalid-id
-/Details/166257/pmk-no-39pmk022021 invalid-id
-/Details/172513/pmk-no-93pmk042021 invalid-id
-/Details/209503/pmk-no-214pmk022021 invalid-id
-/Details/175327/pmk-no-111pmk062021 invalid-id
-/Details/209552/pmk-no-221pmk012021 invalid-id
-/Details/179354/pmk-no-131pmk022021 invalid-id
-/Details/197222/pmk-no-190pmk072021 invalid-id
-/Details/190775/pmk-no-183pmk082021 invalid-id
-/Details/171352/pmk-no-67pmk022021 invalid-id
-/Details/173789/pmk-no-101pmk0102021 invalid-id
-/Details/188907/pmk-no-174pmk0102021 invalid-id
-/Details/197502/pmk-no-195pmk062021 invalid-id
-/Details/179347/pmk-no-127pmk052021 invalid-id
-/Details/171354/pmk-no-64pmk042021 invalid-id
-/Details/172777/pmk-no-94pmk072021 invalid-id
-/Details/174452/pmk-no-103pmk0102021 invalid-id
-/Details/173655/pmk-no-98pmk022021 invalid-id
-/Details/172508/pmk-no-88pmk052021 invalid-id
-/Details/189781/pmk-no-172pmk052021 invalid-id
-/Details/160063/pmk-no-9pmk032021 invalid-id
-/Details/209267/pmk-no-203pmk042021 invalid-id
-/Details/177403/pmk-no-119pmk072021 invalid-id
-/Details/187695/pmk-no-169pmk022021 invalid-id
-/Details/164420/pmk-no-32pmk082021 invalid-id
-/Details/166262/pmk-no-40pmk022021 invalid-id
-/Details/209347/pmk-no-207pmk062021 invalid-id
-/Details/174859/pmk-no-106pmk052021 invalid-id
-/Details/209500/pmk-no-211pmk052021 invalid-id
-/Details/168951/pmk-no-56pmk0102021 invalid-id
-/Details/171870/pmk-no-83pmk032021 invalid-id
-/Details/209502/pmk-no-213pmk0102021 invalid-id
-/Details/169216/pmk-no-65pmk042021 invalid-id
-/Details/186933/pmk-no-162pmk072021 invalid-id
-/Details/181938/pmk-no-137pmk022021 invalid-id
-/Details/175324/pmk-no-109pmk092021 invalid-id
-/Details/173529/pmk-no-95pmk052021 invalid-id
-/Details/169187/pmk-no-61pmk032021 invalid-id
-/Details/172511/pmk-no-91pmk042021 invalid-id
-/Details/164419/pmk-no-31pmk0102021 invalid-id
-/Details/185186/pmk-no-144pmk062021 invalid-id
-/Details/209526/pmk-no-219pmk022021 invalid-id
-/Details/162659/pmk-no-20pmk0102021 invalid-id
-/Details/190771/pmk-no-182pmk062021 invalid-id
-/Details/179343/pmk-no-125pmk022021 invalid-id
+/Details/231157/pmk-no-167pmk052022
+/Details/231151/pmk-no-159pmk022022
+/Details/234556/pmk-no-202pmk052022
+/Details/232833/pmk-no-169pmk0102022-tahun-2022
+/Details/238717/pmk-no-204pmk072022
+/Details/232903/pmk-no-179pmk022022
+/Details/235442/pmk-no-208pmk072022
+/Details/209223/pmk-no-201pmk052021
+/Details/189799/pmk-no-179pmk052021
+/Details/185201/pmk-no-149pmk032021
+/Details/185377/pmk-no-154pmk012021
+/Details/174850/pmk-no-105pmk052021
+/Details/185179/pmk-no-143pmk022021
+/Details/209958/pmk-no-228pmk012021
+/Details/177413/pmk-no-123pmk022021
+/Details/190767/pmk-no-181pmk012021
+/Details/185214/pmk-no-150pmk052021
+/Details/166273/pmk-no-42pmk052021
+/Details/172500/pmk-no-78pmk0102021
+/Details/162658/pmk-no-19pmk072021
+/Details/162660/pmk-no-21pmk0102021
+/Details/185193/pmk-no-145pmk062021
+/Details/187698/pmk-no-171pmk052021
+/Details/188892/pmk-no-170pmk022021
+/Details/168822/pmk-no-51pmk062021
+/Details/170784/pmk-no-74pmk042021
+/Details/172502/pmk-no-80pmk042021
+/Details/173530/pmk-no-96pmk032021
+/Details/172501/pmk-no-79pmk052021
+/Details/187692/pmk-no-168pmk082021
+/Details/172510/pmk-no-90pmk052021
+/Details/179355/pmk-no-132pmk052021
+/Details/159857/pmk-no-7pmk052021
+/Details/209395/pmk-no-209pmk032021
+/Details/177395/pmk-no-118pmk012021
+/Details/209956/pmk-no-225pmk062021
+/Details/184494/pmk-no-135pmk042021
+/Details/200592/pmk-no-199pmk022021
+/Details/197500/pmk-no-193pmk0102021
+/Details/177836/pmk-no-122pmk042021
+/Details/187689/pmk-no-167pmk052021
+/Details/175326/pmk-no-110pmk052021
+/Details/166257/pmk-no-39pmk022021
+/Details/172513/pmk-no-93pmk042021
+/Details/209503/pmk-no-214pmk022021
+/Details/175327/pmk-no-111pmk062021
+/Details/209552/pmk-no-221pmk012021
+/Details/179354/pmk-no-131pmk022021
+/Details/197222/pmk-no-190pmk072021
+/Details/190775/pmk-no-183pmk082021
+/Details/171352/pmk-no-67pmk022021
+/Details/173789/pmk-no-101pmk0102021
+/Details/188907/pmk-no-174pmk0102021
+/Details/197502/pmk-no-195pmk062021
+/Details/179347/pmk-no-127pmk052021
+/Details/171354/pmk-no-64pmk042021
+/Details/172777/pmk-no-94pmk072021
+/Details/174452/pmk-no-103pmk0102021
+/Details/173655/pmk-no-98pmk022021
+/Details/172508/pmk-no-88pmk052021
+/Details/189781/pmk-no-172pmk052021
+/Details/160063/pmk-no-9pmk032021
+/Details/209267/pmk-no-203pmk042021
+/Details/177403/pmk-no-119pmk072021
+/Details/187695/pmk-no-169pmk022021
+/Details/164420/pmk-no-32pmk082021
+/Details/166262/pmk-no-40pmk022021
+/Details/209347/pmk-no-207pmk062021
+/Details/174859/pmk-no-106pmk052021
+/Details/209500/pmk-no-211pmk052021
+/Details/168951/pmk-no-56pmk0102021
+/Details/171870/pmk-no-83pmk032021
+/Details/209502/pmk-no-213pmk0102021
+/Details/169216/pmk-no-65pmk042021
+/Details/186933/pmk-no-162pmk072021
+/Details/181938/pmk-no-137pmk022021
+/Details/175324/pmk-no-109pmk092021
+/Details/173529/pmk-no-95pmk052021
+/Details/169187/pmk-no-61pmk032021
+/Details/172511/pmk-no-91pmk042021
+/Details/164419/pmk-no-31pmk0102021
+/Details/185186/pmk-no-144pmk062021
+/Details/209526/pmk-no-219pmk022021
+/Details/162659/pmk-no-20pmk0102021
+/Details/190771/pmk-no-182pmk062021
+/Details/179343/pmk-no-125pmk022021
 /Details/197501/pmk-no-194pmk022021 invalid-id
 /Details/209524/pmk-no-218pmk022021 invalid-id
 /Details/185374/pmk-no-147pmk052021 invalid-id
