@@ -16,7 +16,7 @@ def chunk(file_id, kind="clause", text="", *, bpk_id=1, jenis=None, tahun=2020, 
     return {"kind": kind, "id": f"{file_id}:{number}", "bpk_id": bpk_id, "regulation_id": file_id, "jenis": jenis,
             "nomor": "1", "tahun": tahun, "part_role": "body", "breadcrumb": [jenis.upper(), "Pasal 1"],
             "text": text, "search_text": search_text(text, tahun), "quality_status": status,
-            "reader": "indra_tiny",
+            "reader": "indra_tiny", "language": "id",
             "sources": [{"file_id": file_id, "sha256": "a" * 64, "page": page,
                          "url": f"https://archive.org/download/item/{file_id}.pdf#page={page}"}], **extra}
 
@@ -182,7 +182,7 @@ class SearchTests(unittest.TestCase):
         self.build()
         code, out, _ = self.run_main("query", self.db, "tera 5.000")
         self.assertEqual(code, 0)
-        self.assertIn("1. PERDA-KAB-A > Pasal 1  [table_row, no_problem_found, indra_tiny]", out)
+        self.assertIn("1. PERDA-KAB-A > Pasal 1  [table_row, no_problem_found, indra_tiny, id]", out)
         self.assertIn("#page=25", out)
 
     def test_a_missing_index_is_an_error_and_is_not_created(self):

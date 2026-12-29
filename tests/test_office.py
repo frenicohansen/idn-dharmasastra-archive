@@ -100,7 +100,7 @@ class OfficeTests(unittest.TestCase):
         search.build(target / "records.jsonl.gz", index)
         with sqlite3.connect(index) as db:
             args = argparse.Namespace(jenis=[], tahun=None, min_year=None, max_year=None, kind=None,
-                                      bpk_id=None, min_quality=None, limit=10)
+                                      bpk_id=None, language=None, min_quality=None, limit=10)
             hits = search.search(db, search.fts_query(["warga"]), args)
         self.assertEqual(hits[0]["sources"][0]["url"], entry["archive_url"])
 

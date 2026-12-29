@@ -31,7 +31,8 @@ CREATE TABLE chunks(
     regulation_id TEXT NOT NULL, jenis TEXT NOT NULL, base_jenis TEXT NOT NULL, nomor TEXT NOT NULL,
     tahun INTEGER NOT NULL, part_role TEXT NOT NULL, breadcrumb TEXT NOT NULL, breadcrumb_json TEXT NOT NULL,
     text TEXT NOT NULL, search_text TEXT NOT NULL, fields_json TEXT, caption TEXT,
-    quality_status TEXT NOT NULL, quality_rank INTEGER NOT NULL, reader TEXT, sources_json TEXT NOT NULL);
+    quality_status TEXT NOT NULL, quality_rank INTEGER NOT NULL, reader TEXT, sources_json TEXT NOT NULL,
+    language TEXT);
 CREATE VIRTUAL TABLE chunks_fts USING fts5(
     search_text, breadcrumb, content='chunks', content_rowid='rowid', tokenize='unicode61 remove_diacritics 2');
 CREATE INDEX chunks_jenis ON chunks(base_jenis, jenis);
@@ -39,6 +40,7 @@ CREATE INDEX chunks_tahun ON chunks(tahun);
 CREATE INDEX chunks_kind ON chunks(kind);
 CREATE INDEX chunks_bpk ON chunks(bpk_id);
 CREATE INDEX chunks_quality ON chunks(quality_rank);
+CREATE INDEX chunks_language ON chunks(language);
 """
 
 
@@ -67,7 +69,7 @@ def row_of(record: dict) -> tuple:
             base_jenis(record["jenis"]), str(record["nomor"]), record["tahun"], record["part_role"],
             " > ".join(record["breadcrumb"]), dump(record["breadcrumb"]), record["text"], record["search_text"],
             dump(record.get("fields")), record.get("caption"), status, QUALITY_RANKS[status], record.get("reader"),
-            dump(record["sources"]))
+            dump(record["sources"]), record.get("language"))
 
 
 def build(records: Path, out: Path) -> dict:
@@ -82,7 +84,7 @@ def build(records: Path, out: Path) -> dict:
             db.execute("PRAGMA synchronous=OFF")
             db.executescript(SCHEMA)
             batch, total = [], 0
-            insert = "INSERT INTO chunks VALUES(NULL" + ",?" * 19 + ")"
+            insert = "INSERT INTO chunks VALUES(NULL" + ",?" * 20 + ")"
             for number, record in iter_lines(records):
                 try:
                     batch.append(row_of(record))
@@ -136,7 +138,7 @@ def search(db: sqlite3.Connection, match: str, args: argparse.Namespace) -> list
         params += args.jenis * 2
     for column, op, value in (("tahun", "=", args.tahun), ("tahun", ">=", args.min_year),
                               ("tahun", "<=", args.max_year), ("kind", "=", args.kind),
-                              ("bpk_id", "=", args.bpk_id)):
+                              ("bpk_id", "=", args.bpk_id), ("language", "=", args.language)):
         if value is not None:
             where.append(f"c.{column} {op} ?")
             params.append(value)
@@ -156,7 +158,7 @@ def search(db: sqlite3.Connection, match: str, args: argparse.Namespace) -> list
             hit["fields"] = json.loads(data["fields_json"])
         if data["caption"] is not None:
             hit["caption"] = data["caption"]
-        hit.update(quality_status=data["quality_status"], reader=data["reader"],
+        hit.update(quality_status=data["quality_status"], reader=data["reader"], language=data["language"],
                    sources=json.loads(data["sources_json"]), score=data["score"])
         hits.append(hit)
     return hits
@@ -164,7 +166,7 @@ def search(db: sqlite3.Connection, match: str, args: argparse.Namespace) -> list
 
 def show(hits: list[dict], terms: list[str]) -> None:
     for number, hit in enumerate(hits, 1):
-        badges = [hit["kind"], hit["quality_status"], hit["reader"] or "no reader"]
+        badges = [hit["kind"], hit["quality_status"], hit["reader"] or "no reader", hit["language"] or "no language"]
         print(f"{number}. {' > '.join(hit['breadcrumb'])}  [{', '.join(badges)}]")
         print(f"   {snippet(hit['text'], terms)}")
         for source in hit["sources"]:
@@ -186,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     ask.add_argument("--max-year", type=int)
     ask.add_argument("--kind", choices=KINDS)
     ask.add_argument("--bpk-id", type=int)
+    ask.add_argument("--language", help="the language the dataset labels the chunk with, such as id, en or undetermined")
     ask.add_argument("--min-quality", choices=list(QUALITY_RANKS))
     ask.add_argument("--limit", type=int, default=10)
     ask.add_argument("--raw-fts", action="store_true", help="pass the query to FTS5 as written")

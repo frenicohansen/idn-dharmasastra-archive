@@ -97,6 +97,8 @@ class Chunker:
         self.pages = sorted((page for page in regulation["pages"] if page["start"] is not None),
                             key=lambda page: page["start"])
         self.ends = [page["end"] for page in self.pages]
+        self.blocks = regulation.get("blocks", [])
+        self.block_ends = [block["end"] for block in self.blocks]
         self.sha256 = {file["id"]: file["sha256"] for file in regulation["files"]}
         self.chunks = []
 
@@ -120,7 +122,24 @@ class Chunker:
             at += 1
         return found
 
-    def emit(self, kind: str, identifier: str, node: dict | None, text: str, pages: list[dict], **extra) -> None:
+    def language(self, start: int, end: int, pages: list[dict]) -> str | None:
+        """The language the dataset gives most of the characters between ``start`` and ``end`` (its blocks), else
+        the label of the pages the chunk comes from. A block it could not label does not outvote one it could."""
+        weight: Counter = Counter()
+        at = bisect_right(self.block_ends, start)
+        while at < len(self.blocks) and self.blocks[at]["start"] < end:
+            block = self.blocks[at]
+            weight[block.get("language")] += min(end, block["end"]) - max(start, block["start"])
+            at += 1
+        weight.pop(None, None)
+        known = Counter({name: count for name, count in weight.items() if name != "undetermined"})
+        if known or weight:
+            return (known or weight).most_common(1)[0][0]
+        labels = Counter(page.get("language") for page in pages if page.get("language"))
+        return labels.most_common(1)[0][0] if labels else None
+
+    def emit(self, kind: str, identifier: str, node: dict | None, text: str, pages: list[dict], *,
+             span: tuple[int, int] | None = None, **extra) -> None:
         steps = self.chain(node)
         readers = {page["reader"] for page in pages}
         self.chunks.append({
@@ -129,6 +148,7 @@ class Chunker:
             "part_role": next((ROLES[step["type"]] for step in reversed(steps) if step["type"] in ROLES), "body"),
             "breadcrumb": [self.meta["title"], *(step["label"] for step in steps)], "text": text,
             "search_text": search_text(text, self.meta["tahun"]),
+            "language": self.language(*span, pages) if span else self.language(0, 0, pages),
             "quality_status": max((page["quality"] for page in pages), key=QUALITY_ORDER.index, default="unread"),
             "reader": readers.pop() if len(readers) == 1 else "mixed" if readers else None,
             "sources": [{"file_id": page["file"], "sha256": self.sha256[page["file"]], "page": page["page"],
@@ -141,13 +161,15 @@ class Chunker:
             end = self.starts[number + 1] if number + 1 < len(self.cuts) else len(self.text)
             if node["type"] == "pasal":
                 if text := self.text[node["start"]:end].strip():
-                    self.emit("clause", node["id"], node, text, self.pages_in(node["start"], end))
+                    self.emit("clause", node["id"], node, text, self.pages_in(node["start"], end),
+                              span=(node["start"], end))
                 continue
             for page in self.pages_in(node["start"], end):
                 text = self.text[max(node["start"], page["start"]):min(end, page["end"])].strip()
                 if text and page["quality"] != "unread":
                     count += 1
-                    self.emit("clause", f"{node['id']}:c{count}", node, text, [page])
+                    self.emit("clause", f"{node['id']}:c{count}", node, text, [page],
+                              span=(max(node["start"], page["start"]), min(end, page["end"])))
 
     def table_chunks(self) -> None:
         by_page = {(page["file"], page["page"]): page for page in self.regulation["pages"]}
@@ -168,7 +190,8 @@ class Chunker:
                           for column, (label, value) in enumerate(zip(labels, row), 1) if value]
                 if fields:
                     text = context + ". " + "; ".join(f"{field['label']}: {field['value']}" for field in fields)
-                    self.emit("table_row", f"{table['id']}:r{number}", node, text, sources, fields=fields)
+                    self.emit("table_row", f"{table['id']}:r{number}", node, text, sources,
+                              span=(table["start"], table["end"]) if "end" in table else None, fields=fields)
 
     def figure_chunks(self) -> None:
         offset = 0

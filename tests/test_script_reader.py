@@ -261,6 +261,7 @@ class ScriptPipelineIntegrationTests(unittest.TestCase):
         self.assertEqual({3, 4}, set(figures))   # an unread page is a chunk of its own with the link to its PDF page
         self.assertEqual("https://archive.org/download/x/perpres_9_2022.pdf#page=3", figures[3]["sources"][0]["url"])
         self.assertEqual("unread", figures[4]["quality_status"])
+        self.assertEqual({"ru"}, {chunk["language"] for chunk in chunks if chunk["kind"] == "clause"})
         self.assertNotIn("CTATb4", exported)
 
     def test_records_pass_fails_loudly_at_startup_when_script_model_missing(self):
