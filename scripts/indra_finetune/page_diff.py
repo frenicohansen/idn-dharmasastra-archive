@@ -50,17 +50,28 @@ def words_changed(ta, tb):
     return [(' '.join(wa[i0:i1]), ' '.join(wb[j0:j1])) for op, i0, i1, j0, j1 in sm.get_opcodes() if op != 'equal']
 
 
+def load_img(ppm, k):
+    for ext in ('png', 'ppm'):
+        if (ppm / f'{k:02d}.{ext}').exists(): return Image.open(ppm / f'{k:02d}.{ext}').convert('L')
+    raise FileNotFoundError(f'{k:02d} in {ppm}')
+
+
 def sheets(A, B, ppm, out, per=10):
-    out.mkdir(parents=True, exist_ok=True)
     items = [i for i in items_of(A, B) if i['kind'] != 'diff' or ''.join(c for c in i['a'] if c.isalnum()) != ''.join(c for c in i['b'] if c.isalnum())]
-    rng = random.Random(11); key = {}
+    render(items, ppm, out, per)
+
+
+def render(items, ppm, out, per=10, seed=11, prefix='P'):
+    """Blind sheets of items (dicts k, box, a, b, kind); ids prefix+number, X/Y order random from seed."""
+    out.mkdir(parents=True, exist_ok=True)
+    rng = random.Random(seed); key = {}
     f = ImageFont.truetype(FONT, 20); imgs = {}
     for n, it in enumerate(items):
-        it['id'] = f'P{n:04d}'; it['x_is'] = rng.choice('ab'); key[it['id']] = it['x_is']; it['groups'] = words_changed(it['a'], it['b'])
+        it['id'] = f'{prefix}{n:04d}'; it['x_is'] = rng.choice('ab'); key[it['id']] = it['x_is']; it['groups'] = words_changed(it['a'], it['b'])
     for s in range(0, len(items), per):
         part = items[s:s + per]; rows = []
         for it in part:
-            if it['k'] not in imgs: imgs[it['k']] = Image.open(ppm / f"{it['k']:02d}.ppm").convert('L')
+            if it['k'] not in imgs: imgs[it['k']] = load_img(ppm, it['k'])
             x0, y0, x1, y1 = it['box']; im = imgs[it['k']]
             crop = im.crop((max(0, int(x0) - 20), max(0, int(y0) - 14), min(im.width, int(x1) + 20), min(im.height, int(y1) + 14)))
             if crop.width > 1700: crop = crop.resize((1700, max(1, round(crop.height * 1700 / crop.width))), Image.LANCZOS)
