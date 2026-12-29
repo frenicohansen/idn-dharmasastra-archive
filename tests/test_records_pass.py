@@ -101,8 +101,9 @@ def second(lines, text=lambda line: line["text"]):
 
 def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=lambda line: line["text"],
                 during_second=lambda number: None, second_fail=(), turned=None, mixed_text=lambda text: text,
-                mixed_second_text=lambda text: text):
-    """Stand in for the reader: a plausible result for every job the spec asks for."""
+                mixed_second_text=lambda text: text, guided_edits=None, unlike=()):
+    """Stand in for the reader: a plausible result for every job the spec asks for. A stored page in ``unlike`` is not
+    the reading Indra makes now; otherwise the guided job finds ``guided_edits[number]`` (none by default)."""
     spec = json.loads(Path(spec_file).read_text())
     out = Path(spec["out"])
     (out / "pages").mkdir(parents=True)
@@ -128,7 +129,11 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
                     during_second(number)
                     got["second"][number] = second(got["indra"][number]["lines"] if number in got["indra"]
                                                    else job["lines"], second_text)
-                if job["mixed"]:
+                if number in unlike and (job["mixed"] or job.get("guided")):
+                    got["unlike"].add(number)
+                elif job.get("guided"):
+                    got["again"][number] = (guided_edits or {}).get(number, [])
+                elif job["mixed"]:
                     texts = [mixed_text(line["text"]) for line in job["lines"]]
                     other = {"markdown": "\n".join(texts), "blocks": [{"label": "Text", "text": "\n".join(texts),
                                                                       "bbox": [0, 0, 100, 100]}],
@@ -780,6 +785,19 @@ class MixedTests(Setup):
         self.go(again)
         self.assertTrue(all(self.mixed_pages().values()))
 
+    def test_a_page_that_is_not_the_stored_reading_keeps_it_gets_no_candidate_and_does_not_fail_the_law(self):
+        before = self.read("pp", 1)["files"][0]["pages"][0]
+        self.reader = lambda spec: fake_reader(spec, unlike={1})
+        run = self.runner()
+        self.go(run)
+        self.assertEqual((None, True), (self.mixed_pages()[1], bool(self.mixed_pages()[2])))
+        self.assertEqual(before["candidates"], self.pages()[0]["candidates"])   # the other jobs of the pass still add their own
+        self.assertEqual((set(), 2), (set(run.attempts()), run.stored["unlike_pages"]))   # page 1 of both laws
+        sha = self.early["files"][0]["sha256"]
+        self.assertIn(("unlike", sha, 1), run.examined())
+        work = conversion.plan_record(self.early, set(), run.examined(), None, self.SHA, guided_with=self.SHA)["pp_1_1970"]
+        self.assertEqual(([2], []), (work["mixed"], work["guided"]))   # the page is looked at and neither job wants it
+
     def test_an_outcome_may_hold_mixed_readings_only_for_planned_pages_and_only_whole_ones(self):
         work = {"f": {"entry": {}, "facts": [], "indra": [], "tables": [], "gpu": [], "second": [], "mixed": [3]}}
         found = {"rotation": 0, "stock_edits": [], "reading": reading(SCAN), "edits": [], "second": {"0": "Pasal 2"}}
@@ -793,6 +811,160 @@ class MixedTests(Setup):
                 pagejobs.check_outcome(work, {"f": {**got["f"], "mixed": bad}})
         self.assertEqual(pagejobs.remaining(work, {"f": pagejobs.empty_outcome()})["f"]["mixed"], [3])
         self.assertIsNone(pagejobs.remaining(work, got))
+
+
+class GuidedTests(Setup):
+    """The guided reading of stored pages: pages Indra read before, which get edits beside their raw reading."""
+
+    SHA = "b" * 64
+    OTHER = "c" * 64
+
+    def setUp(self):
+        super().setUp()
+        self.lm = self.base / "lm.npz"
+        self.lm.write_bytes(b"language model")
+        self.record = make_record(1, [scanned(1), scanned(2, queued=True), scanned(3), native(4)])
+        self.write("pp", self.record)
+
+    def runner(self, gpu=(), cls=rp.LocalPass, **options):
+        return super().runner(gpu, cls, lm_model=self.lm, lm_sha256=self.SHA, **options)
+
+    def pages(self):
+        return {page["page"]: page for page in self.read("pp", 1)["files"][0]["pages"]}
+
+    def plan(self, record=None, examined=(), mixed_with=None, guided_with=None):
+        work = conversion.plan_record(record or self.record, set(), set(examined), None, mixed_with,
+                                      guided_with=guided_with or self.SHA)
+        return work["pp_1_2001"]["guided"] if work else []
+
+    def test_a_stored_indonesian_indra_page_is_planned_queued_pages_too_and_a_page_without_it_is_not(self):
+        self.assertEqual([1, 2, 3], self.plan())
+        pages = self.record["files"][0]["pages"]
+        pages[0]["candidates"]["indra_tiny_lm"] = {"model_sha256": self.SHA, "edits": []}
+        pages[1]["candidates"]["indra_tiny_lm"] = {"model_sha256": self.OTHER, "edits": []}
+        self.assertEqual([2, 3], self.plan())   # a guided reading by another language model does not count
+        pages[2]["selected_engine"] = "lightonocr_2_1b"
+        self.assertEqual([2], self.plan())
+        with patch.object(mixedjudge, "page_label", lambda reading: "en"):
+            self.assertEqual([], self.plan())
+        pages[1]["candidates"]["indra_tiny"]["lines"] = []
+        self.assertEqual([], self.plan())
+        self.assertIsNone(conversion.plan_record(self.record, set(), set(), None, None))   # no model, no job
+
+    def test_a_page_the_mixed_reader_covers_is_not_planned_for_both(self):
+        early = make_record(1, [scanned(1), scanned(2, queued=True)], file_id="pp_1_1970")
+        work = conversion.plan_record(early, set(), set(), None, self.SHA, guided_with=self.SHA)["pp_1_1970"]
+        self.assertEqual(([1, 2], []), (work["mixed"], work["guided"]))
+        early["files"][0]["pages"][0]["candidates"]["indra_mixed"] = {
+            "recognizer_sha256": mixedjudge.RECOGNIZER_SHA256, "model_sha256": self.SHA, "edits": []}
+        work = conversion.plan_record(early, set(), set(), None, self.SHA, guided_with=self.SHA)["pp_1_1970"]
+        self.assertEqual(([2], []), (work["mixed"], work["guided"]))   # a finished mixed page is not the guided job's
+        work = conversion.plan_record(early, set(), set(), None, None, guided_with=self.SHA)["pp_1_1970"]
+        self.assertEqual([1, 2], work["guided"])   # without the mixed reader the guided one reads them
+
+    def test_a_page_that_was_looked_at_is_not_planned_again(self):
+        sha = self.record["files"][0]["sha256"]
+        seen = [("unlike", sha, 1), (conversion.guided_step(self.SHA), sha, 2), (conversion.guided_step(self.OTHER), sha, 3)]
+        self.assertEqual([3], self.plan(examined=seen))
+        early = make_record(1, [scanned(1)], file_id="pp_1_1970")
+        sha = early["files"][0]["sha256"]
+        work = conversion.plan_record(early, set(), {("unlike", sha, 1)}, None, self.SHA, guided_with=self.SHA)
+        self.assertIsNone(work)   # neither the mixed nor the guided job takes a page that is not its stored reading
+
+    def test_edits_become_a_candidate_beside_the_raw_reading_and_the_rest_of_the_page_stays(self):
+        old = self.read("pp", 1)
+        edit = {"line": 0, "token": 1, "box": [10, 0, 500, 40], "old": "2", "new": "3", "min_p": .9, "support_p": .8}
+        self.reader = lambda spec: fake_reader(spec, guided_edits={1: [edit]})
+        run = self.runner()
+        self.go(run)
+        pages = self.pages()
+        candidate = pages[1]["candidates"]["indra_tiny_lm"]
+        self.assertEqual((self.SHA, ["3"]), (candidate["model_sha256"], [e["new"] for e in candidate["edits"]]))
+        self.assertTrue(candidate["lines"][0]["text"].endswith("3"))
+        self.assertEqual(pages[1]["candidates"]["indra_tiny"], old["files"][0]["pages"][0]["candidates"]["indra_tiny"])
+        self.assertEqual("indra_tiny", pages[1]["selected_engine"])
+        self.assertEqual("tier3_queued", pages[2]["status"])
+        self.assertNotIn("indra_tiny_lm", pages[2]["candidates"])   # read, no edit: nothing is added
+        self.assertNotIn("indra_tiny_lm", pages[4]["candidates"])
+        self.assertEqual({"guided_stored_pages": 1, "guided_unedited_pages": 2, "unlike_pages": 0}, dict(run.stored))
+        self.assertEqual(set(), set(run.attempts()))
+
+    def test_a_page_read_without_edits_is_not_planned_again_and_a_second_run_reads_nothing(self):
+        run = self.runner()
+        self.go(run)
+        self.assertEqual({k: 3 for k in ("guided_unedited_pages",)}, {k: v for k, v in run.stored.items() if v})
+        before = list(self.fetches)
+        self.go(self.runner())
+        self.assertEqual(before, self.fetches)
+        self.assertEqual([], self.plan(examined=self.runner().examined()))
+        self.assertEqual([1, 2, 3], self.plan(examined=self.runner().examined(), guided_with=self.OTHER))   # another model reads again
+
+    def test_a_page_that_is_not_the_stored_reading_keeps_it_and_fails_nothing(self):
+        before = self.read("pp", 1)
+        self.reader = lambda spec: fake_reader(spec, unlike={2})
+        run = self.runner()
+        self.go(run)
+        self.assertEqual(before["files"][0]["pages"][1], self.pages()[2])
+        self.assertEqual({"guided_unedited_pages": 2, "unlike_pages": 1}, {k: v for k, v in run.stored.items() if v})
+        self.assertEqual(set(), set(run.attempts()))
+        sha = before["files"][0]["sha256"]
+        self.assertIn(("unlike", sha, 2), run.examined())
+        self.assertNotIn(("unlike", sha, 1), run.examined())
+        self.assertEqual([], self.plan(examined=run.examined()))   # the page that was not the stored reading waits for nothing
+
+    def test_a_pass_that_does_not_name_the_language_model_plans_no_guided_page(self):
+        self.assertEqual([], list(super().runner().plan({}, set())))   # the pages have nothing else to do
+
+    def test_an_outcome_may_hold_guided_readings_only_for_planned_pages_and_only_whole_ones(self):
+        work = {"f": {"entry": {}, "facts": [], "indra": [], "tables": [], "gpu": [], "second": [], "mixed": [4],
+                      "guided": [3]}}
+        got = {"f": {**pagejobs.empty_outcome(), "again": {3: []}, "unlike": {4}}}
+        pagejobs.check_outcome(work, got)
+        for bad in ({"again": {5: []}}, {"again": {3: "x"}}, {"again": {3: [1]}}, {"unlike": {5}},
+                    {"again": {3: []}, "unlike": {3}}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pagejobs.check_outcome(work, {"f": {**pagejobs.empty_outcome(), **bad}})
+        self.assertEqual(pagejobs.remaining(work, got), None)
+        self.assertEqual(pagejobs.remaining(work, {"f": pagejobs.empty_outcome()})["f"]["guided"], [3])
+        round_trip = pagejobs.outcome_from_json(json.loads(json.dumps(pagejobs.outcome_to_json(got))))
+        self.assertEqual((round_trip["f"]["again"], round_trip["f"]["unlike"]), ({3: []}, {4}))
+        total = pagejobs.merge_outcome({}, got)
+        self.assertEqual((total["f"]["again"], total["f"]["unlike"]), ({3: []}, {4}))
+
+    def test_a_lane_gives_the_records_a_local_run_gives(self):
+        class Lane(LaneTests.FakePassColab):
+            def run(self, name, command):
+                if not command.startswith(rp.UNIT.rstrip("\n")):
+                    return super().run(name, command)
+                remote = self.base / "remote" / name
+                with tarfile.open(remote / "unit.tgz") as tar:
+                    tar.extractall(remote / "r", filter="data")
+                (remote / "r/models").mkdir(exist_ok=True)
+                shutil.copy(self.base / "lm.npz", remote / "r/models" / rp.LM_NAME)   # what the code bundle brings
+                code = rp.remote(remote / "r/unit.json", remote / "result.tgz", remote / "scratch", command.split()[-1])
+                return f"COLAB-EXIT {code}\n"
+
+        self.SHA = hashlib.sha256(self.lm.read_bytes()).hexdigest()
+        edit = {"line": 0, "token": 1, "box": [10, 0, 500, 40], "old": "2", "new": "3", "min_p": .9, "support_p": .8}
+        self.reader = lambda spec: fake_reader(spec, guided_edits={1: [edit]}, unlike={3})
+        self.go(self.runner())
+        local = self.read("pp", 1)
+        self.write("pp", self.record)
+        shutil.rmtree(self.scan / "records-pass")   # the lane starts with an empty ledger of what was examined
+        run = self.runner()
+        plan = iter(list(run.plan({}, set())))
+        run.plan = lambda index, held: plan
+        bundle = self.base / "code.tgz"
+        bundle.write_bytes(b"code")
+        driver = colab.Driver(run, Lane(self.base), bundle, 1, lane=rp.PassLane)
+        driver.start({}, set())
+        try:
+            self.assertTrue(driver.go())
+        finally:
+            driver.release()
+        self.assertEqual(self.read("pp", 1), local)
+        self.assertEqual({"guided_stored_pages": 1, "guided_unedited_pages": 1, "unlike_pages": 1}, dict(run.stored))
+        self.assertIn(("unlike", self.record["files"][0]["sha256"], 3), run.examined())
 
 
 class SecondTests(Setup):
@@ -819,10 +991,10 @@ class SecondTests(Setup):
         record = make_record(1, [native(1), done, other, nobox, scanned(5, queued=True), scanned(6)])
         record["files"][0]["pages"][5]["status"] = "needs_review"
         work = conversion.plan_record(record, set(), set(), self.sha())
-        self.assertEqual(work["pp_1_2001"]["second"], [3, 6])
+        self.assertEqual(work["pp_1_2001"]["second"], [3, 5, 6])   # 5 is queued for Tier 3: its text is still Indra's
         self.assertNotIn("second", json.dumps(conversion.plan_record(record, set(), set()) or {}).replace('"second": []', ""))
         record["files"][0]["pages"][2]["second_reading"]["model_sha256"] = self.sha()
-        self.assertEqual(conversion.plan_record(record, set(), set(), self.sha())["pp_1_2001"]["second"], [6])
+        self.assertEqual(conversion.plan_record(record, set(), set(), self.sha())["pp_1_2001"]["second"], [5, 6])
 
     def test_the_jobs_of_a_page_carry_its_lines(self):
         work = conversion.plan_record(self.record, set(), set(), self.sha())
@@ -869,7 +1041,7 @@ class SecondTests(Setup):
             self.assertEqual((reading_of["engine"], reading_of["model_sha256"]), (second_reader.ENGINE, self.sha()))
             self.assertEqual(set(reading_of["lines"]), {"0"})
         self.assertNotIn("second_reading", pages[1])
-        self.assertNotIn("second_reading", pages[4])   # queued for Tier 3: its text will come from the VLM
+        self.assertEqual(set(pages[4]["second_reading"]["lines"]), {"0"})   # queued for Tier 3, its text is still Indra's
         self.assertEqual(pages[2]["candidates"]["indra_tiny"]["lines"][0]["text"], "Pasal 2")
         self.assertEqual(self.read("pp", 2)["files"][0]["pages"][1]["second_reading"]["lines"], {"0": {"text": "Pasal 2", "conf": 0.9}})
 
@@ -959,7 +1131,7 @@ class SecondTests(Setup):
         self.assertEqual(rp.remote(unit, self.base / "lane-result.tgz", self.base / "lane-scratch"), 0)
         with tarfile.open(self.base / "lane-result.tgz") as tar:
             outcome = json.loads(tar.extractfile("results/1.json").read())
-        self.assertEqual(sorted(outcome["pp_1_2001"]["second"]), ["2", "3"])   # one read now, one read before
+        self.assertEqual(sorted(outcome["pp_1_2001"]["second"]), ["2", "3", "4"])   # read now, read before, queued
 
 
 class LanguageModelTests(unittest.TestCase):
@@ -1061,7 +1233,7 @@ class CommandTests(Setup):
         with patch.object(Path, "cwd", return_value=self.repo), patch("builtins.print"), \
                 patch.object(rp, "log") as log:
             self.assertEqual(rp.main(["--plan", "--second-model", str(self.model), "--scan", str(self.scan), "--work", str(self.work)]), 0)
-        self.assertIn("1 regulations, 1 PDFs, 0 pages for facts, 1 Indra pages, 0 table pages, 0 second readings, 0 mixed readings, 0 GPU renders",
+        self.assertIn("1 regulations, 1 PDFs, 0 pages for facts, 1 Indra pages, 0 table pages, 0 second readings, 0 mixed readings, 0 guided readings, 0 GPU renders",
                       log.call_args_list[0][0][0])
         self.assertEqual(self.fetches, [])
         self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)

@@ -128,6 +128,31 @@ class Meeting(unittest.TestCase):
             self.assertTrue(all(hit["language"] == language for hit in hits))
 
 
+class Queued(unittest.TestCase):
+    """A page queued for Tier 3 that shows its Indra reading is doubtful already: a second reading adds evidence only."""
+
+    def page(self, second=None):
+        page = scanned(1, [plain(LINES)], status="tier3_queued")
+        page["tier"] = 3
+        if second is not None:
+            page["second_reading"] = {"engine": "pp_ocrv5_latin_mobile", "model_sha256": "abc", "lines": {
+                "0": {"text": second, "conf": 0.9}}}
+        return page
+
+    def test_a_second_reading_of_a_queued_page_changes_its_text_and_quality_in_nothing(self):
+        plain_text, (alone,) = build(self.page())
+        for second, doubts in ((LINES[0][0], ["reader_check"]),
+                               (LINES[0][0].replace("15", "16"), ["reader_check", "two_readers_disagree_on_a_number"])):
+            with self.subTest(second=second):
+                text, (read,) = build(self.page(second))
+                self.assertEqual((plain_text["text"], "doubtful", doubts), (text["text"], read["quality"], read["doubts"]))
+                self.assertEqual(alone["readings"], read["readings"])
+        self.assertEqual(("doubtful", ["reader_check"]), (alone["quality"], alone["doubts"]))
+        _, (read,) = build(self.page(LINES[0][0].replace("15", "16")))
+        self.assertEqual([(0, LINES[0][0], LINES[0][0].replace("15", "16"))],
+                         [(d["line"], d["indra"], d["second"]) for d in read["second_reading"]["disagreements"]])
+
+
 class Waiting(unittest.TestCase):
     def test_pages_indra_reads_in_a_pass_are_counted_as_waiting_for_their_mixed_reading(self):
         from idn_dharmasastra_archive.ocr.read.page_jobs import empty_outcome

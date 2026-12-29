@@ -22,6 +22,11 @@ With ``--mixed`` (and the language model of the guided reading, and the second r
 lines where the mixed reader read other digits. Nothing else about the page changes. Pages that Indra reads in the same
 pass get their mixed reading in the next one.
 
+With ``--lm-model`` a stored page that shows its Indonesian Indra reading and has no ``indra_tiny_lm`` by that model is
+read with stock again (the ``guided`` job) and gets the guided edits as that candidate, unless the mixed reader covers
+the page. A page that Indra does not read as it is stored (the lines differ) keeps its reading, gets no candidate and
+is noted, for the mixed job too; a page read without an edit is noted as well, so the next plan skips both.
+
 It reuses ``archive_run.Run`` for shards, scratch, retries and the failure ledger, and ``colab_run``'s driver
 and lanes with ``--lanes N``. A lane's session gets the plan, not the records, and returns facts, readings and page
 renders that the driver checks and applies exactly as the local run does.
@@ -54,7 +59,7 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from ..convert import apply_outcome, page_jobs, plan_record, read_spec
+from ..convert import apply_outcome, guided_step, page_jobs, plan_record, read_spec
 from ..judge.mixed import YEAR_BEFORE
 from ..judge.ocr_router import load_packaged_router
 from ..read import mixed_reader, script_reader, second_reader
@@ -84,16 +89,18 @@ _planning: dict = {}
 
 
 def start_planning(gpu: set[str], examined: set[tuple[str, str, int]], second: str | None = None,
-                   mixed_with: str | None = None, script: bool = False) -> None:
+                   mixed_with: str | None = None, script: bool = False, guided_with: str | None = None) -> None:
     lm = load_packaged_router()[0] if script else None
-    _planning.update(gpu=gpu, examined=examined, second=second, mixed_with=mixed_with, script=script, lm=lm)
+    _planning.update(gpu=gpu, examined=examined, second=second, mixed_with=mixed_with, script=script, lm=lm,
+                     guided_with=guided_with)
 
 
 def plan_path(path: str) -> tuple[int, str, dict | None]:
     """``plan_record`` of one record file, with what the regulation needs besides its work."""
     record = json.loads(Path(path).read_text(encoding="utf-8"))
     work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"], _planning["mixed_with"],
-                       script=_planning.get("script", False), lm=_planning.get("lm"))
+                       script=_planning.get("script", False), lm=_planning.get("lm"),
+                       guided_with=_planning.get("guided_with"))
     return record["bpk_id"], record["files"][0]["id"] if record["files"] else "", work
 
 
@@ -117,6 +124,7 @@ class Pass(Run):
         self.lm_model, self.lm_sha256, self.mixed = lm_model, lm_sha256, mixed
         self.script_models = script_models
         self.mixed_waiting = 0   # pages Indra read in this pass that the mixed reader takes in the next one
+        self.stored = Counter()  # the guided reading of stored pages: with edits, without, and not the stored reading
         self.works: dict[int, dict] = {}
         self.finished: set[int] = set()
         self.directories: dict[str, Path] = {}
@@ -140,7 +148,7 @@ class Pass(Run):
                                                     initializer=start_planning,
                                                     initargs=(self.gpu, self.examined(), second,
                                                               self.lm_sha256 if self.mixed else None,
-                                                              bool(self.script_models))) as pool:
+                                                              bool(self.script_models), self.lm_sha256)) as pool:
             for directory in sorted(record_directories(self.scan)):
                 paths = sorted((directory / "regulations").glob("*.json"), key=lambda p: int(p.stem))
                 members = []
@@ -183,8 +191,8 @@ class Pass(Run):
             if item is None:
                 continue
             tables, second, gpu, mixed = set(item["tables"]), set(item["second"]), set(item["gpu"]), set(item["mixed"])
-            scripts = set(item["script"])
-            wanted = set(item["facts"]) | tables | second | gpu | mixed | scripts
+            scripts, guided = set(item["script"]), set(item["guided"])
+            wanted = set(item["facts"]) | tables | second | gpu | mixed | scripts | guided
             rendered = tables | second | gpu   # these pages are rendered at 300 DPI, so their turn can be derived
             pages = info[file["id"]] = {}
             for page in file["pages"]:
@@ -198,7 +206,7 @@ class Pass(Run):
                     if page["page"] in scripts:
                         confs = [line["conf"] for line in reading.get("lines", ()) if line.get("conf") is not None]
                         pages[str(page["page"])]["indra_mc"] = round(sum(confs) / len(confs), 4) if confs else 0.0
-                    if page["page"] in rendered or page["page"] in mixed:
+                    if page["page"] in rendered or page["page"] in mixed | guided:
                         pages[str(page["page"])]["lines"] = [
                             {"text": line["text"], "conf": line.get("conf", 0.0), "box": line["box"]}
                             for line in reading["lines"]]
@@ -358,6 +366,8 @@ class LocalPass(Pass):
                     continue
                 stats.update(counts)
                 self.mixed_waiting += counts["mixed_waiting"]
+                self.stored.update({key: counts[key] for key in ("guided_stored_pages", "guided_unedited_pages",
+                                                                 "unlike_pages")})
                 changed[reg.bpk_id] = (self.scan / reg.path, record)
                 bundled += [(record["bpk_id"], file, page, turn) for file, page, turn in queued]
             self.bundle(bundled, pages)
@@ -386,7 +396,10 @@ class LocalPass(Pass):
     def mark(self, work: dict, outcome: dict) -> None:
         for file_id, got in outcome.items():
             sha = work[file_id]["entry"]["sha256"]
-            self.db.executemany("INSERT OR IGNORE INTO examined VALUES(?, ?, ?)", [("gpu", sha, n) for n in got["png"]])
+            unedited = [n for n, edits in got.get("again", {}).items() if not edits]   # a page with edits has its candidate
+            self.db.executemany("INSERT OR IGNORE INTO examined VALUES(?, ?, ?)", [
+                *(("gpu", sha, n) for n in got["png"]), *(("unlike", sha, n) for n in got.get("unlike", ())),
+                *((guided_step(self.lm_sha256), sha, n) for n in unedited)])
 
     def bundle(self, bundled: list[tuple[int, dict, dict, int]], pages: Path) -> None:
         """One zip in the layout the vLLM runner reads: ``pages/*.png`` and ``tier3_queue.json`` with an ``image``.
@@ -530,7 +543,8 @@ class PassLane(colab_run.Lane):
             if bpk_id not in {item["bpk_id"] for item in failures}:
                 driver.fail(by_id[bpk_id], error)
         return (counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
-                + counts["second_pages"] + counts["mixed_pages"] + counts["script_pages"])
+                + counts["second_pages"] + counts["mixed_pages"] + counts["script_pages"] + counts["guided_stored_pages"]
+                + counts["guided_unedited_pages"] + counts["unlike_pages"])
 
 
 def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None = None) -> int:
@@ -622,7 +636,7 @@ def describe(run: Pass, members: list[Regulation]) -> str:
             counts.update({key: len(item.get(key, ())) for key in JOBS})
     base = (f"{len(members)} regulations, {counts['files']} PDFs, {counts['facts']} pages for facts, "
             f"{counts['indra']} Indra pages, {counts['tables']} table pages, {counts['second']} second readings, "
-            f"{counts['mixed']} mixed readings, {counts['gpu']} GPU renders")
+            f"{counts['mixed']} mixed readings, {counts['guided']} guided readings, {counts['gpu']} GPU renders")
     return f"{base}, {counts['script']} script pages" if counts["script"] else base
 
 
@@ -649,7 +663,7 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
     parser.add_argument("--second-model", type=Path,
                         help=f"the second reader's ONNX model, default <scan>/models/{second_reader.MODEL_NAME}")
     parser.add_argument("--lm-model", type=Path, help="the language model of the guided reading (.npz): read pages get an "
-                                                      "indra_tiny_lm candidate. Needs --lm-sha256")
+                                                      "indra_tiny_lm candidate; so are stored Indonesian pages that show their Indra reading. Needs --lm-sha256")
     parser.add_argument("--lm-sha256", help="the pinned SHA-256 of --lm-model, also sent to the Colab sessions")
     parser.add_argument("--no-second-reading", action="store_true", help="leave the second reading of numbers out")
     parser.add_argument("--mixed", action="store_true",
@@ -770,6 +784,10 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             log("Stopping: archive.org stayed unreachable. Nothing was changed for the affected regulations, rerun to resume.")
             return EXIT_NETWORK
         log(f"Fetched {run.fetched / 1e6:.0f} MB. {len(run.works)} regulations still have work.")
+        if run.stored["guided_stored_pages"] or run.stored["guided_unedited_pages"] or run.stored["unlike_pages"]:
+            log(f"Guided reading of stored pages: {run.stored['guided_stored_pages']} got edits, "
+                f"{run.stored['guided_unedited_pages']} had none; {run.stored['unlike_pages']} (mixed pages too) were not "
+                f"the stored reading when read again and keep it.")
         if args.mixed and run.mixed_waiting:
             log(f"{run.mixed_waiting} pages that Indra read in this pass wait for their mixed reading: run the pass again.")
     return 0

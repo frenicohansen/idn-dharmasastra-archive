@@ -22,11 +22,11 @@ from .judge.page import image_body, image_body_remaining, needs_indra, reroute_f
 from .judge.vlm_guard import check_page, selection
 from .read import guided_reading, office, orientation, page_facts, second_reader
 from .read.indra import invalid_page, run_indra
-from .read.indra_worker import gray_like_png, read_page
+from .read.indra_worker import GUIDED_ENGINE, gray_like_png, read_page
 from .read.mixed_reader import RECOGNIZER_SHA256
 from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, mixed_engine,
-                             pdf_frame_boxes, reading_strength, render_gray, ruled_strip, script_engine, second_engine,
-                             turn_upright)
+                             pdf_frame_boxes, reading_strength, render_gray, ruled_strip, save_png, script_engine,
+                             second_engine, turn_upright)
 from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
 from .record import (INDRA, MIXED, OFFICE_FORMATS, POPPLER, SCRIPT_READER, VLM, matching_record, reusable_file,
@@ -195,17 +195,33 @@ def has_table(reading: dict) -> bool:
 
 
 def wants_second(page: dict, model_sha256: str) -> bool:
-    """The page's text is an Indra reading (not one queued for Tier 3) with no second reading by the model with
-    ``model_sha256``."""
+    """The page's text is an Indra reading, one queued for Tier 3 too (it stays doubtful whatever the second reader
+    says), with no second reading by the model with ``model_sha256``."""
     reading = page["candidates"].get(INDRA)
-    return (reading is not None and page["selected_engine"] == INDRA and page["status"] in ("auto_accepted", "needs_review")
+    return (reading is not None and page["selected_engine"] == INDRA
+            and page["status"] in ("auto_accepted", "needs_review", "tier3_queued")
             and (page.get("second_reading") or {}).get("model_sha256") != model_sha256
             and bool(line_boxes(reading)))
 
 
+def guided_step(lm_sha256: str) -> str:
+    """The ``examined`` step of the guided reading of stored pages by the language model ``lm_sha256``."""
+    return f"guided-{lm_sha256}"
+
+
+def wants_guided(page: dict, year: int, lm_sha256: str, mixed_takes: bool) -> bool:
+    """The page shows its Indra reading, which has lines and is Indonesian, and has no guided reading by the language
+    model ``lm_sha256``. A page the mixed reader covers is the mixed job's: one stock reading a page, never two."""
+    reading = page["candidates"].get(INDRA)
+    return (page["selected_engine"] == INDRA and bool(reading and reading.get("lines"))
+            and (page["candidates"].get(GUIDED_ENGINE) or {}).get("model_sha256") != lm_sha256
+            and not (mixed_takes and mixed.covered(page, year))
+            and mixed.page_label(reading) == mixed.LANGUAGE)
+
+
 def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]],
                 second: str | None = None, mixed_with: str | None = None, *, script: bool = False,
-                lm: DualCharLM | None = None) -> dict | None:
+                lm: DualCharLM | None = None, guided_with: str | None = None) -> dict | None:
     """Work by file id for the PDFs of ``record`` that need rereading, or None when nothing does.
 
     ``facts`` lists pages without ``pdf_facts``, ``indra`` pages with no engine to take them, ``tables`` pages with
@@ -214,8 +230,11 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
     ``gpu`` pages of the GPU list that are queued, or will be once Indra has read them, and have no render yet.
     ``mixed_with``, the SHA-256 of the language model of the guided reading, lists the pages the mixed reader takes
     (``judge.mixed.wants``) and that lack its reading, except a page that goes to the script reader in the same pass:
-    that page may stop being an Indra page, so it waits for the next pass. ``examined`` holds ``("gpu", sha256, page)``
-    for renders already bundled."""
+    that page may stop being an Indra page, so it waits for the next pass. ``guided_with``, the same SHA-256, lists the
+    other pages that show an Indonesian Indra reading and have no guided reading by that model (``wants_guided``).
+    ``examined`` holds ``("gpu", sha256, page)`` for renders already bundled, ``("unlike", sha256, page)`` for a page that
+    Indra does not read as it is stored (neither the mixed nor the guided job takes it again) and
+    ``(guided_step(lm), sha256, page)`` for a page the guided reading found no edit for."""
     if script and lm is None:
         lm = load_packaged_router()[0]
     work = {}
@@ -238,8 +257,13 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
                 lists["second"].append(number)
             if script and VLM not in candidates and wants_script_gate(page, lm, needs_indra=wants_indra)[0]:
                 lists["script"].append(number)
+            elif ("unlike", sha, number) in examined:
+                pass
             elif mixed_with and mixed.wants(page, year, mixed_with):
                 lists["mixed"].append(number)
+            elif (guided_with and (guided_step(guided_with), sha, number) not in examined
+                  and wants_guided(page, year, guided_with, bool(mixed_with))):
+                lists["guided"].append(number)
             if (f"{file['id']}:p{number}" in gpu and ("gpu", sha, number) not in examined and VLM not in candidates
                     and page["status"] != "failed" and (wants_indra or page["status"] == "tier3_queued")):
                 lists["gpu"].append(number)
@@ -266,7 +290,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "boxes": extra.get("boxes"), "second": number in lists["second"],
                              "lines": extra.get("lines"), "orient": bool(extra.get("orient")),
                              "orientation": extra.get("orientation"), "mixed": number in lists["mixed"],
-                             "script": number in lists["script"], "indra_mc": float(extra.get("indra_mc", 0.0))}
+                             "script": number in lists["script"], "guided": number in lists["guided"],
+                             "indra_mc": float(extra.get("indra_mc", 0.0))}
     return jobs
 
 
@@ -303,7 +328,9 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
     ``(file, page, turn)`` of every rendered page that is queued for Tier 3, ``turn`` being the degrees its image was
     turned upright (0 when it was not). With ``lm_sha256`` the guided edits of the new Indra readings become their
     ``indra_tiny_lm`` candidates. With ``mixed_wanted`` the new Indra pages that the mixed reader will take in the
-    next pass are counted as ``mixed_waiting``."""
+    next pass are counted as ``mixed_waiting``. A stored page that was read once more (``again``) takes its guided
+    edits as its ``indra_tiny_lm`` candidate, and one whose lines are not the stored ones (``unlike``) changes nothing:
+    both are counted."""
     stats, queued = Counter(), []
     for file in record["files"]:
         got = outcome.get(file["id"])
@@ -354,6 +381,16 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
                     pages[number]["candidates"][MIXED] = mixed_candidate(pages[number]["candidates"][INDRA], found,
                                                                          lm_sha256, protected)
                     stats["mixed_pages"] += 1
+        if got.get("again"):   # a stored page, read once more: edits add a candidate, no edit adds nothing
+            if not lm_sha256:
+                raise ValueError(f"{file['id']}: guided readings need the language model of the guided reading")
+            edits = {number: found for number, found in got["again"].items() if found}
+            if edits and (problems := guided_reading.attach(file["pages"], edits, lm_sha256, file["id"],
+                                                            file.get("bpk_detail_url"))):
+                raise ValueError(f"{file['id']}: {problems[0]}")
+            stats["guided_stored_pages"] += len(edits)
+            stats["guided_unedited_pages"] += len(got["again"]) - len(edits)
+        stats["unlike_pages"] += len(got.get("unlike", ()))
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
@@ -411,14 +448,17 @@ def read_chunk(task: dict) -> dict:
         for job in jobs:
             number = job["page"]
             result = results[number] = {"errors": []}
+            ppm = None   # the 300 DPI render of this visit, which the GPU image is made from too
             try:
                 reading, gray300 = job["saved"], None
 
                 def render300():
+                    nonlocal ppm
                     begun = cpu()
-                    image = render_page(pdf, number, temp, png=False)
-                    gray = gray_like_png(str(image))
+                    ppm = render_page(pdf, number, temp, png=False)
+                    gray = gray_like_png(str(ppm))
                     seconds["render"] += cpu() - begun
+                    seconds["renders"] += 1
                     return gray
 
                 def read_indra(gray, rotation=None):
@@ -444,17 +484,37 @@ def read_chunk(task: dict) -> dict:
                         result["errors"].append(f"{task['file_id']} page {number}: second reading failed: "
                                                 f"{type(exc).__name__}: {exc}")
 
+                def read_stock(gray, stored, job):
+                    """Indra's reading of a stored page now: its turn, the guided edits and the lines, or None when
+                    the lines are not the stored ones (the PDF was read somewhere else, with other pixels). The page
+                    then keeps its stored reading and no job adds anything to it."""
+                    begun = cpu()
+                    turn, edits = {}, []
+                    again = read_page(engines()["read"], gray, turn, lm_model=lm_engine(task), edits_out=edits)
+                    seconds[job] += cpu() - begun
+                    if [(line["text"], line["box"]) for line in again["lines"]] != [(l["text"], l["box"]) for l in stored]:
+                        result["unlike"] = True
+                        return None
+                    return again, turn, edits
+
+                def read_guided(gray, stored):
+                    """The guided edits of a stored page: kept apart like the mixed reading, so a failure costs nothing
+                    else. A page read without an edit is told so with an empty list."""
+                    if not task["lm_model"]:
+                        raise ValueError("the guided reading needs the language model")
+                    if found := read_stock(gray, stored, "guided"):
+                        result["again"] = found[2]
+
                 def read_mixed(gray, stored):
                     """The reading of a page with the mixed recognizer, and what the guided reading and the second
                     reader add to it. The page is read with stock again, because its guided edits and its turn are
                     needed, and that reading must be the one the record keeps."""
                     if not (task["lm_model"] and task["second_model"]):
                         raise ValueError("the mixed reader needs the language model and the second reader")
-                    begun = cpu()
-                    turn, stock_edits, edits = {}, [], []
-                    again = read_page(engines()["read"], gray, turn, lm_model=lm_engine(task), edits_out=stock_edits)
-                    if [(line["text"], line["box"]) for line in again["lines"]] != [(l["text"], l["box"]) for l in stored]:
-                        raise ValueError("the stored Indra reading is not the one read now")
+                    if not (stock := read_stock(gray, stored, "mixed")):
+                        return
+                    again, turn, stock_edits = stock
+                    begun, edits = cpu(), []
                     found = read_page(mixed_engine(), gray, rotation=turn["rotation"], lm_model=lm_engine(task),
                                       edits_out=edits)
                     if problem := invalid_page(found):
@@ -483,7 +543,7 @@ def read_chunk(task: dict) -> dict:
                     return found
 
                 if (job["indra"] or job["second"] or job["mixed"] or job["orient"] or job.get("script")
-                        or reading is not None):
+                        or job.get("guided") or reading is not None):
                     gray300 = render300()
                 if job["indra"]:
                     reading, turn, edits = read_indra(gray300)
@@ -492,12 +552,13 @@ def read_chunk(task: dict) -> dict:
                         result["guided"] = edits
                 elif job["second"]:
                     read_second(gray300, job["lines"])
-                if job["mixed"]:   # kept apart like the second reading: its failure costs nothing else
-                    try:
-                        read_mixed(gray300, job["lines"])
-                    except Exception as exc:
-                        result["errors"].append(f"{task['file_id']} page {number}: mixed reading failed: "
-                                                f"{type(exc).__name__}: {exc}")
+                for name, read_again in (("mixed", read_mixed), ("guided", read_guided)):
+                    if job.get(name):   # kept apart like the second reading: its failure costs nothing else
+                        try:
+                            read_again(gray300, job["lines"])
+                        except Exception as exc:
+                            result["errors"].append(f"{task['file_id']} page {number}: {name} reading failed: "
+                                                    f"{type(exc).__name__}: {exc}")
                 if job["orient"] and not job["indra"] and job["lines"]:   # a reading made before orientations were kept
                     result["orientation"] = orientation.derive(gray300, job["lines"])
                     if result["orientation"]["rotation"]:   # the boxes point at a turn: only Indra's own report counts
@@ -563,13 +624,13 @@ def read_chunk(task: dict) -> dict:
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
                 for key in ("indra", "guided", "facts", "ruled", "second", "mixed", "orientation", "script",
-                            "script_gate"):
+                            "script_gate", "again", "unlike"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             if job["gpu"]:
                 try:
                     begun = cpu()
-                    png = render_page(pdf, number, temp, png=True)
+                    png = save_png(ppm, temp / f"p{number:05}.png") if ppm else render_page(pdf, number, temp, png=True)
                     if png.read_bytes()[:8] != PNG:
                         raise ValueError("not a PNG")
                     turned = turn_upright(png, result, job)
@@ -585,6 +646,8 @@ def read_chunk(task: dict) -> dict:
                     result["png"] = True
                 except Exception as exc:
                     result["errors"].append(f"{task['file_id']} page {number}: render failed: {type(exc).__name__}: {exc}")
+            if ppm:
+                ppm.unlink(missing_ok=True)
     return {"pages": results, "seconds": seconds}
 
 
@@ -620,16 +683,18 @@ def read_spec(spec: dict) -> dict[int, dict]:
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
                 for key in ("indra", "guided", "ruled", "facts", "second", "mixed", "orientation", "script",
-                            "script_gate"):
+                            "script_gate", "again"):
                     if key in one:
                         got[key][number] = one[key]
+                if one.get("unlike"):
+                    got["unlike"].add(number)
                 if one.get("png"):
                     got["png"].add(number)
                     if one.get("turn"):
                         got["turn"][number] = one["turn"]
-    flagged = seconds.pop("flagged_pages", 0)
+    flagged, renders = seconds.pop("flagged_pages", 0), seconds.pop("renders", 0)
     print("reader: " + ", ".join(f"{key} {value:.1f} cpu-s" for key, value in sorted(seconds.items()))
-          + f"; {sum(len(task['pages']) for task in tasks)} pages, {flagged} flagged by the ink map, in "
+          + f"; {sum(len(task['pages']) for task in tasks)} pages, {renders} 300 DPI renders, {flagged} flagged by the ink map, in "
           f"{time.perf_counter() - begun:.1f} s on "
             f"{spec['workers']} processes", flush=True)
     return outcomes

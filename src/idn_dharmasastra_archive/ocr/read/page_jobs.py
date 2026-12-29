@@ -14,7 +14,8 @@ from .poppler import capture
 
 KEY = page_facts.KEY
 PNG = b"\x89PNG\r\n\x1a\n"
-JOBS = ("facts", "indra", "tables", "gpu", "second", "mixed", "script")
+PNG_COMPRESSION = 6   # lossless either way; costs no more than level 1 here and stays within 5% of poppler's own file size
+JOBS = ("facts", "indra", "tables", "gpu", "second", "mixed", "script", "guided")
 
 
 _engines: dict = {}
@@ -85,6 +86,16 @@ def render_gray(pdf: Path, numbers: list[int], temp: Path) -> dict[int, object]:
     return grays
 
 
+def save_png(ppm: Path, target: Path) -> Path:
+    """``target``, a lossless PNG of a render that ``pdftoppm`` has written as a PPM: the page is rendered once for
+    every use of its 300 DPI pixels."""
+    import cv2
+
+    if not cv2.imwrite(str(target), cv2.imread(str(ppm), cv2.IMREAD_COLOR), [cv2.IMWRITE_PNG_COMPRESSION, PNG_COMPRESSION]):
+        raise ValueError(f"cannot write {target.name}")
+    return target
+
+
 def line_boxes(reading: dict | None) -> list[list[int]]:
     return [line["box"] for line in (reading or {}).get("lines", ()) if len(line.get("box") or ()) == 4]
 
@@ -136,7 +147,7 @@ def turn_upright(png: Path, result: dict, job: dict) -> int:
 
 def empty_outcome() -> dict:
     return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "mixed": {}, "orientation": {}, "turn": {},
-            "script": {}, "script_gate": {}, "poppler": None, "errors": []}
+            "script": {}, "script_gate": {}, "again": {}, "unlike": set(), "poppler": None, "errors": []}
 
 
 def remaining(work: dict, outcome: dict) -> dict | None:
@@ -149,7 +160,9 @@ def remaining(work: dict, outcome: dict) -> dict | None:
                 "tables": [n for n in item["tables"] if n not in got["ruled"]],
                 "gpu": [n for n in item["gpu"] if n not in got["png"]],
                 "second": [n for n in item["second"] if n not in got["second"]],
-                "mixed": [n for n in item["mixed"] if n not in got["mixed"]]}
+                "mixed": [n for n in item["mixed"] if n not in got["mixed"] and n not in got.get("unlike", ())]}
+        if "guided" in item:
+            rest["guided"] = [n for n in item["guided"] if n not in got.get("again", {}) and n not in got.get("unlike", ())]
         if "script" in item:
             rest["script"] = [n for n in item["script"]
                               if n not in got.get("script", {}) and n not in got.get("script_gate", {})]
@@ -171,6 +184,8 @@ def merge_outcome(total: dict, new: dict) -> dict:
         have["turn"].update(got["turn"])
         have["script"].update(got.get("script", {}))
         have["script_gate"].update(got.get("script_gate", {}))
+        have["again"].update(got.get("again", {}))
+        have["unlike"] |= got.get("unlike", set())
         have["png"] |= got["png"]
         have["poppler"] = got["poppler"] or have["poppler"]
         have["errors"].extend(got["errors"])
@@ -196,6 +211,12 @@ def check_outcome(work: dict, outcome: dict) -> None:
             raise ValueError(f"{file_id}: second readings for pages that were not planned")
         if not set(got["mixed"]) <= set(item["mixed"]):
             raise ValueError(f"{file_id}: mixed readings for pages that were not planned")
+        guided, again, unlike = set(item.get("guided", ())), got.get("again", {}), got.get("unlike", set())
+        if not set(again) <= guided or not all(
+                isinstance(edits, list) and all(isinstance(edit, dict) for edit in edits) for edits in again.values()):
+            raise ValueError(f"{file_id}: guided edits for pages that were not planned, or not a list of objects")
+        if not unlike <= guided | set(item["mixed"]) or unlike & (set(again) | set(got["mixed"])):
+            raise ValueError(f"{file_id}: pages that are not the stored reading and were not planned, or were read all the same")
         if not set(got["orientation"]) <= set().union(*(item.get(job, ()) for job in JOBS)) | asked:
             raise ValueError(f"{file_id}: orientations for pages that were not planned")
         script_allowed = set(item.get("script", ())) | asked
@@ -260,6 +281,7 @@ def outcome_to_json(outcome: dict) -> dict:
                       "turn": {str(n): v for n, v in got["turn"].items()},
                       "script": {str(n): v for n, v in got.get("script", {}).items()},
                       "script_gate": {str(n): v for n, v in got.get("script_gate", {}).items()},
+                      "again": {str(n): v for n, v in got.get("again", {}).items()}, "unlike": sorted(got.get("unlike", ())),
                       "poppler": got["poppler"],
                       "png": sorted(got["png"]), "errors": got["errors"]} for file_id, got in outcome.items()}
 
@@ -276,6 +298,8 @@ def outcome_from_json(data: object) -> dict:
                             "turn": {int(n): v for n, v in got.get("turn", {}).items()},
                             "script": {int(n): v for n, v in got.get("script", {}).items()},
                             "script_gate": {int(n): v for n, v in got.get("script_gate", {}).items()},
+                            "again": {int(n): v for n, v in got.get("again", {}).items()},
+                            "unlike": {int(n) for n in got.get("unlike", ())},
                             "poppler": got["poppler"],
                             "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}
                   for file_id, got in data.items()}
