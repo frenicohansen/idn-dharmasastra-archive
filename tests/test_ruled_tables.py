@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from idn_dharmasastra_archive.ocr.ruled_tables import (
+from idn_dharmasastra_archive.ocr.read.ruled_tables import (
     ENGINE, _cells, add_candidate, review_candidate, set_cell_text, split_regions,
 )
 

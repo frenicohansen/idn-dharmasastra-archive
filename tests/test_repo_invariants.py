@@ -21,8 +21,7 @@ OCR_ROOT = ROOT / "src/idn_dharmasastra_archive/ocr"
 # Assign the flat modules by their eventual home until they have moved.
 FLAT_STAGE = {
     "sources": "sources", "record": "record", "convert": "convert", "evaluate": "evaluate",
-    "indra_worker": "read", "guided_reading": "read", "office": "read", "office_odf": "read",
-    "second_reader": "read", "orientation": "read", "ruled_tables": "read", "page_facts": "read",
+    "page_facts": "read",
     "router_ml": "judge", "native_ml": "judge", "vlm_guard": "judge", "file_owner": "judge",
     "reading_order": "structure", "heading_model": "structure", "structure": "structure",
     "tables": "structure", "dataset_text": "structure",
@@ -46,8 +45,8 @@ STAGE_EXCEPTIONS = {
     ("dataset_text", "native_ml"),
     ("dataset_text", "tiered"),
     ("export", "tiered"),
-    ("office_odf", "tables"),
-    ("ruled_tables", "tables"),
+    ("read.office_odf", "tables"),
+    ("read.ruled_tables", "tables"),
 }
 
 

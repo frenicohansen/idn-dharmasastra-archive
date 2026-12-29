@@ -12,8 +12,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from xml.parsers import expat
+from ..record import OFFICE_INPUT_LIMIT
 from .office_odf import NS, read_flat_odf
-from .record import OFFICE_INPUT_LIMIT
 
 SPREADSHEETS = frozenset({"xls", "xlsx"})
 ENGINE = "libreoffice"

@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from idn_dharmasastra_archive.ocr import second_reader as second
+from idn_dharmasastra_archive.ocr.read import second_reader as second
 
 try:
     import numpy

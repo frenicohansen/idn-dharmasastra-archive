@@ -9,8 +9,9 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from idn_dharmasastra_archive.ocr import export, office, search, tiered
-from idn_dharmasastra_archive.ocr.office_odf import NS, read_flat_odf
+from idn_dharmasastra_archive.ocr import export, search, tiered
+from idn_dharmasastra_archive.ocr.read import office
+from idn_dharmasastra_archive.ocr.read.office_odf import NS, read_flat_odf
 from idn_dharmasastra_archive.ocr.record import conversion_header, write_record
 from idn_dharmasastra_archive.ocr.sources import file_hash
 from idn_dharmasastra_archive.ocr.state import StateStore

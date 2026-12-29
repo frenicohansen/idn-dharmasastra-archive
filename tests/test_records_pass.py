@@ -17,8 +17,8 @@ from idn_dharmasastra_archive.ocr import archive_run as archive
 from idn_dharmasastra_archive.ocr import colab_run as colab
 from idn_dharmasastra_archive.ocr import page_facts
 from idn_dharmasastra_archive.ocr import records_pass as rp
-from idn_dharmasastra_archive.ocr import second_reader
 from idn_dharmasastra_archive.ocr import tiered
+from idn_dharmasastra_archive.ocr.read import second_reader
 from idn_dharmasastra_archive.ocr.record import VLM
 from idn_dharmasastra_archive.ocr.router_ml import load_packaged_router
 from idn_dharmasastra_archive.ocr.state import StateStore

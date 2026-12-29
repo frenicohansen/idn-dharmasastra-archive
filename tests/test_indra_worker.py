@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import tiered
-from idn_dharmasastra_archive.ocr.indra_worker import IndraPool, WorkerError, read_page
+from idn_dharmasastra_archive.ocr.read.indra_worker import IndraPool, WorkerError, read_page
 
 # A stand-in that speaks the worker protocol without Indra. MODE picks its behavior.
 FAKE = textwrap.dedent('''

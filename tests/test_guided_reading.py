@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import guided_reading as gr
-from idn_dharmasastra_archive.ocr import indra_worker as iw
 from idn_dharmasastra_archive.ocr import tiered
+from idn_dharmasastra_archive.ocr.read import guided_reading as gr
+from idn_dharmasastra_archive.ocr.read import indra_worker as iw
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -85,7 +85,7 @@ def _make_logits_for_line(vocab: _FakeVocab, text: str, per_char_p: list[float],
 
 class WorkerImportAndNoWordListTests(unittest.TestCase):
     def test_indra_worker_imports_only_stdlib_indra_ocr_and_cv2(self):
-        source = (ROOT / "src/idn_dharmasastra_archive/ocr/indra_worker.py").read_text(encoding="utf-8")
+        source = (ROOT / "src/idn_dharmasastra_archive/ocr/read/indra_worker.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         allowed = set(sys.stdlib_module_names) | {"indra_ocr", "cv2"}
         found = set()
@@ -98,8 +98,8 @@ class WorkerImportAndNoWordListTests(unittest.TestCase):
         self.assertEqual(found - allowed, set(), f"Unexpected imports in indra_worker.py: {found - allowed}")
 
     def test_no_negation_word_list_in_worker_or_guided_reading(self):
-        for rel in ("src/idn_dharmasastra_archive/ocr/indra_worker.py",
-                    "src/idn_dharmasastra_archive/ocr/guided_reading.py"):
+        for rel in ("src/idn_dharmasastra_archive/ocr/read/indra_worker.py",
+                    "src/idn_dharmasastra_archive/ocr/read/guided_reading.py"):
             text = (ROOT / rel).read_text(encoding="utf-8")
             self.assertNotIn("NEGATION_WORDS", text, rel)
             self.assertNotIn('"tidak"', text.lower(), rel)

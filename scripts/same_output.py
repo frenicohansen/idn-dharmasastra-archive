@@ -166,9 +166,10 @@ def record_paths(indexed, tags, former, amended):
 
 
 def classify(record, audit, sought):
-    from idn_dharmasastra_archive.ocr import dataset_text, export, page_facts, second_reader, tiered
+    from idn_dharmasastra_archive.ocr import dataset_text, export, page_facts, tiered
     from idn_dharmasastra_archive.ocr.reading_order import restore_order
 
+    disagreements = ocr_attr("disagreements", "read.second_reader", "second_reader")
     year_of = ocr_attr("year_of", "record", "sources")
     summary = record["tier_summary"]
     tags, former, gpu = set(), [], []
@@ -211,7 +212,7 @@ def classify(record, audit, sought):
                 tags.add("former_tier1")
             if second := page.get("second_reading"):
                 if page["selected_engine"] == INDRA and raw[INDRA].get("lines"):
-                    different = second_reader.disagreements(raw[INDRA]["lines"], second["lines"])
+                    different = disagreements(raw[INDRA]["lines"], second["lines"])
                     tags.add(f"second_{'with' if different else 'without'}_number_disagreement")
             if orientation := page.get("orientation"):
                 tags.add("orientation_" + orientation["by"])

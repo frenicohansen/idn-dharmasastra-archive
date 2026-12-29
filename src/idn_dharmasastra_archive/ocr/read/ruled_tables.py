@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from difflib import SequenceMatcher
 
-from .record import DPI
-from .tables import TABLE_HTML, parse_table
+from ..record import DPI
+from ..tables import TABLE_HTML, parse_table
 
 ENGINE = "indra_tiny_ruled_v2"
 MIN_AGREEMENT_CONFIDENCE = 0.85

@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import orientation as turn
 from idn_dharmasastra_archive.ocr import records_pass
+from idn_dharmasastra_archive.ocr.read import orientation as turn
 
 try:
     import cv2  # noqa: F401

@@ -28,10 +28,10 @@ from pathlib import Path
 
 import yaml
 
-from . import guided_reading, indra_worker, office
-from .indra_worker import GUIDED_ENGINE, IndraPool, WorkerError
 from .native_ml import assess_native_page, load_packaged_native
 from .page_facts import image_body
+from .read import guided_reading, indra_worker, office
+from .read.indra_worker import GUIDED_ENGINE, IndraPool, WorkerError
 from .reading_order import restore_order
 from .record import (DPI, INDRA_VERSION, OFFICE_FORMATS, VLM, conversion_header, iter_records, matching_record,
                      reusable, reusable_file, write_record, year_of)
