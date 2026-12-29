@@ -1104,7 +1104,7 @@ def opening(found: list[list]) -> dict[int, list[tuple]]:
             for row, (page, raw) in enumerate(segments):
                 indent = len(raw) - len(raw.lstrip())
                 rows.append((at, row, kind, raw, indent, Line(raw, indent, 0, len(raw.rstrip()), 1, page)))
-        else:
+        elif line:   # a picture hint and an unread page hold no printed line
             rows.append((at, 0, kind, segments[0][1], 0, line))
             if kind == "p" and line.last:   # its last printed line, which may belong to the next row
                 raw = segments[-1][1]

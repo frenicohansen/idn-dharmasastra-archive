@@ -813,6 +813,15 @@ Isi pasal ini.
         self.assertEqual(["pembuka-Menimbang", "pembuka-Mengingat", "pembuka-Mengingat/angka-1",
                           "pembuka-Mengingat/angka-2", "pembuka-Menetapkan", "pasal-1"], list(self.tree(regulation)))
 
+    def test_an_unread_page_inside_the_opening_does_not_stop_the_build(self):
+        later = self.OPENING.index("Mengingat")
+        regulation, evidence = build(digital(1, self.OPENING[:later]), digital(2, ""), digital(3, self.OPENING[later:]))
+        self.assertIn("[Halaman 2 tidak terbaca]", regulation["text"])
+        self.assertEqual(["pembuka-Menimbang", "pembuka-Menimbang/huruf-a", "pembuka-Menimbang/huruf-b",
+                          "pembuka-Mengingat", "pembuka-Mengingat/angka-1", "pembuka-Mengingat/angka-2",
+                          "pembuka-Menetapkan", "pasal-1"], list(self.tree(regulation)))
+        self.assertEqual(["no_problem_found", "unread", "no_problem_found"], [row["quality"] for row in evidence])
+
     def test_a_file_without_a_heading_has_no_opening(self):
         body = "Telepon : 021 123 456\nFaks : 021 654 321\nAlamat : Jalan Contoh Nomor 1, Jakarta\n"
         regulation, _ = build(digital(1, body))
