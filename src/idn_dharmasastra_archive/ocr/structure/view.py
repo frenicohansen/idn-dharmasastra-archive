@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
-from ..record import INDRA, MIXED, VLM
+from ..record import INDRA, MIXED, SCRIPT_READER, VLM
 from .heading_model import mark_possible_missed_headings
 from .reading_order import restore_order
 from .tables import attach_tables, parse_table
@@ -86,6 +86,9 @@ def set_view(file_id: str, page: dict, engine: str | None = None) -> None:
         for block in page["blocks"]:
             if block["label"] == "Text" and is_heading(block["text"].strip()):
                 block["label"] = "Section-Header"
+    elif engine == SCRIPT_READER:
+        page.update(markdown=candidate["text"], lines=copy.deepcopy(candidate.get("lines", [])),
+                    blocks=text_blocks(candidate["text"]))
     else:
         build = vlm_blocks if engine == VLM else text_blocks
         page.update(markdown=candidate["text"], lines=[], blocks=build(candidate["text"]))

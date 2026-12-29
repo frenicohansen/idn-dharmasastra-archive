@@ -15,6 +15,7 @@ from functools import cache
 from importlib.resources import files
 from statistics import mean, pstdev
 
+from .digital_text import unicode_guard
 from .ocr_router import (CharNGramLM, LinearRouter, Router, TreeEnsembleRouter, fraction, load_router,
                          normalized_chars, percentile)
 
@@ -140,6 +141,10 @@ def assess_native_page(text: str, *, lm: CharNGramLM, router: Router, year: int 
     if not text.strip():
         return {"router": "ml_native", "route": "retry_contrast", "score": 1.0, "threshold": router.threshold,
                 "reasons": ["empty_text_layer"]}
+    ok_unicode, unicode_reason = unicode_guard(text)
+    if not ok_unicode:
+        return {"router": "ml_native", "route": "retry_contrast", "score": 1.0, "threshold": router.threshold,
+                "reasons": [unicode_reason]}
     probability = router.predict_proba(extract_native_features(text, lm=lm, year=year, raster=raster))
     flagged = probability >= router.threshold
     return {"router": "ml_native", "route": "retry_contrast" if flagged else "accept_native",
