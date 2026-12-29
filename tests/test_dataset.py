@@ -96,7 +96,7 @@ class TextLayer(unittest.TestCase):
                              plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
                              plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
         before, _ = build(source)
-        after, evidence = dataset.build(record(source), None, model=FixtureModel(), in_outline=True)
+        after, evidence = dataset.build(record(source), None, model=FixtureModel(), in_structure=True)
         self.assertEqual(after["text"], before["text"])
         [added] = [node for node in after["structure"] if node.get("status") == "needs_review"]
         self.assertEqual(after["text"][added["start"]:added["end"]], "Haginn Keduq")
@@ -312,6 +312,25 @@ class TextLayer(unittest.TestCase):
                      "lampiran A-1, A-2, A-3 dan A-4."):
             self.assertIsNone(text.heading(line), line)
 
+    def test_a_heading_after_a_closing_quotation_mark_is_a_heading(self):
+        regulation, _ = build(digital(1, "\n".join((
+            f"{FILL}.\u201d", "", "                   Paragraf 5", "                  Pemberhentian",
+            "                      Pasal 29", "", "Isi pasal ini."))))
+        self.assertEqual([("paragraf", "5"), ("pasal", "29")], kinds(regulation))
+
+    def test_a_heading_left_at_the_foot_is_a_heading_not_a_catchword(self):
+        regulation, _ = build(
+            digital(1, "\n".join(("                      Pasal 11", "", f"{FILL}.", "", "                      Pasal 12", "", "7"))),
+            digital(2, "\n".join(("                      Pasal 13", "", f"{FILL}."))))
+        self.assertEqual([("pasal", "11"), ("pasal", "12"), ("pasal", "13")], kinds(regulation))
+
+    def test_a_catchword_printed_above_its_own_heading_is_removed(self):
+        regulation, evidence = build(digital(1, "\n".join((
+            "                    Pasal 9 \u2026", "", "                    Pasal 9", "", f"{FILL}."))))
+        self.assertEqual([("pasal", "9")], kinds(regulation))
+        self.assertEqual([("Pasal 9 \u2026", "catchword_of_next_page")],
+                         [(row["text"], row["why"]) for row in evidence[0]["removed"]])
+
     def test_page_spans_cut_the_text_of_the_page(self):
         regulation, _ = build(digital(1, "Kalimat pertama."), digital(2, "Kalimat kedua."))
         self.assertEqual(["Kalimat pertama.", "Kalimat kedua."],
@@ -494,11 +513,11 @@ class Command(unittest.TestCase):
         real = dataset.build
 
         def watching(content, facts, **options):
-            seen.append((type(options["model"]).__name__, options["in_outline"]))
+            seen.append((type(options["model"]).__name__, options["in_structure"]))
             return real(content, facts, **options)
 
         with patch.object(dataset, "build", watching), contextlib.redirect_stdout(io.StringIO()) as out:
-            dataset.main(["out", "run", "--headings-in-outline"])
+            dataset.main(["out", "run", "--headings-in-structure"])
         self.assertEqual([("HeadingModel", True)] * 2, seen)
         self.assertIn("2 built now", out.getvalue())
 

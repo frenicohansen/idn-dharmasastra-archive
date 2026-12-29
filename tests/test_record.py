@@ -13,7 +13,7 @@ class StoredRecord(unittest.TestCase):
         header = conversion_header(7, f"indra-ocr {INDRA_VERSION}")
         self.assertEqual({"schema_version": 2, "pipeline_version": PIPELINE_VERSION, "bpk_id": 7,
                           "engine": {"indra": f"indra-ocr {INDRA_VERSION}", "variant": "tiny", "dpi": DPI}}, header)
-        self.assertEqual(set(header) | {"files", "status", "tier_summary", "review_flags"}, set(Record.__annotations__))
+        self.assertEqual(set(header) | {"files", "status", "tier_summary"}, set(Record.__annotations__))
 
     def test_a_record_is_written_whole_and_read_in_id_order(self):
         with tempfile.TemporaryDirectory() as temp:

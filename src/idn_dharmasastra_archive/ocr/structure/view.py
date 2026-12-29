@@ -1,4 +1,4 @@
-"""The reading view of a page: markdown, lines and blocks built from the selected candidate, then the outline."""
+"""The reading view of a page: markdown, lines and blocks built from the selected candidate."""
 
 from __future__ import annotations
 
@@ -8,18 +8,16 @@ import re
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
 from ..record import INDRA, VLM
-from .outline import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
-                      attach_legal_structure, mark_possible_missed_headings)
+from .heading_model import mark_possible_missed_headings
 from .reading_order import restore_order
 from .tables import attach_tables, parse_table
+from .text import heading
 
-HEADINGS = (ARTICLE, CHAPTER, PART, PARAGRAPH, EXPLANATION)
 VLM_TABLE = re.compile(r"(?is)<table\b.*?</table>")
 
 
 def is_heading(line: str) -> bool:
-    return bool(any(pattern.fullmatch(line) for pattern in HEADINGS)
-                or ANNEX.match(line) and (len(line) <= 40 or line.startswith("LAMPIRAN")))
+    return heading(line) is not None
 
 
 def text_blocks(text: str) -> list[dict]:
@@ -93,15 +91,13 @@ def set_view(file_id: str, page: dict) -> None:
                       for number, block in enumerate(page["blocks"], 1)]
 
 
-def annotate(file: dict, *, model=None, amends: bool | None = None, in_outline: bool = True) -> None:
-    """Rebuild reading views, outline and table links from the candidates.
+def annotate(file: dict, *, model=None, amends: bool | None = None) -> list[dict]:
+    """Rebuild the reading views from the candidates and return the table links; neither is stored in a record.
 
-    A ``model`` lists the lines it proposes on their pages; with ``in_outline`` they are also outline nodes.
-    """
+    A ``model`` lists the lines it proposes on their pages."""
     for page in file["pages"]:
         set_view(file["id"], page)
         page.pop("possible_missed_headings", None)   # a view of the last run, never part of a stored record
     if model is not None:
         mark_possible_missed_headings(file["pages"], model, amends)
-    file["outline"] = attach_legal_structure(file["pages"], model=model if in_outline else None, amends=amends)
-    file["table_links"] = attach_tables(file["pages"])
+    return attach_tables(file["pages"])

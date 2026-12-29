@@ -353,8 +353,8 @@ def published_tags(path):
     from idn_dharmasastra_archive.ocr.judge import file_owner
 
     owners = file_owner.Known.load(dataset.MAPPING)
-    row = dataset.build_one(path, "", None, owners, model=heading_model.packaged(), in_outline=False)
-    outline = dataset.build_one(path, "", None, owners, model=heading_model.packaged(), in_outline=True)
+    row = dataset.build_one(path, "", None, owners, model=heading_model.packaged(), in_structure=False)
+    outline = dataset.build_one(path, "", None, owners, model=heading_model.packaged(), in_structure=True)
     tags = set()
     if row[2]:
         return {"lost_characters" if re.search(r"\S+ page \d+: ", row[2]) else "build_error"}
@@ -820,19 +820,21 @@ def planning(work, source, inputs, manifest):
 
 
 def export_search(work, source):
+    built = work / "export-dataset"
+    run("build-dataset", built, source.parent, allowed=(0, 1))
     out = work / "export"
-    run("export-laws", source, "--out", out, "--gzip")
+    run("export-laws", built, "--out", out)
     results = {name: capture(out / name, lines=name != "export_manifest.json")
-               for name in ("records.jsonl", "records.jsonl.gz", "export_manifest.json")}
-    results.update({p.relative_to(out).as_posix(): capture(p) for p in sorted((out / "html").glob("*"))})
+               for name in ("records.jsonl.gz", "export_manifest.json")}
     db = work / "search.sqlite"
-    run("search-laws", "build", out / "records.jsonl", "--out", db)
-    return results, {**ledger(db, "chunks", "chunks_fts"), **queries(out / "records.jsonl", db)}
+    run("search-laws", "build", out / "records.jsonl.gz", "--out", db)
+    return results, {**ledger(db, "chunks", "chunks_fts"), **queries(out / "records.jsonl.gz", db)}
 
 
 def queries(records, db):
     """Search the built index with words and filters taken from the records themselves."""
-    rows = [json.loads(line) for line in open(records, encoding="utf-8")]
+    with gzip.open(records, "rt", encoding="utf-8") as stream:
+        rows = [json.loads(line) for line in stream]
     words = Counter(word for row in rows for word in row["text"].lower().split() if word.isalpha() and len(word) > 5)
     common = [word for word, _ in words.most_common(6)]
     first = rows[len(rows) // 2]
@@ -861,14 +863,14 @@ def dataset_outputs(out, result):
 def dataset(work, source, manifest):
     out = work / "dataset"
     outputs = dataset_outputs(out, run("build-dataset", out, source.parent, allowed=(0, 1)))
-    # The model's lines as outline nodes belong to the pages that have such lines.
+    # The model's lines as nodes of the structure belong to the pages that have such lines.
     chosen = work / "outline-input/regulations"
     chosen.mkdir(parents=True)
     for key, entry in manifest["records"].items():
         if "possible_missed_headings" in entry["covers"]:
             shutil.copy(source / f"{key}.json", chosen)
     out = work / "outline"
-    return outputs, dataset_outputs(out, run("build-dataset", out, chosen.parent, "--headings-in-outline", allowed=(0, 1)))
+    return outputs, dataset_outputs(out, run("build-dataset", out, chosen.parent, "--headings-in-structure", allowed=(0, 1)))
 
 
 def zip_members(path):

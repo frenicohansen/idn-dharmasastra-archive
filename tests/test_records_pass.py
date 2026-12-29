@@ -26,7 +26,6 @@ from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import second_reader
 from idn_dharmasastra_archive.ocr.record import VLM
 from idn_dharmasastra_archive.ocr.run.state import StateStore
-from idn_dharmasastra_archive.ocr.structure.outline import attach_legal_structure
 from idn_dharmasastra_archive.ocr.structure.tables import attach_tables
 
 from test_colab_run import FakeColab
@@ -80,8 +79,8 @@ def make_record(bpk_id, pages, file_id=None, with_facts=True):
             page[page_facts.KEY] = facts()
     file = {"id": file_id, "bpk_id": bpk_id, "format": "pdf", "sha256": "a" * 64, "part": 1, "inner": None,
             "archive_url": f"https://archive.org/download/item/{file_id}.pdf", "status": "processed",
-            "page_count": len(pages), "pages": pages,
-            "outline": attach_legal_structure(pages), "table_links": attach_tables(pages)}
+            "page_count": len(pages), "pages": pages}
+    attach_tables(pages)
     record = {"schema_version": 2, "pipeline_version": 1, "bpk_id": bpk_id,
               "engine": {"indra": "indra-ocr 1.3.1", "variant": "tiny", "dpi": 300}, "files": [file]}
     summarize(record)

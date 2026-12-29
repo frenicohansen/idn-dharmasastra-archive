@@ -10,14 +10,14 @@ from idn_dharmasastra_archive.ocr.publish import search
 from idn_dharmasastra_archive.ocr.publish.export import search_text
 
 
-def chunk(file_id, kind="clause", text="", *, bpk_id=1, jenis=None, tahun=2020, status="auto_accepted",
+def chunk(file_id, kind="clause", text="", *, bpk_id=1, jenis=None, tahun=2020, status="no_problem_found",
           number=1, page=1, **extra):
     jenis = jenis or file_id.split("_")[0]
     return {"kind": kind, "id": f"{file_id}:{number}", "bpk_id": bpk_id, "regulation_id": file_id, "jenis": jenis,
             "nomor": "1", "tahun": tahun, "part_role": "body", "breadcrumb": [jenis.upper(), "Pasal 1"],
-            "text": text, "search_text": search_text(text, tahun), "quality_status": status, "tier": 2,
-            "selected_engine": "indra_tiny", "vlm_guard_status": None, "review_flags": [],
-            "sources": [{"file_id": file_id, "sha256": "a" * 64, "page": page, "block_ids": [],
+            "text": text, "search_text": search_text(text, tahun), "quality_status": status,
+            "reader": "indra_tiny",
+            "sources": [{"file_id": file_id, "sha256": "a" * 64, "page": page,
                          "url": f"https://archive.org/download/item/{file_id}.pdf#page={page}"}], **extra}
 
 
@@ -26,11 +26,11 @@ RECORDS = [
     chunk("perda-kab-a_1_1990", text="Retribusi pelayanan tera 5.000,00 per buah.", bpk_id=2, tahun=1990,
           kind="table_row", fields=[{"label": "Tarif", "value": "5.000,00"}], page=25),
     chunk("perda-prov-b_2_2005", text="Retribusi daerah provinsi (pasal-pasal) diatur lebih lanjut.", bpk_id=3,
-          tahun=2005, status="needs_review"),
+          tahun=2005, status="doubtful"),
     chunk("perda-istimewa-prov-diy_3_1999", text="Retribusi tanah kasultanan.", bpk_id=4, tahun=1999,
-          status="tier3_queued"),
+          status="doubtful"),
     chunk("perbup-kab-c_4_2000", kind="figure", text="STRUKTUR ORGANISASI KECAMATAN", bpk_id=5, tahun=2000,
-          status="visual_crop_required", bbox=[1.0, 2.0, 3.0, 4.0], caption="STRUKTUR ORGANISASI KECAMATAN"),
+          status="unread", caption="STRUKTUR ORGANISASI KECAMATAN"),
     chunk("perda-kab-d_5_2010", text="Retribusi retribusi retribusi", bpk_id=6, tahun=2010, number=2),
     chunk("perda-kab-d_5_2010", text="Retribusi disebut dalam peraturan daerah ini sebagai pungutan atas pelayanan "
                                      "yang diberikan oleh pemerintah daerah kepada orang pribadi atau badan.",
@@ -159,13 +159,15 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(self.ids("struktur", "--kind", "figure"), ["perbup-kab-c_4_2000:1"])
         self.assertEqual(self.ids(everything, "--kind", "figure"), [])
         self.assertEqual(self.ids(everything, "--bpk-id", "3"), ["perda-prov-b_2_2005:1"])
-        self.assertEqual(sorted(self.ids(everything, "--min-quality", "needs_review")),
-                         ["perda-kab-a_1_1990:1", "perda-kab-d_5_2010:2", "perda-kab-d_5_2010:3",
-                          "perda-prov-b_2_2005:1"])
-        self.assertEqual(self.ids("struktur", "--min-quality", "failed"), ["perbup-kab-c_4_2000:1"])
-        self.assertEqual(self.ids("struktur", "--min-quality", "tier3_queued"), [])
+        self.assertEqual(sorted(self.ids(everything, "--min-quality", "no_problem_found")),
+                         ["perda-kab-a_1_1990:1", "perda-kab-d_5_2010:2", "perda-kab-d_5_2010:3"])
+        self.assertEqual(sorted(self.ids(everything, "--min-quality", "doubtful")),
+                         ["perda-istimewa-prov-diy_3_1999:1", "perda-kab-a_1_1990:1", "perda-kab-d_5_2010:2",
+                          "perda-kab-d_5_2010:3", "perda-prov-b_2_2005:1"])
+        self.assertEqual(self.ids("struktur", "--min-quality", "unread"), ["perbup-kab-c_4_2000:1"])
+        self.assertEqual(self.ids("struktur", "--min-quality", "doubtful"), [])
         figure = self.hits("struktur")[0]
-        self.assertEqual((figure["bbox"], figure["quality_status"]), ([1.0, 2.0, 3.0, 4.0], "visual_crop_required"))
+        self.assertEqual((figure["caption"], figure["quality_status"]), ("STRUKTUR ORGANISASI KECAMATAN", "unread"))
         self.assertNotIn("fields", figure)
         self.assertEqual(len(self.hits(everything, "--limit", "2")), 2)
 
@@ -180,7 +182,7 @@ class SearchTests(unittest.TestCase):
         self.build()
         code, out, _ = self.run_main("query", self.db, "tera 5.000")
         self.assertEqual(code, 0)
-        self.assertIn("1. PERDA-KAB-A > Pasal 1  [table_row, auto_accepted, tier 2, indra_tiny]", out)
+        self.assertIn("1. PERDA-KAB-A > Pasal 1  [table_row, no_problem_found, indra_tiny]", out)
         self.assertIn("#page=25", out)
 
     def test_a_missing_index_is_an_error_and_is_not_created(self):

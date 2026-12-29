@@ -1,1 +1,1 @@
-"""Structure: the view, the outline and the tables derived from the readings."""
+"""Structure: the view and the tables derived from the readings."""

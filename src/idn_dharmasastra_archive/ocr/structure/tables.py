@@ -221,8 +221,6 @@ def attach_tables(pages: list[dict]) -> list[dict]:
         if (
             "table" in first
             and "table" in second
-            and not first.get("structure_warning")
-            and not second.get("structure_warning")
             and compatible_columns(first, second)
         ):
             if has_amount_unit_columns(first["table"]) and has_amount_unit_columns(second["table"]):

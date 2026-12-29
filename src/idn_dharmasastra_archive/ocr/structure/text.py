@@ -205,6 +205,14 @@ def same_characters(table: dict, pieces: list[Line]) -> bool:
     return Counter(cells) == Counter("".join(solid(piece.text) for piece in pieces))
 
 
+def block_text(block: dict) -> str:
+    """The text of a block as printed. A reader without positions (Office, the VLM) writes a table row as
+    "cell | cell": the bars are not print."""
+    if "table" in block and not block.get("bbox"):
+        return "\n".join(" ".join(cell["text"] for cell in row) for row in block["table"]["rows"] if row)
+    return block["text"]
+
+
 def block_pieces(page: dict) -> list[tuple[dict, list[Line]]]:
     """Each layout block with its printed pieces and their boxes."""
     boxes = defaultdict(list)
@@ -212,7 +220,7 @@ def block_pieces(page: dict) -> list[tuple[dict, list[Line]]]:
         boxes[squash(line["text"])].append(line["box"])
     out = []
     for number, block in enumerate(page["blocks"]):
-        texts = [text for text in block["text"].split("\n") if text.strip()]
+        texts = [text for text in block_text(block).split("\n") if text.strip()]
         area = block.get("bbox")
         pieces = []
         for k, text in enumerate(texts):
@@ -468,7 +476,8 @@ def page_lines(page: dict, doubts: list[str]) -> list[Line]:
         doubts.append("figures_without_table")
     lines = []
     for line in out:   # "Pasal" and its number read as two lines
-        if lines and letters(lines[-1].text) == "pasal" and line.text[:1].isdigit() and not letters(line.text):
+        if (lines and letters(lines[-1].text) == "pasal" and not re.search(r"\d", lines[-1].text)
+                and line.text[:1].isdigit() and not letters(line.text)):
             lines[-1] = merged([lines[-1], line])
         else:
             lines.append(line)
@@ -483,7 +492,7 @@ def table_lines(block: dict, page: int, pieces: list[Line]) -> list[Line]:
     wide = [i for i, row in enumerate(rows) if sum(bool(cell["text"]) for cell in row) > 1]
     box = pieces[0].x0, pieces[0].y0, max(p.x1 for p in pieces), max(p.y1 for p in pieces)
     if not wide or any(cell["rowspan"] > 1 for row in rows for cell in row):
-        return [Line(block["text"], *box, page, pieces[0].block, "Table", block)]
+        return [Line(block_text(block), *box, page, pieces[0].block, "Table", block)]
     first, last = wide[0], wide[-1] + 1
     outside = [[Line(cell["text"], *box, page, (pieces[0].block, side, k)) for k, row in enumerate(part)
                 for cell in row if cell["text"]] for side, part in enumerate((rows[:first], rows[last:]))]
@@ -573,12 +582,13 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
     order = sorted(pages)
     for a, b in zip(order, [*order[1:], None]):   # a catchword repeats the next page's first words at the foot
         lines, following = pages[a], pages[b][:6] if b else []
-        for l in lines[1:][::-1]:   # one PDF page can hold the end of one printed page and the start of the next
+        for l in lines[::-1]:   # one PDF page can hold the end of one printed page and the start of the next
             if l.table or l.pre or len(l.text) > 45 or not DOTTED.search(l.text):
                 continue
             at = next(i for i, x in enumerate(lines) if x is l)
             words = solid(l.text).rstrip(".…")
-            if words and any(solid(x.text).startswith(words) for x in (lines[at + 1:] + following)[:6]):
+            near = (lines[at + 1:] + following)[:6]
+            if words and any(solid(x.text).startswith(words) for x in (near[:1] if not at else near)):   # the first line only repeats the next
                 lines.pop(at)
                 removed[a].append((l, "catchword_of_next_page"))
         if len(lines) < 2 or not following:
@@ -587,6 +597,8 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
         left, right = min(x.x0 for x in lines), max(x.x1 for x in lines)
         if not key or l.table or len(l.text) > 45 or l.x0 < (left + right) / 2:
             continue
+        if (named := heading(l.text)) and (opens := heading(following[0].text)) and named != opens:
+            continue   # a heading left alone at the foot, and another opens the next page: not a catchword
         first = letters("".join(x.text for x in following[:2]))
         if alike(first[:len(key)], key) or DOTTED.search(l.text) and key in first[:300]:
             removed[a].append((lines.pop(), "catchword_of_next_page"))
@@ -634,6 +646,11 @@ def right_margin(body: list[Line]) -> float:
 
 
 CLAUSE = re.compile(r"\(\s*(\d{1,3})[a-z]?\s*\)\s*(?=\S)")
+
+
+def unfinished(text: str) -> bool:
+    """The sentence goes on: it does not end with a full stop, semicolon or colon, a closing quotation mark aside."""
+    return text.rstrip("\"'”’)")[-1:] not in ".;:"
 
 
 def is_reference(l: Line, p: Line, clause: int) -> bool:
@@ -700,7 +717,7 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
                 under = [abs(o.x0 + o.x1 - l.x0 - l.x1) <= 4 * l.height for o in lines[at + 1:at + 4]]
                 if not (centred or at <= 5 and any(under[:1]) or len(under) == 3 and all(under)):
                     found = None
-            if (found and previous and previous[1] and previous[0].page == n and previous[0].text[-1:] not in ".;:"
+            if (found and previous and previous[1] and previous[0].page == n and unfinished(previous[0].text)
                     and l.x0 >= previous[0].x0 - (1 if by_characters else l.height * 0.6)
                     and not is_centred(l, left, right)):
                 found = None   # "... dimaksud dalam / Pasal 5" is running text
