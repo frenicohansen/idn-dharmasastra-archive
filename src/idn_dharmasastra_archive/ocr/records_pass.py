@@ -58,8 +58,8 @@ from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, revi
 from .record import INDRA_VERSION, VLM, jenis_of, write_record, year_of
 from .sources import capture, invalid_page, pdf_page_count
 from .state import StateStore
-from .structure import attach_legal_structure
-from .tables import attach_tables
+from .structure.outline import attach_legal_structure
+from .structure.tables import attach_tables
 from .tiered import needs_indra, ocr_furniture, queue_entry, render_page, route_ocr, set_view, summarize, write_queue
 
 INDRA = "indra_tiny"

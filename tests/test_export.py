@@ -7,7 +7,7 @@ import unittest
 
 from idn_dharmasastra_archive.ocr import export as exporter
 from idn_dharmasastra_archive.ocr import tiered as pipeline
-from idn_dharmasastra_archive.ocr.tables import parse_table
+from idn_dharmasastra_archive.ocr.structure.tables import parse_table
 
 URL = "https://archive.org/download/item/pp_40_1950.pdf"
 HEADER = "<table><tr><th>URAIAN</th><th>TARIF (Rp)</th></tr><tr><td>Sewa</td><td>50.000,00</td></tr></table>"

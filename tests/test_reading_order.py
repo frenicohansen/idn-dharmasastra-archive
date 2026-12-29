@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from idn_dharmasastra_archive.ocr.reading_order import restore_order
+from idn_dharmasastra_archive.ocr.structure.reading_order import restore_order
 from idn_dharmasastra_archive.ocr.tiered import set_view
 
 

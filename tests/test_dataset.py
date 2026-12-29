@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import dataset
 from idn_dharmasastra_archive.ocr import dataset_text as text
-from idn_dharmasastra_archive.ocr.heading_model import HeadingModel
+from idn_dharmasastra_archive.ocr.structure.heading_model import HeadingModel
 
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
 FILL = "yang diatur menurut ketentuan peraturan ini di seluruh wilayah daerah"   # makes a printed line full

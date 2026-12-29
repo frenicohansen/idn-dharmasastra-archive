@@ -6,11 +6,11 @@ import re
 from collections import Counter
 from html.parser import HTMLParser
 
+from ..read.office_odf import COMBINED_RATE
+
 TABLE_HTML = re.compile(r"^<table(?:\s[^>]*)?>.*?</table>", re.MULTILINE | re.DOTALL)
 TOKEN = re.compile(r"[^\W_]+")
 AMOUNT = re.compile(r"(?:rp\.?\s*)?\d+(?:[.,]\d+)*", re.IGNORECASE)
-# An amount grouped in thousands, then a slash and letters: the shape of a rate, whichever unit follows.
-COMBINED_RATE = re.compile(r"((?:rp\.?\s*)?\d{1,3}(?:\.\d{3})+(?:,\d+)?)\s+(/[^\W\d_]{1,12}[²³]?)", re.IGNORECASE)
 UNIT_LENGTH = 12
 FURNITURE = {"Page-Header", "Page-Footer"}
 

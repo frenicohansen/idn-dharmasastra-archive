@@ -36,7 +36,7 @@ PaddleOCR-VL repeated one line on the Temanggung page until the token cap and fl
 
 ## Reading order of split lines
 
-On justified scans Indra 1.3.1 cuts a printed line into fragments at wide gaps, and its learned order model sometimes emits a right-hand fragment after the next printed line ("yang mengatur perseroan terbatas. mengenai"). Words and boxes are right. `ocr/reading_order.py` puts a fragment back from the stored boxes when the strip between the fragments is spanned by a neighbouring row and no row shows it as a column gutter. It moves existing text only, and leaves a page alone when a moved line is not found once in the markdown and the blocks. Tables keep their order.
+On justified scans Indra 1.3.1 cuts a printed line into fragments at wide gaps, and its learned order model sometimes emits a right-hand fragment after the next printed line ("yang mengatur perseroan terbatas. mengenai"). Words and boxes are right. `ocr/structure/reading_order.py` puts a fragment back from the stored boxes when the strip between the fragments is spanned by a neighbouring row and no row shows it as a column gutter. It moves existing text only, and leaves a page alone when a moved line is not found once in the markdown and the blocks. Tables keep their order.
 
 `set_view` applies it when it builds the page view, and `export-laws` rebuilds every view from `candidates`, so stored records need no new OCR and `candidates` keeps Indra's order. On 160 stored files (2,003 pages) the rebuild reproduced the stored views, outlines and table links exactly with the repair off.
 

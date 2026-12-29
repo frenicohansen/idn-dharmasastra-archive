@@ -22,8 +22,8 @@ from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import second_reader
 from idn_dharmasastra_archive.ocr.record import VLM
 from idn_dharmasastra_archive.ocr.state import StateStore
-from idn_dharmasastra_archive.ocr.structure import attach_legal_structure
-from idn_dharmasastra_archive.ocr.tables import attach_tables
+from idn_dharmasastra_archive.ocr.structure.outline import attach_legal_structure
+from idn_dharmasastra_archive.ocr.structure.tables import attach_tables
 
 from test_colab_run import FakeColab
 

@@ -21,11 +21,11 @@ from functools import lru_cache
 from itertools import groupby
 from statistics import median
 
-from .heading_model import HeadingModel
 from .judge.native import load_packaged_native, total_bits
 from .page_facts import image_body, image_body_remaining, unverified_image_body
 from .read.second_reader import disagreements
 from .record import base_jenis, jenis_of
+from .structure.heading_model import HeadingModel
 from .tiered import annotate
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"

@@ -34,15 +34,15 @@ from .judge.vlm_guard import check_page
 from .page_facts import image_body
 from .read import guided_reading, indra_worker, office
 from .read.indra_worker import GUIDED_ENGINE, IndraPool, WorkerError
-from .reading_order import restore_order
 from .record import (DPI, INDRA_VERSION, OFFICE_FORMATS, VLM, conversion_header, iter_records, matching_record,
                      reusable, reusable_file, write_record, year_of)
 from .sources import (POPPLER_TOOLS, capture, invalid_page, pdf_page_count, poppler_pages, raster_coverage,
                       read_pages, select_mappings, source_file)
 from .state import StateStore
-from .structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
-                        attach_legal_structure, mark_possible_missed_headings, possible_unmapped_annex)
-from .tables import attach_tables, parse_table
+from .structure.outline import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
+                                attach_legal_structure, mark_possible_missed_headings, possible_unmapped_annex)
+from .structure.reading_order import restore_order
+from .structure.tables import attach_tables, parse_table
 
 RASTER_THRESHOLD = 0.72
 HEADINGS = (ARTICLE, CHAPTER, PART, PARAGRAPH, EXPLANATION)

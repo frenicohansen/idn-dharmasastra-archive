@@ -40,8 +40,8 @@ from pathlib import Path
 from idn_dharmasastra_archive import ocr
 from .. import facts as bpk
 from . import dataset_text
-from .heading_model import HeadingModel, packaged
 from .judge import file_owner
+from .structure.heading_model import HeadingModel, packaged
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
            "pages_no_problem_found", "pages_doubtful", "pages_unread", "pages_likely_picture",

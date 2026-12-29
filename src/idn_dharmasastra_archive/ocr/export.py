@@ -18,7 +18,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from .page_facts import drawn_visual
-from .tables import AMOUNT
+from .structure.tables import AMOUNT
 from .tiered import annotate
 
 FURNITURE = {"Page-Header", "Page-Footer"}

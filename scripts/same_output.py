@@ -167,7 +167,7 @@ def record_paths(indexed, tags, former, amended):
 
 def classify(record, audit, sought):
     from idn_dharmasastra_archive.ocr import dataset_text, export, page_facts, tiered
-    from idn_dharmasastra_archive.ocr.reading_order import restore_order
+    from idn_dharmasastra_archive.ocr.structure.reading_order import restore_order
 
     disagreements = ocr_attr("disagreements", "read.second_reader", "second_reader")
     year_of = ocr_attr("year_of", "record", "sources")
@@ -238,7 +238,8 @@ def classify(record, audit, sought):
 
 def published_evidence(path):
     """Measure dataset paths on the chosen record with the shipped heading model."""
-    from idn_dharmasastra_archive.ocr import dataset, dataset_text, heading_model
+    from idn_dharmasastra_archive.ocr import dataset, dataset_text
+    from idn_dharmasastra_archive.ocr.structure import heading_model
 
     record = load(path)
     facts = dataset.facts_of(*dataset_text.scope(record)).get(record["bpk_id"])
@@ -342,7 +343,8 @@ def select(archive, manifest, extra):
 
 def published_tags(path):
     """What the dataset publishes from one record: page doubts and qualities, owner verdicts, build errors."""
-    from idn_dharmasastra_archive.ocr import dataset, heading_model
+    from idn_dharmasastra_archive.ocr import dataset
+    from idn_dharmasastra_archive.ocr.structure import heading_model
     from idn_dharmasastra_archive.ocr.judge import file_owner
 
     owners = file_owner.Known.load(dataset.MAPPING)

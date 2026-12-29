@@ -22,8 +22,7 @@ OCR_ROOT = ROOT / "src/idn_dharmasastra_archive/ocr"
 FLAT_STAGE = {
     "sources": "sources", "record": "record", "convert": "convert", "evaluate": "evaluate",
     "page_facts": "read",
-    "reading_order": "structure", "heading_model": "structure", "structure": "structure",
-    "tables": "structure", "dataset_text": "structure",
+    "dataset_text": "structure",
     "export": "publish", "search": "publish", "dataset": "publish",
     "tiered": "run", "state": "run", "archive_run": "run", "colab_run": "run",
     "records_pass": "run",
@@ -44,8 +43,7 @@ STAGE_EXCEPTIONS = {
     ("dataset_text", "judge.native"),
     ("dataset_text", "tiered"),
     ("export", "tiered"),
-    ("read.office_odf", "tables"),
-    ("read.ruled_tables", "tables"),
+    ("read.ruled_tables", "structure.tables"),
 }
 
 

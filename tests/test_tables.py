@@ -1,6 +1,7 @@
 import unittest
 
-from idn_dharmasastra_archive.ocr.tables import COMBINED_RATE, attach_tables, has_amount_unit_columns, parse_table
+from idn_dharmasastra_archive.ocr.read.office_odf import COMBINED_RATE
+from idn_dharmasastra_archive.ocr.structure.tables import attach_tables, has_amount_unit_columns, parse_table
 
 
 def block(identifier, label, bbox, text):

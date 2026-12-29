@@ -1,7 +1,7 @@
 import unittest
 
-from idn_dharmasastra_archive.ocr.heading_model import HeadingModel, has_number_slot, numeral, printed_number
-from idn_dharmasastra_archive.ocr.structure import attach_legal_structure, list_structure, possible_unmapped_annex
+from idn_dharmasastra_archive.ocr.structure.heading_model import HeadingModel, has_number_slot, numeral, printed_number
+from idn_dharmasastra_archive.ocr.structure.outline import attach_legal_structure, list_structure, possible_unmapped_annex
 
 
 def page(index, *blocks, status="needs_review"):
@@ -17,7 +17,7 @@ def page(index, *blocks, status="needs_review"):
 
 class LegalStructureTests(unittest.TestCase):
     def test_the_packaged_model_is_round_three(self):
-        from idn_dharmasastra_archive.ocr.heading_model import packaged
+        from idn_dharmasastra_archive.ocr.structure.heading_model import packaged
         model = packaged()
         self.assertEqual(model.sha256, "6a3ab325748a95a1c4bd98889e49175a2fd286a587a1ff1c8d9d4f5b488e57e1")
         self.assertEqual(set(model.thresholds.values()), {0.93150701})
