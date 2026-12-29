@@ -11,7 +11,8 @@ import zipfile
 
 from idn_dharmasastra_archive.ocr import export, office, search, tiered
 from idn_dharmasastra_archive.ocr.office_odf import NS, read_flat_odf
-from idn_dharmasastra_archive.ocr.sources import file_hash, write_record
+from idn_dharmasastra_archive.ocr.record import conversion_header, write_record
+from idn_dharmasastra_archive.ocr.sources import file_hash
 from idn_dharmasastra_archive.ocr.state import StateStore
 
 
@@ -73,7 +74,7 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(tiered.reroute_file(file, tiered.load_packaged_router()), {})
         self.assertEqual(page["status"], "needs_review")
 
-        record = {**tiered.conversion_header(42, "indra-ocr 1.3.1"), "files": [file]}
+        record = {**conversion_header(42, "indra-ocr 1.3.1"), "files": [file]}
         tiered.summarize(record)
         write_record(self.root / "regulations" / "42.json", record)
         target = self.root / "export"
@@ -267,7 +268,7 @@ class OfficeTests(unittest.TestCase):
         saved_office = {
             **office_entry, "status": "unsupported", "page_count": None, "pages": [], "outline": [], "table_links": [],
         }
-        header = tiered.conversion_header(42, "indra-ocr 1.3.1")
+        header = conversion_header(42, "indra-ocr 1.3.1")
         old_record = {**header, "files": [saved_office, saved_pdf]}
         tiered.summarize(old_record)
         path = self.root / "regulations" / "42.json"

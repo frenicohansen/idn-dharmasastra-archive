@@ -167,9 +167,9 @@ def record_paths(indexed, tags, former, amended):
 
 def classify(record, audit, sought):
     from idn_dharmasastra_archive.ocr import dataset_text, export, page_facts, second_reader, tiered
-    from idn_dharmasastra_archive.ocr.sources import year_of
     from idn_dharmasastra_archive.ocr.reading_order import restore_order
 
+    year_of = ocr_attr("year_of", "record", "sources")
     summary = record["tier_summary"]
     tags, former, gpu = set(), [], []
     if summary["pages"] and summary["pages"] == summary["tier1"]:
@@ -384,8 +384,7 @@ def describe(path, bpk_id, audit):
 
 
 def year_of_file(file_id):
-    from idn_dharmasastra_archive.ocr.sources import year_of
-    return year_of(file_id)
+    return ocr_attr("year_of", "record", "sources")(file_id)
 
 
 def freeze(archive, manifest, paths, made=None):
@@ -711,6 +710,18 @@ def ocr_module(*names):
             if not (qualified == error.name or qualified.startswith(error.name + ".")):
                 raise
     raise ImportError(f"No OCR module among {names}")
+
+
+def ocr_attr(name, *names):
+    """A function the check calls, from the first of the modules that has it: its new home or its old one."""
+    for module in names:
+        try:
+            found = ocr_module(module)
+        except ImportError:
+            continue
+        if hasattr(found, name):
+            return getattr(found, name)
+    raise ImportError(f"No OCR module among {names} has {name}")
 
 
 def undo_apply(record, former, gpu):

@@ -33,19 +33,18 @@ from .indra_worker import GUIDED_ENGINE, IndraPool, WorkerError
 from .native_ml import assess_native_page, load_packaged_native
 from .page_facts import image_body
 from .reading_order import restore_order
+from .record import (DPI, INDRA_VERSION, OFFICE_FORMATS, VLM, conversion_header, iter_records, matching_record,
+                     reusable, reusable_file, write_record, year_of)
 from .router_ml import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
-from .sources import (DPI, INDRA_VERSION, POPPLER_TOOLS, capture, invalid_page, iter_records, pdf_page_count,
-                      poppler_pages, raster_coverage, read_pages, select_mappings, source_file, write_record,
-                      reusable_file, year_of)
+from .sources import (POPPLER_TOOLS, capture, invalid_page, pdf_page_count, poppler_pages, raster_coverage,
+                      read_pages, select_mappings, source_file)
 from .state import StateStore
 from .structure import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
                         attach_legal_structure, mark_possible_missed_headings, possible_unmapped_annex)
 from .tables import attach_tables, parse_table
 from .vlm_guard import check_page
 
-PIPELINE_VERSION = 1
 RASTER_THRESHOLD = 0.72
-VLM = "lightonocr_2_1b"
 HEADINGS = (ARTICLE, CHAPTER, PART, PARAGRAPH, EXPLANATION)
 VLM_TABLE = re.compile(r"(?is)<table\b.*?</table>")
 
@@ -305,7 +304,7 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
 def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
                  model: tuple[DualCharLM, Router]) -> dict:
     file = {**entry, "page_count": None, "pages": [], "outline": [], "table_links": []}
-    if entry["format"] != "pdf" and entry["format"] not in office.FORMATS:
+    if entry["format"] != "pdf" and entry["format"] not in OFFICE_FORMATS:
         return {**file, "status": "unsupported"}
     try:
         path = source_file(entry, args.local_dir, args.out / ".source-cache", args.fetch)
@@ -319,26 +318,6 @@ def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
         return {**file, "status": "failed", "error": str(exc)}
     annotate(file)
     return file
-
-
-def matching_record(path: Path, header: dict) -> dict | None:
-    try:
-        record = json.loads(path.read_text(encoding="utf-8"))
-        if any(record[key] != value for key, value in header.items()) or not isinstance(record["files"], list):
-            return None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    return record
-
-
-def reusable(path: Path, header: dict, entries: list[dict]) -> dict | None:
-    """A complete earlier record with identical inputs, including any merged VLM pages."""
-    record = matching_record(path, header)
-    if record and len(record["files"]) == len(entries) and all(
-        reusable_file(file, entry) for file, entry in zip(record["files"], entries)
-    ):
-        return record
-    return None
 
 
 def queue_entry(bpk_id: int, file: dict, page: dict) -> dict:
@@ -405,11 +384,6 @@ def write_queue(out: Path, store: StateStore | None = None) -> list[dict]:
         temp.write(json.dumps(queue, ensure_ascii=False, indent=2) + "\n")
     Path(temp.name).replace(target)
     return queue
-
-
-def conversion_header(bpk_id: int, version: str) -> dict:
-    return {"schema_version": 2, "pipeline_version": PIPELINE_VERSION, "bpk_id": bpk_id,
-            "engine": {"indra": version, "variant": "tiny", "dpi": DPI}}
 
 
 def reuse(store: StateStore, header: dict, entries: list[dict], path: Path) -> tuple[str, dict] | None:

@@ -9,14 +9,13 @@ steps leaves a record the ledger lacks, and ``check_reusable`` or ``sync_untrack
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .sources import iter_records, reusable_file, year_of
+from .record import base_jenis, iter_records, jenis_of, reusable_file, year_of
 
 USER_VERSION = 1
 CHUNK = 500
@@ -38,15 +37,6 @@ CREATE INDEX IF NOT EXISTS tier3_order ON tier3_queue(status, route, turn_index,
 CREATE INDEX IF NOT EXISTS tier3_regulation ON tier3_queue(bpk_id);
 CREATE INDEX IF NOT EXISTS tier3_jenis ON tier3_queue(status, base_jenis, year);
 """
-
-
-def base_jenis(jenis: str) -> str:
-    """``perda-kab-majalengka`` -> ``perda``. Regional slugs all start with kab-, kota- or prov-."""
-    return re.sub(r"-(?:kab|kota|prov)-.+", "", jenis)
-
-
-def jenis_of(file_id: str) -> str:
-    return re.match(r"^(.+?)_([^_]+)_(\d{4})", file_id)[1]
 
 
 class StateStore:
@@ -122,7 +112,7 @@ class StateStore:
 
     def check_reusable(self, bpk_id: int, header: dict, entries: list[dict],
                        json_path: Path) -> tuple[bool, str | None, dict | None]:
-        """Same verdict as ``tiered.reusable`` without opening the record.
+        """Same verdict as ``record.reusable`` without opening the record.
 
         ``(False, None, None)`` also covers a row the ledger lacks, so the caller can read the file.
         """

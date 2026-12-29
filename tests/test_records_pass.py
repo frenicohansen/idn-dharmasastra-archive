@@ -19,6 +19,7 @@ from idn_dharmasastra_archive.ocr import page_facts
 from idn_dharmasastra_archive.ocr import records_pass as rp
 from idn_dharmasastra_archive.ocr import second_reader
 from idn_dharmasastra_archive.ocr import tiered
+from idn_dharmasastra_archive.ocr.record import VLM
 from idn_dharmasastra_archive.ocr.router_ml import load_packaged_router
 from idn_dharmasastra_archive.ocr.state import StateStore
 from idn_dharmasastra_archive.ocr.structure import attach_legal_structure
@@ -247,7 +248,7 @@ class PlanTests(Setup):
 
     def test_gpu_pages_must_be_named_queued_unmerged_and_not_yet_rendered(self):
         pages = [scanned(1, queued=True), scanned(2, queued=True), scanned(3), scanned(4, queued=True), stale(5)]
-        pages[3]["candidates"][tiered.VLM] = {"text": "x"}
+        pages[3]["candidates"][VLM] = {"text": "x"}
         record = make_record(1, pages)
         named = {f"pp_1_2001:p{n}" for n in (1, 2, 3, 4, 5)}
         work = rp.plan_record(record, named, {("gpu", "a" * 64, 2)})

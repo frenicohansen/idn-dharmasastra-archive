@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from difflib import SequenceMatcher
 
-from .sources import DPI
+from .record import DPI
 from .tables import TABLE_HTML, parse_table
 
 ENGINE = "indra_tiny_ruled_v2"

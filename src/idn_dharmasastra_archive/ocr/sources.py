@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter, defaultdict
-from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -18,10 +17,8 @@ from urllib.request import urlopen
 import yaml
 
 from ..build_release import ID, Loader
-from .office import FORMATS as OFFICE_FORMATS, INPUT_LIMIT as OFFICE_INPUT_LIMIT
+from .record import OFFICE_FORMATS, OFFICE_INPUT_LIMIT
 
-INDRA_VERSION = "1.3.1"
-DPI = 300
 POPPLER_TOOLS = ("pdfinfo", "pdfimages", "pdftotext", "pdftoppm")
 
 
@@ -89,14 +86,6 @@ def select_mappings(paths: list[Path]) -> dict[int, list[dict]]:
 def file_hash(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def reusable_file(file: dict | None, entry: dict) -> bool:
-    if (not isinstance(file, dict) or file.get("errors")
-            or any(key not in file or file[key] != value for key, value in entry.items())):
-        return False
-    return file.get("status") == "processed" or (
-        file.get("status") == "unsupported" and file.get("format") not in OFFICE_FORMATS)
 
 
 def source_file(entry: dict, local_dir: Path, cache: Path, fetch: bool) -> Path:
@@ -216,23 +205,6 @@ def read_pages(path: Path, count: int) -> tuple[dict[int, dict], list[str]]:
                 continue
             pages[index] = page
     return pages, errors
-
-def write_record(path: Path, record: dict) -> None:
-    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
-        candidate = Path(temp) / path.name
-        candidate.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        candidate.replace(path)
-
-
-def iter_records(out: Path) -> Iterator[dict]:
-    """Regulation records in BPK id order, one in memory at a time."""
-    for path in sorted((out / "regulations").glob("*.json"), key=lambda p: int(p.stem)):
-        yield json.loads(path.read_text(encoding="utf-8"))
-
-
-def year_of(file_id: str) -> int:
-    return int(re.search(r"_(\d{4})(?:_\d+){0,2}$", file_id)[1])
-
 
 def poppler_pages(path: Path, count: int) -> list[str]:
     pages = capture(["pdftotext", "-layout", str(path.resolve()), "-"], timeout=120).split("\f")

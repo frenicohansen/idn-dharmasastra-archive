@@ -35,8 +35,8 @@ from urllib.request import urlopen
 import yaml
 
 from ..build_release import Loader
+from .record import INDRA_VERSION, conversion_header, reusable
 from .sources import select_mappings, source_file
-from .tiered import INDRA_VERSION, conversion_header, reusable
 
 BATCH_REGULATIONS = 250
 SHARD_REGULATIONS = 16

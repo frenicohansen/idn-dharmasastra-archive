@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import export as exporter
 from idn_dharmasastra_archive.ocr import tiered as pipeline
+from idn_dharmasastra_archive.ocr.record import VLM, iter_records
 from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
 
 NATIVE = "Pasal 1\nDalam peraturan ini yang dimaksud dengan daerah adalah daerah kabupaten."
@@ -113,7 +114,7 @@ class TieredPipelineTests(unittest.TestCase):
             self.assertEqual(pipeline.main(args), 0)
         load.assert_called_once_with()
         self.assertEqual(sorted(len(call.args[0]) for call in furniture.call_args_list), [1, 4])
-        first, second = next(pipeline.iter_records(self.out))["files"]
+        first, second = next(iter_records(self.out))["files"]
         self.assertEqual([item["tier"] for item in first["pages"]], [1, 3, 3, 3, 3])
         self.assertEqual([item["tier"] for item in second["pages"]], [1, 2])
         self.assertEqual(first["pages"][1]["quality"], {
@@ -156,7 +157,7 @@ class TieredPipelineTests(unittest.TestCase):
                 self.record(file)
                 key = "perda-kab-contoh_1_1990:p1"
                 self.assertEqual(pipeline.merge_vlm(self.out, {key: vlm}, set()), 1)
-                record = next(pipeline.iter_records(self.out))
+                record = next(iter_records(self.out))
                 page = record["files"][0]["pages"][0]
                 self.assertEqual(page["vlm_guard"]["status"], status)
                 self.assertEqual(page["candidates"]["indra_tiny"]["markdown"], ocr)
@@ -194,7 +195,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.record(file)
         key = "perda-kab-contoh_1_1990:p1"
         self.assertEqual(pipeline.merge_vlm(self.out, {key: vlm}, set()), 1)
-        record = next(pipeline.iter_records(self.out))
+        record = next(iter_records(self.out))
         page = record["files"][0]["pages"][0]
         self.assertEqual(page["candidates"]["indra_tiny"]["markdown"], ocr)
         self.assertEqual(page["candidates"]["lightonocr_2_1b"]["text"], vlm)
@@ -212,7 +213,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.record(file)
         key = "perda-kab-contoh_1_1990:p1"
         self.assertEqual(pipeline.merge_vlm(self.out, {key: ocr}, set(), frozenset({key})), 1)
-        page = next(pipeline.iter_records(self.out))["files"][0]["pages"][0]
+        page = next(iter_records(self.out))["files"][0]["pages"][0]
         self.assertEqual(page["vlm_guard"]["flags"], ["vlm_repetition_loop"])
         self.assertTrue(page["candidates"]["lightonocr_2_1b"]["loop_stopped"])
         self.assertEqual((page["selected_engine"], page["status"]), ("indra_tiny", "needs_review"))
@@ -222,7 +223,7 @@ class TieredPipelineTests(unittest.TestCase):
             file, _ = self.convert([NATIVE], [0.0], {})
             self.record(file, bpk_id=bpk_id)
         (self.out / "regulations" / "100.json").write_text("{not json")
-        records = pipeline.iter_records(self.out)
+        records = iter_records(self.out)
         self.assertIs(iter(records), records)
         self.assertEqual([next(records)["bpk_id"], next(records)["bpk_id"]], [9, 10])
         with self.assertRaises(ValueError):
@@ -256,7 +257,7 @@ class TieredPipelineTests(unittest.TestCase):
             self.assertEqual([bundle.read(item["image"]) for item in listing], [f"f{n}_p1".encode() for n in range(4)])
 
     def saved_page(self, number):
-        return next(pipeline.iter_records(self.out))["files"][0]["pages"][number - 1]
+        return next(iter_records(self.out))["files"][0]["pages"][number - 1]
 
     def reroute(self, model=MODEL, **kwargs):
         with patch.object(pipeline, "load_packaged_router", return_value=model):
@@ -274,7 +275,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.assertEqual((summary["updated_regulations"], summary["dequeued_pages"], summary["newly_queued_pages"]),
                          (1, 1, 0))
         self.assertEqual((summary["before"]["tier3_queued"], summary["after"]["tier3_queued"]), (1, 0))
-        self.assertEqual(next(pipeline.iter_records(self.out))["status"], "auto_accepted")
+        self.assertEqual(next(iter_records(self.out))["status"], "auto_accepted")
         self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), [])
 
     def test_reroute_requeues_a_page_the_router_now_rejects(self):
@@ -311,7 +312,7 @@ class TieredPipelineTests(unittest.TestCase):
         pages = json.loads((self.out / "regulations" / "7.json").read_text())["files"][0]["pages"]
         self.assertEqual(pages[0]["selected_engine"], "poppler")
         self.assertEqual(pages[1:], saved["files"][0]["pages"][1:])
-        self.assertEqual(pages[1]["selected_engine"], pipeline.VLM)
+        self.assertEqual(pages[1]["selected_engine"], VLM)
 
     def test_reroute_leaves_a_native_page_that_has_no_scan_and_counts_it(self):
         file, _ = self.convert([NATIVE], [0.0], {})

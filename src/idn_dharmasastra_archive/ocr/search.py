@@ -19,7 +19,7 @@ import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
-from .state import base_jenis
+from .record import base_jenis
 
 QUALITY_RANKS = {"failed": 0, "visual_crop_required": 1, "tier3_queued": 2, "needs_review": 3, "auto_accepted": 4}
 KINDS = ("clause", "table_row", "figure")

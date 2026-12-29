@@ -13,8 +13,8 @@ import zipfile
 from pathlib import Path
 from xml.parsers import expat
 from .office_odf import NS, read_flat_odf
+from .record import OFFICE_INPUT_LIMIT
 
-FORMATS = frozenset({"doc", "docx", "rtf", "xls", "xlsx"})
 SPREADSHEETS = frozenset({"xls", "xlsx"})
 ENGINE = "libreoffice"
 # Word files only: x2t writes spreadsheet cells as raw values, not the amounts the sheet displays.
@@ -23,7 +23,6 @@ FALLBACK_FORMATS = frozenset({"doc", "docx", "rtf"})
 ENGINES = (ENGINE, FALLBACK_ENGINE)
 X2T = "/opt/onlyoffice/desktopeditors/converter/x2t"
 MIB = 1024 * 1024
-INPUT_LIMIT = 32 * MIB
 MEMBER_LIMIT = 32 * MIB
 OUTPUT_LIMIT = 64 * MIB
 PROFILE = """<?xml version="1.0" encoding="UTF-8"?>
@@ -49,7 +48,7 @@ def reject_doctype(*args):
 
 def validate_source(path: Path, fmt: str) -> set[str]:
     """Bound OOXML expansion before LibreOffice sees it, and detect packaged visuals."""
-    if path.stat().st_size > INPUT_LIMIT:
+    if path.stat().st_size > OFFICE_INPUT_LIMIT:
         raise ValueError("Office source exceeds 32 MiB")
     with path.open("rb") as stream:
         signature = stream.read(8)

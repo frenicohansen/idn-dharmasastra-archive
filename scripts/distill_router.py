@@ -19,6 +19,7 @@ from pathlib import Path
 
 from full_page_benchmark import edit_distance, normalized
 
+from idn_dharmasastra_archive.ocr.record import base_jenis, jenis_of, year_of
 from idn_dharmasastra_archive.ocr.router_ml import (
     CharNGramLM,
     DualCharLM,
@@ -28,8 +29,7 @@ from idn_dharmasastra_archive.ocr.router_ml import (
     furniture_line_indices,
     load_packaged_router,
 )
-from idn_dharmasastra_archive.ocr.sources import source_file, year_of
-from idn_dharmasastra_archive.ocr.state import base_jenis, jenis_of
+from idn_dharmasastra_archive.ocr.sources import source_file
 from idn_dharmasastra_archive.ocr.tiered import VLM_TABLE, cpu_text, render_page
 from idn_dharmasastra_archive.ocr.vlm_guard import check_page, plain
 

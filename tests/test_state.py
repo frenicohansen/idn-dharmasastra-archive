@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import tiered as pipeline
 from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
-from idn_dharmasastra_archive.ocr.sources import write_record
-from idn_dharmasastra_archive.ocr.state import StateStore, base_jenis
+from idn_dharmasastra_archive.ocr.record import VLM, base_jenis, write_record
+from idn_dharmasastra_archive.ocr.state import StateStore
 
 HARD, RETRY = "escalate_hard_page", "retry_contrast"
 HEADER = {"schema_version": 2, "pipeline_version": 1, "engine": {"indra": "indra-ocr 1.3.1", "variant": "tiny", "dpi": 300}}
@@ -23,7 +23,7 @@ def page(number, route=None, merged=False):
     value = {"page": number, "candidates": {"indra_tiny": reading}, "selected_engine": "indra_tiny",
              "quality": {"route": route or "accept_local_ocr", "reasons": [f"reason {number}"]}}
     if merged:
-        value["candidates"][pipeline.VLM] = {"text": text}
+        value["candidates"][VLM] = {"text": text}
     if route and not merged:
         return {**value, "tier": 3, "status": "tier3_queued"}
     return {**value, "tier": 3 if merged else 2, "status": "auto_accepted"}
@@ -189,7 +189,7 @@ class StateTests(unittest.TestCase):
         self.assertEqual(pipeline.merge_vlm(self.out, {key: "Pasal 1\npertama"}, set()), 1)
         self.assertEqual(pipeline.merge_vlm(self.out, {key: "Pasal 1\nkedua"}, {key}), 1)
         saved = json.loads((self.out / "regulations" / "3.json").read_text(encoding="utf-8"))
-        vlm = saved["files"][0]["pages"][0]["candidates"][pipeline.VLM]
+        vlm = saved["files"][0]["pages"][0]["candidates"][VLM]
         self.assertEqual(vlm, {"text": "Pasal 1\nkedua", "token_cap_reached": True, "loop_stopped": False})
 
     def test_merge_finds_a_record_added_after_the_ledger_was_built(self):

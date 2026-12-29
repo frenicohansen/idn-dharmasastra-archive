@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from .state import jenis_of
+from .record import jenis_of
 
 HERE = "belongs_here"
 OTHER = "belongs_to_another_law"

@@ -44,14 +44,10 @@ STAGE_IMPORTS = {
 # Remove an entry when its dependency is moved to the owning stage.
 STAGE_EXCEPTIONS = {
     ("dataset_text", "native_ml"),
-    ("dataset_text", "state"),
     ("dataset_text", "tiered"),
     ("export", "tiered"),
-    ("file_owner", "state"),
     ("office_odf", "tables"),
     ("ruled_tables", "tables"),
-    ("search", "state"),
-    ("sources", "office"),
 }
 
 

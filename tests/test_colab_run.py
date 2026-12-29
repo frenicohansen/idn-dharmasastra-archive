@@ -9,8 +9,9 @@ from urllib.error import URLError
 
 from idn_dharmasastra_archive.ocr import archive_run as archive
 from idn_dharmasastra_archive.ocr import colab_run as colab
+from idn_dharmasastra_archive.ocr.record import INDRA_VERSION, conversion_header
 from idn_dharmasastra_archive.ocr.sources import select_mappings
-from idn_dharmasastra_archive.ocr.tiered import INDRA_VERSION, conversion_header, summarize
+from idn_dharmasastra_archive.ocr.tiered import summarize
 
 from test_archive_run import Tree, write_mapping
 

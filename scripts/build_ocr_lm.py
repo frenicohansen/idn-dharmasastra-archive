@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from idn_dharmasastra_archive.ocr.native_ml import extract_native_features, load_packaged_native
-from idn_dharmasastra_archive.ocr.sources import year_of
+from idn_dharmasastra_archive.ocr.record import year_of
 
 BITS = 11
 BOS = -1
