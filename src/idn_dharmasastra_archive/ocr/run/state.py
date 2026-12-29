@@ -19,8 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..read.poppler import capture
-from ..record import DPI, base_jenis, iter_records, jenis_of, reusable_file, year_of
+from ..read.poppler import render_page
+from ..record import base_jenis, iter_records, jenis_of, reusable_file, year_of
 from ..sources import source_file
 
 USER_VERSION = 1
@@ -247,10 +247,9 @@ def export_bundle(target: Path, queue: list[dict], args: argparse.Namespace) -> 
             path = source_file({"id": entry["file_id"], "format": "pdf", "sha256": entry["sha256"],
                                 "archive_url": entry["archive_url"]},
                                args.local_dir, args.out / ".source-cache", args.fetch)
-            stem = Path(temp) / f"{entry['file_id']}_p{entry['page']}"
-            capture(["pdftoppm", "-f", str(entry["page"]), "-l", str(entry["page"]), "-r", str(DPI),
-                     "-singlefile", "-png", str(path.resolve()), str(stem)], timeout=120)
-            return stem.with_suffix(".png")
+            with tempfile.TemporaryDirectory(dir=temp) as one:   # every page is p<number>.png: one folder each
+                image = render_page(path, entry["page"], Path(one), png=True)
+                return image.replace(Path(temp) / f"{entry['file_id']}_p{entry['page']}.png")
 
         listing = []
         with ThreadPoolExecutor(args.workers) as pool:

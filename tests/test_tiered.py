@@ -18,6 +18,7 @@ from idn_dharmasastra_archive.ocr.run import tiered as pipeline
 from idn_dharmasastra_archive.ocr.judge import ocr_router
 from idn_dharmasastra_archive.ocr.judge import page as judge_page
 from idn_dharmasastra_archive.ocr.judge.ocr_router import LinearRouter
+from idn_dharmasastra_archive.ocr.read import poppler
 from idn_dharmasastra_archive.ocr.record import VLM, iter_records
 
 NATIVE = "Pasal 1\nDalam peraturan ini yang dimaksud dengan daerah adalah daerah kabupaten."
@@ -253,12 +254,13 @@ class TieredPipelineTests(unittest.TestCase):
                   "archive_url": f"https://archive.org/download/item/f{n}.pdf"} for n in range(5)]
 
         def render(command, timeout):
-            Path(command[-1]).with_suffix(".png").write_bytes(Path(command[-1]).name.encode())
+            Path(command[-1]).with_suffix(".png").write_bytes(f"{Path(command[-2]).stem}_p{command[2]}".encode())
 
         args = argparse.Namespace(local_dir=self.out, out=self.out, fetch=False, workers=3,
                                   max_tier3_bundle_pages=4)
         target = self.out / "bundle.zip"
-        with patch.multiple(ledger, source_file=lambda *a: self.out / "x.pdf", capture=render):
+        with patch.multiple(ledger, source_file=lambda item, *a: self.out / f"{item['id']}.pdf"), \
+                patch.object(poppler, "capture", render):
             self.assertEqual(export_bundle(target, queue, args), 4)
         with zipfile.ZipFile(target) as bundle:
             listing = json.loads(bundle.read("tier3_queue.json"))
