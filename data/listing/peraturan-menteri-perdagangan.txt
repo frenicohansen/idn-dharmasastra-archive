@@ -1004,8 +1004,8 @@
 /Details/129483/permendag-no-47m-dagper122010-tahun-2010
 /Details/160271/permendag-no-28m-dagper62010-tahun-2010
 /Details/173483/permendag-no-50m-dagper122010-tahun-2010
-/Details/131747/permendag-no-19m-dagper52009-tahun-2009 invalid-id
-/Details/223537/permendag-no-59m-dagper122009-tahun-2009 invalid-id
+/Details/131747/permendag-no-19m-dagper52009-tahun-2009
+/Details/223537/permendag-no-59m-dagper122009-tahun-2009
 /Details/131804/permendag-no-44m-dagper92009-tahun-2009
 /Details/134421/permendag-no-20m-dagper52009-tahun-2009
 /Details/173473/permendag-no-31m-dagper72009-tahun-2009
