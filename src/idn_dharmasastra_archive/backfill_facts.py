@@ -4,11 +4,12 @@ For every regulation in data/mapping without a line in data/facts, read its page
 at a time, --delay seconds apart (3 at least), and append its facts at once, so a stop at any
 moment loses nothing and the next run goes on where this one ended.
 
-It stops by itself, with exit status 1, as soon as the site refuses: Cloudflare challenges the
-session again after the one clearance the browser gets (the way the archiver passes it, no
-other), an HTTP status that is not "gone" (403, 429, 5xx), or the connection fails for good. It
-also stops after 5 pages in a row that could not be read (gone, or a layout facts.py does not know),
-which would mean BPK changed its page. Nothing waits out or goes around a refusal.
+It passes Cloudflare the way archive-bpk does (bpk_session.py, the same number of clearances per
+run). It stops by itself when those are used up, with exit status 0 if it saved pages before that.
+It stops with exit status 1 when Cloudflare lets it save nothing, when the site answers with an HTTP
+status that is not "gone" (403, 429, 5xx) or the connection fails for good, and after 5 pages in a
+row that could not be read (gone, or a layout facts.py does not know), which would mean BPK changed
+its page.
 
 Usage: xvfb-run -a uv run --extra bpk backfill-facts [jenis] [--limit N] [--budget-minutes M] [--delay S]
 Do not run it while an archive-bpk run works on the same type: both would append to its facts files
@@ -123,12 +124,12 @@ def main() -> int:
     print(f"{len(todo)} regulation(s) without facts", flush=True)
     if not todo:
         return 0
-    # one browser clearance, the way archive-bpk gets one; a second challenge ends the run
-    session = Session(delay=args.delay, max_clearances=1, state=Path(os.environ.get("BPK_STATE_FILE", "bpk-state.json")))
+    session = Session(delay=args.delay, state=Path(os.environ.get("BPK_STATE_FILE", "bpk-state.json")))
     deadline = time.monotonic() + args.budget_minutes * 60 if args.budget_minutes else 0.0
     saved, why = backfill(session, store, todo, args.limit, deadline, log=lambda m: print(m, flush=True))
     print(f"done {saved} saved, {len(todo) - saved} left" + (f"; STOP {why}" if why else ""))
-    return 1 if why else 0
+    # running out of clearances after saving pages is how a run normally ends
+    return 1 if why and not (saved and why.startswith("Cloudflare:")) else 0
 
 
 if __name__ == "__main__":

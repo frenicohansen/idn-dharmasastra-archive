@@ -4,7 +4,7 @@ name: Backfill BPK facts
 # facts, and commits them to data/facts. backfill-facts skips regulations that have facts, so each
 # run goes on where the last one ended. A run starts the next one itself, an hour after its own start (GitHub
 # skipped the hourly schedule), and stops doing so when it saved nothing or nothing is left. It asks for one page at a time, 3 s apart, and
-# stops as soon as the site refuses (its pass lasts about 30 minutes, so a run ends as failed then). Delete this workflow once a run prints "0 regulation(s)
+# passes Cloudflare as often as the archiver does; a run that uses those up after saving pages succeeds. Delete this workflow once a run prints "0 regulation(s)
 # without facts".
 on:
   workflow_dispatch:
