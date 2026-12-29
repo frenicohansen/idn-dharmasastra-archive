@@ -23,11 +23,11 @@ archive-bpk = "idn_dharmasastra_archive.archive_bpk:main"
 backfill-facts = "idn_dharmasastra_archive.backfill_facts:main"
 verify-mapping = "idn_dharmasastra_archive.verify_mapping:main"
 build-release = "idn_dharmasastra_archive.build_release:main"
-tiered-laws = "idn_dharmasastra_archive.ocr.tiered:main"
+tiered-laws = "idn_dharmasastra_archive.ocr.run.tiered:main"
 export-laws = "idn_dharmasastra_archive.ocr.publish.export:main"
 search-laws = "idn_dharmasastra_archive.ocr.publish.search:main"
 evaluate-ocr = "idn_dharmasastra_archive.ocr.evaluate:main"
-records-pass = "idn_dharmasastra_archive.ocr.records_pass:main"
+records-pass = "idn_dharmasastra_archive.ocr.run.records_pass:main"
 build-dataset = "idn_dharmasastra_archive.ocr.publish.dataset:main"
 
 [build-system]

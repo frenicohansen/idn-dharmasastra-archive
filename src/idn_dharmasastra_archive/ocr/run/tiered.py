@@ -23,13 +23,13 @@ from pathlib import Path
 
 import yaml
 
-from .convert import convert_group, merge_record, reroute_record
-from .judge.ocr_router import load_packaged_router
-from .read import indra_worker
-from .read.indra_worker import IndraPool
-from .read.poppler import POPPLER_TOOLS, capture
-from .record import INDRA_VERSION, VLM, conversion_header, iter_records, reusable, write_record
-from .sources import select_mappings
+from ..convert import convert_group, merge_record, reroute_record
+from ..judge.ocr_router import load_packaged_router
+from ..read import indra_worker
+from ..read.indra_worker import IndraPool
+from ..read.poppler import POPPLER_TOOLS, capture
+from ..record import INDRA_VERSION, VLM, conversion_header, iter_records, reusable, write_record
+from ..sources import select_mappings
 from .state import StateStore, export_bundle, write_queue
 
 

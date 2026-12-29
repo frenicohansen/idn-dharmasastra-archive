@@ -8,13 +8,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr.convert import summarize
-from idn_dharmasastra_archive.ocr.state import queue_entries, write_queue
+from idn_dharmasastra_archive.ocr.run.state import queue_entries, write_queue
 from idn_dharmasastra_archive.ocr.structure.view import annotate
 from idn_dharmasastra_archive.ocr import convert as converter
-from idn_dharmasastra_archive.ocr import tiered as pipeline
+from idn_dharmasastra_archive.ocr.run import tiered as pipeline
 from idn_dharmasastra_archive.ocr.judge.ocr_router import LinearRouter
 from idn_dharmasastra_archive.ocr.record import VLM, base_jenis, write_record
-from idn_dharmasastra_archive.ocr.state import StateStore
+from idn_dharmasastra_archive.ocr.run.state import StateStore
 
 HARD, RETRY = "escalate_hard_page", "retry_contrast"
 HEADER = {"schema_version": 2, "pipeline_version": 1, "engine": {"indra": "indra-ocr 1.3.1", "variant": "tiny", "dpi": 300}}

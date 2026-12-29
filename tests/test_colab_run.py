@@ -8,8 +8,8 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from idn_dharmasastra_archive.ocr.convert import summarize
-from idn_dharmasastra_archive.ocr import archive_run as archive
-from idn_dharmasastra_archive.ocr import colab_run as colab
+from idn_dharmasastra_archive.ocr.run import archive_run as archive
+from idn_dharmasastra_archive.ocr.run import colab_run as colab
 from idn_dharmasastra_archive.ocr.record import INDRA_VERSION, conversion_header
 from idn_dharmasastra_archive.ocr.sources import select_mappings
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
 
-from idn_dharmasastra_archive.ocr import archive_run as run
+from idn_dharmasastra_archive.ocr.run import archive_run as run
 
 SHA = "a" * 64
 

@@ -1,6 +1,6 @@
 """Convert every mapped regulation that no earlier run recorded, unattended and resumable.
 
-``uv run python -m idn_dharmasastra_archive.ocr.archive_run`` walks the jenis in a fixed order, cuts each
+``uv run python -m idn_dharmasastra_archive.ocr.run.archive_run`` walks the jenis in a fixed order, cuts each
 into batches of regulations (saved to disk when planned, so a restart never re-plans them) and each batch
 into shards whose originals fit scratch. A shard downloads its originals, runs ``tiered-laws local --resume``
 and drops the originals. A finished batch is exported and indexed.
@@ -34,9 +34,9 @@ from urllib.request import urlopen
 
 import yaml
 
-from ..build_release import Loader
-from .record import INDRA_VERSION, conversion_header, reusable
-from .sources import select_mappings, source_file
+from ...build_release import Loader
+from ..record import INDRA_VERSION, conversion_header, reusable
+from ..sources import select_mappings, source_file
 
 BATCH_REGULATIONS = 250
 SHARD_REGULATIONS = 16

@@ -1,6 +1,6 @@
 """Convert the regional regulations on Colab high-RAM CPU sessions, next to the local ``archive_run``.
 
-``uv run python -m idn_dharmasastra_archive.ocr.colab_run --lanes N`` keeps N named sessions
+``uv run python -m idn_dharmasastra_archive.ocr.run.colab_run --lanes N`` keeps N named sessions
 (``ocr-archive-<n>``) busy. A lane takes a batch planned by ``archive_run``, sends units of regulations with
 their mapping files to its session, which downloads the originals from archive.org, converts them with
 ``archive_run``'s own code and returns the records. The driver checks the records, installs them in
@@ -37,8 +37,8 @@ from .archive_run import (
     BATCH_REGULATIONS, EXIT_NETWORK, MAX_ATTEMPTS, REGIONAL, LowDisk, NetworkDown, Regulation, Run, Stop,
     complete_records, load_index, log, read_directory, take_shard, write_atomic,
 )
-from .record import INDRA_VERSION, conversion_header
-from .sources import select_mappings
+from ..record import INDRA_VERSION, conversion_header
+from ..sources import select_mappings
 from .state import StateStore, write_queue
 
 LANE_PREFIX = "ocr-archive-"

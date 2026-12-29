@@ -19,9 +19,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .read.poppler import capture
-from .record import DPI, base_jenis, iter_records, jenis_of, reusable_file, year_of
-from .sources import source_file
+from ..read.poppler import capture
+from ..record import DPI, base_jenis, iter_records, jenis_of, reusable_file, year_of
+from ..sources import source_file
 
 USER_VERSION = 1
 CHUNK = 500

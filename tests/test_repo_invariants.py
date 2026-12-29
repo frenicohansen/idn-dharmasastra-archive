@@ -18,11 +18,9 @@ SKIPPED_SUFFIXES = {".pyc", ".png", ".pdf", ".zip", ".gz"}
 
 OCR_PACKAGE = "idn_dharmasastra_archive.ocr"
 OCR_ROOT = ROOT / "src/idn_dharmasastra_archive/ocr"
-# Assign the flat modules by their eventual home until they have moved.
+# Stages that are one module each.
 FLAT_STAGE = {
     "sources": "sources", "record": "record", "convert": "convert", "evaluate": "evaluate",
-    "tiered": "run", "state": "run", "archive_run": "run", "colab_run": "run",
-    "records_pass": "run",
 }
 STAGE_IMPORTS = {
     "record": {"record"},

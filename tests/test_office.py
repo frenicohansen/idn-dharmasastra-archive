@@ -14,13 +14,13 @@ from idn_dharmasastra_archive.ocr.judge.page import reroute_file
 from idn_dharmasastra_archive.ocr.structure.view import annotate, set_view
 from idn_dharmasastra_archive.ocr import convert as conversion
 from idn_dharmasastra_archive.ocr.publish import export, search
-from idn_dharmasastra_archive.ocr import tiered
+from idn_dharmasastra_archive.ocr.run import tiered
 from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import office
 from idn_dharmasastra_archive.ocr.read.office_odf import NS, read_flat_odf
 from idn_dharmasastra_archive.ocr.record import conversion_header, write_record
 from idn_dharmasastra_archive.ocr.sources import file_hash
-from idn_dharmasastra_archive.ocr.state import StateStore
+from idn_dharmasastra_archive.ocr.run.state import StateStore
 
 
 def odf(body, style="", kind="text"):

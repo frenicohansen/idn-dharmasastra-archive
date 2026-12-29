@@ -18,14 +18,14 @@ from idn_dharmasastra_archive.ocr.read import page_jobs as pagejobs
 from idn_dharmasastra_archive.ocr.convert import summarize
 from idn_dharmasastra_archive.ocr.judge.page import native_page, reroute_file
 from idn_dharmasastra_archive.ocr.structure.view import set_view
-from idn_dharmasastra_archive.ocr import archive_run as archive
-from idn_dharmasastra_archive.ocr import colab_run as colab
+from idn_dharmasastra_archive.ocr.run import archive_run as archive
+from idn_dharmasastra_archive.ocr.run import colab_run as colab
 from idn_dharmasastra_archive.ocr.read import page_facts
-from idn_dharmasastra_archive.ocr import records_pass as rp
+from idn_dharmasastra_archive.ocr.run import records_pass as rp
 from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import second_reader
 from idn_dharmasastra_archive.ocr.record import VLM
-from idn_dharmasastra_archive.ocr.state import StateStore
+from idn_dharmasastra_archive.ocr.run.state import StateStore
 from idn_dharmasastra_archive.ocr.structure.outline import attach_legal_structure
 from idn_dharmasastra_archive.ocr.structure.tables import attach_tables
 

@@ -28,9 +28,9 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import convert as conversion
 from idn_dharmasastra_archive.ocr.read import page_jobs as pagejobs
-from idn_dharmasastra_archive.ocr import archive_run as archive
+from idn_dharmasastra_archive.ocr.run import archive_run as archive
 from idn_dharmasastra_archive.ocr.read import page_facts
-from idn_dharmasastra_archive.ocr import records_pass as rp
+from idn_dharmasastra_archive.ocr.run import records_pass as rp
 from idn_dharmasastra_archive.ocr import sources
 
 import test_records_pass as base
