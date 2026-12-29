@@ -761,7 +761,7 @@ def undo_apply(record, former, gpu):
     outcome = {}
     for file in record["files"]:
         got = {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {},
-               "turn": {}, "poppler": None, "errors": []}
+               "turn": {}, "words": {}, "poppler": None, "errors": []}
         if file_facts := file.pop(FACTS, None):
             got["poppler"] = file_facts["poppler"]
         for page in file["pages"]:
@@ -770,6 +770,8 @@ def undo_apply(record, former, gpu):
             for slot, stored in (("facts", FACTS), ("second", "second_reading"), ("orientation", "orientation")):
                 if stored in page:
                     got[slot][number] = page.pop(stored)
+            if "poppler_words" in page.pop("word_tables", {}):
+                got["words"][number] = page["candidates"].pop("poppler_words", None)
             if RULED in page.pop("ruled_tables", {}):
                 got["ruled"][number] = page["candidates"].pop(RULED, None)
             if key in former:
@@ -779,7 +781,7 @@ def undo_apply(record, former, gpu):
                 got["png"].add(number)
                 orientation = got["orientation"].get(number, {})
                 got["turn"][number] = orientation.get("rotation", 0)
-        if any(got[key] for key in ("facts", "second", "orientation", "ruled", "indra", "png")):
+        if any(got[key] for key in ("facts", "second", "orientation", "ruled", "words", "indra", "png")):
             outcome[file["id"]] = got
     return outcome
 
