@@ -40,16 +40,16 @@ from functools import lru_cache
 from pathlib import Path
 
 from idn_dharmasastra_archive import ocr
-from .. import facts as bpk
-from .judge import file_owner
-from .judge.native import load_packaged_native, total_bits
-from .judge.page import article_gaps, clause_gaps, page_doubts
-from .read.second_reader import disagreements
-from .record import base_jenis, jenis_of
-from .structure.heading_model import HeadingModel, packaged
-from .structure.text import (KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, letters, likely_picture,
+from ... import facts as bpk
+from ..judge import file_owner
+from ..judge.native import load_packaged_native, total_bits
+from ..judge.page import article_gaps, clause_gaps, page_doubts
+from ..read.second_reader import disagreements
+from ..record import base_jenis, jenis_of
+from ..structure.heading_model import HeadingModel, packaged
+from ..structure.text import (KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, letters, likely_picture,
                              page_lines, paragraphs, scripts, solid, squash, strip_furniture, tree)
-from .structure.view import annotate
+from ..structure.view import annotate
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
            "pages_no_problem_found", "pages_doubtful", "pages_unread", "pages_likely_picture",

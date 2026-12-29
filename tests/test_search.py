@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from idn_dharmasastra_archive.ocr import search
-from idn_dharmasastra_archive.ocr.export import search_text
+from idn_dharmasastra_archive.ocr.publish import search
+from idn_dharmasastra_archive.ocr.publish.export import search_text
 
 
 def chunk(file_id, kind="clause", text="", *, bpk_id=1, jenis=None, tahun=2020, status="auto_accepted",

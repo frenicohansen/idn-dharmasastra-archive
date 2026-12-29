@@ -7,7 +7,7 @@ import unittest
 
 from idn_dharmasastra_archive.ocr.convert import summarize
 from idn_dharmasastra_archive.ocr.structure.view import annotate, is_heading
-from idn_dharmasastra_archive.ocr import export as exporter
+from idn_dharmasastra_archive.ocr.publish import export as exporter
 from idn_dharmasastra_archive.ocr.structure.tables import parse_table
 
 URL = "https://archive.org/download/item/pp_40_1950.pdf"

@@ -12,7 +12,7 @@ from idn_dharmasastra_archive.ocr.convert import convert_file, summarize
 from idn_dharmasastra_archive.ocr.state import export_bundle, queue_entries, write_queue
 from idn_dharmasastra_archive.ocr.structure.view import vlm_blocks
 from idn_dharmasastra_archive.ocr import convert as converter
-from idn_dharmasastra_archive.ocr import export as exporter
+from idn_dharmasastra_archive.ocr.publish import export as exporter
 from idn_dharmasastra_archive.ocr import state as ledger
 from idn_dharmasastra_archive.ocr import tiered as pipeline
 from idn_dharmasastra_archive.ocr.judge import ocr_router

@@ -17,9 +17,9 @@ from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 
-from .judge.page import drawn_visual
-from .structure.tables import AMOUNT
-from .structure.view import annotate
+from ..judge.page import drawn_visual
+from ..structure.tables import AMOUNT
+from ..structure.view import annotate
 
 FURNITURE = {"Page-Header", "Page-Footer"}
 VISUAL = ("picture", "figure", "chart", "diagram", "image")

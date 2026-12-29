@@ -21,7 +21,6 @@ OCR_ROOT = ROOT / "src/idn_dharmasastra_archive/ocr"
 # Assign the flat modules by their eventual home until they have moved.
 FLAT_STAGE = {
     "sources": "sources", "record": "record", "convert": "convert", "evaluate": "evaluate",
-    "export": "publish", "search": "publish", "dataset": "publish",
     "tiered": "run", "state": "run", "archive_run": "run", "colab_run": "run",
     "records_pass": "run",
 }

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import dataset
+from idn_dharmasastra_archive.ocr.publish import dataset
 from idn_dharmasastra_archive.ocr.structure import text
 from idn_dharmasastra_archive.ocr.structure.heading_model import HeadingModel
 
