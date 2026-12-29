@@ -52,9 +52,9 @@ SUPPORT, SUPPORT_CAPS = 0.02, 0.03      # the image gives each new character at 
 NEW_DF, NEW_DF_CAPS = 10, 20            # laws of the clean corpus that show the new word (the old word needs none)
 PAGE_CONFIDENT = 0.92  # a word read this surely anywhere on the page is never changed
 CONTEXT_PEAK = 0.80    # a word is context for the language fit when its characters are at least this sure
-CONTEXT_BPC = 2.85     # bits per character of the context under the law model, lower-cased, at most this
+CONTEXT_BPC = 4.0      # bits per character of the context under the law model, at most this
 CONTEXT_KNOWN = 0.50   # and this share of its words are known to the corpus (KNOWN_DF laws)
-PAGE_BPC, PAGE_KNOWN = 2.80, 0.55      # the same for the sure words of a whole page
+PAGE_BPC, PAGE_KNOWN = 5.0, 0.55       # the same for the sure words of a whole page
 KNOWN_DF = 3
 NON_LATIN_PEAK = 0.65  # one non-Latin letter this sure marks a line as foreign script (two such letters always do)
 MIN_WORD, MAX_EDIT = 3, 2
@@ -199,9 +199,10 @@ class GuidedLM:
         return self.vocab.decode(ids)
 
     def text_bpc(self, text: str) -> float:
-        """Mean bits per character of ``text`` under the Indonesian-law 5-gram LM, lower-cased: capitals
-        cost more under a model of mostly lower-case text, which is not a sign of a foreign language."""
-        ids = self.vocab.encode(text.lower())
+        """Mean bits per character of ``text`` under the Indonesian-law 5-gram LM. The case is kept: the model
+        has seen the capitals of headings, and lower-casing them raised Indonesian capitals from a median of
+        1.5 to 2.5 bits (docs/ocr-accuracy.md)."""
+        ids = self.vocab.encode(text)
         if not ids:
             return 99.0
         hist: tuple[int, ...] = (-1,) * (self.lm.order - 1)

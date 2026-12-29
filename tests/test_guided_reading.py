@@ -217,6 +217,14 @@ class ApplyEditsTests(unittest.TestCase):
         self.assertEqual(out["markdown"], "Kepala Daerae\n\n![](picture-0)\n\nKepala Daerah")
         self.assertEqual([b["text"] for b in out["blocks"]], ["Kepa-\nla Daerae", "", "Kepala Daerah"])
 
+    def test_a_hyphen_joined_line_and_an_empty_line_block_keep_their_places(self):
+        blocks = [{"label": "Text", "text": ""}, {"label": "Text", "text": "Saat Palan-\nnomor Daerae"}]
+        reading = {"markdown": "Saat Palannomor Daerae", "lines": [_line(""), _line("Saat Palan-", 1), _line("nomor Daerae", 2)],
+                   "blocks": blocks}
+        out = gr.apply_edits(reading, [_edit(1, 0, "Saat", "Saut"), _edit(2, 1, "Daerae", "Daerah")], "a" * 64)
+        self.assertEqual(out["markdown"], "Saut Palannomor Daerah")
+        self.assertEqual([b["text"] for b in out["blocks"]], ["", "Saut Palan-\nnomor Daerah"])
+
     def test_an_edit_whose_line_is_not_in_the_markdown_is_dropped_everywhere(self):
         out = self.apply(["Kopala", "Daerae"], "<table>Daerae</table>", ["Kopala", "Daerae"],
                          [_edit(0, 0, "Kopala", "Kepala"), _edit(1, 0, "Daerae", "Daerah")])

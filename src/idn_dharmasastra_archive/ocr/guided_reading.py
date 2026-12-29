@@ -62,10 +62,10 @@ def _edited_text(text: str, edits: list[dict]) -> str | None:
 
 def _block_ranges(blocks: list[dict], lines: list[dict]) -> list[tuple[int, int]] | None:
     """The lines of each block. Indra makes a block of consecutive lines and joins their texts with newlines,
-    a picture block has no text. None when the blocks do not lie exactly over the lines."""
+    a picture block has no lines. None when the blocks do not lie exactly over the lines."""
     ranges, at = [], 0
     for block in blocks:
-        count = len(block["text"].split("\n")) if block["text"] else 0
+        count = 0 if block.get("label") == "Picture" else len(block["text"].split("\n"))
         if "\n".join(line["text"] for line in lines[at:at + count]) != block["text"]:
             return None
         ranges.append((at, at + count))
@@ -78,7 +78,8 @@ def apply_edits(reading: dict, edits: list[dict], model_sha256: str, protected: 
 
     Lines, blocks and markdown change at the same line. Blocks are consecutive lines, so each edit lands in
     its own block. The markdown holds the lines in reading order, so each line is looked for after the one
-    before it, and an edit whose line cannot be found there is dropped. ``reading`` is not changed.
+    before it (a line-end hyphen that Indra joined to the next line is looked for without it), and an edit whose
+    line cannot be found there is dropped. ``reading`` is not changed.
     """
     lines, blocks = reading["lines"], reading["blocks"]
     by_line: dict[int, list[dict]] = {}
@@ -91,17 +92,21 @@ def apply_edits(reading: dict, edits: list[dict], model_sha256: str, protected: 
     markdown, at, spans = reading["markdown"], 0, {}
     for number, line in enumerate(lines):
         text = line["text"].strip()
-        found = markdown.find(text, at) if text else -1
-        if found >= 0:
-            at = found + len(text)
-            spans[number] = (found, at)
-    kept = {number for number, text in new_text.items() if text is not None and number in spans} if ranges is not None else set()
+        for shown in (text, text[:-1]) if text.endswith("-") else (text,):
+            found = markdown.find(shown, at) if shown else -1
+            if found >= 0:
+                at = found + len(shown)
+                spans[number] = (found, at, shown != text)
+                break
+    kept = {number for number, text in new_text.items()
+            if text is not None and number in spans and (not spans[number][2] or text.endswith("-"))} if ranges is not None else set()
 
     candidate_lines = copy.deepcopy(lines)
     candidate_blocks = copy.deepcopy(blocks)
     for number in sorted(kept, reverse=True):
         candidate_lines[number]["text"] = new_text[number]
-        markdown = markdown[:spans[number][0]] + new_text[number].strip() + markdown[spans[number][1]:]
+        shown = new_text[number].strip()[:-1] if spans[number][2] else new_text[number].strip()
+        markdown = markdown[:spans[number][0]] + shown + markdown[spans[number][1]:]
     for block, (first, last) in zip(candidate_blocks, ranges or ()):
         if any(first <= number < last for number in kept):
             block["text"] = "\n".join(line["text"] for line in candidate_lines[first:last])
