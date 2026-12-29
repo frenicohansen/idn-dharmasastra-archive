@@ -100,6 +100,13 @@ class ScriptReaderSuiteTests(unittest.TestCase):
         self.assertEqual(candidate, cyrillic)
         self.assertEqual(gate["routed"], "cyrillic")
 
+    def test_competing_foreign_alphabets_keep_the_unread_warning(self):
+        suite = self.suite({"Hebr": 0.52, "Grek": 0.37, "Cyrl": 0.13, "Latn": 0.40})
+        candidate, gate = suite.read_page(None, indra_text="KOH3YnAPHE MnCUJE")
+        self.assertEqual(gate["routed"], "hebr")
+        self.assertFalse(sr.is_readable(candidate))
+        suite.ppocr.read.assert_not_called()
+
     def test_latin_noise_does_not_unlock_an_unread_foreign_page(self):
         probe = {"script": "chinese", "reader": "pp_ocrv5_chinese_mobile",
                  "text": "SOME LATIN LETTERS FROM A HEADER", "conf": 0.93}

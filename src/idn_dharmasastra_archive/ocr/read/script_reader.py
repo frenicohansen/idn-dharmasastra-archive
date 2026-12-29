@@ -304,6 +304,11 @@ def is_vertical_layout(gray) -> bool:
     return col_std > VERTICAL_LAYOUT_RATIO * max(1e-6, row_std)
 
 
+def competing_scripts(probs: dict[str, float]) -> set[str]:
+    return {"CJK_JP" if code in ("Hani", "Jpan") else code
+            for code, prob in probs.items() if code != "Latn" and prob >= MULTI_SCRIPT_PROB}
+
+
 def classify_decision(
     probs: dict[str, float],
     indra_mean_conf: float = 0.0,
@@ -326,8 +331,7 @@ def classify_decision(
     # Three or more competing scripts (Hani and Jpan count as one) is a multilingual cover no single reader
     # can read. Two are not: the classifier often gives a plain Arabic page a strong second script, so the
     # reader of the stronger one runs and its confidence floor decides.
-    groups = {"CJK_JP" if code in ("Hani", "Jpan") else code for code, prob in nl.items() if prob >= MULTI_SCRIPT_PROB}
-    if len(groups) >= 3:
+    if len(competing_scripts(probs)) >= 3:
         return "multi"
 
     if top_code in ("Hani", "Jpan"):
@@ -635,7 +639,10 @@ class ScriptReaderSuite:
 
         cjk = script in CJK_READERS
         credible_cjk = cjk and candidate["conf"] >= CJK_MIN_BODY_CONF and has_script_letters(candidate)
-        if not credible_cjk and not is_readable(candidate) and indra_text and can_recheck_latin(gate):
+        # Two plausible foreign alphabets can make both Latin readers produce
+        # similar lookalike letters. Keep that ambiguity out of the Latin fallback.
+        if (not credible_cjk and not is_readable(candidate) and indra_text and can_recheck_latin(gate)
+                and len(competing_scripts(probs)) <= 1):
             # The pinned Han recognizer also reads Latin. A strong Latin reading on
             # a map can be evidence for Indra even when the foreign script reader fails.
             probe = candidate if script == "chinese" else self.ppocr.read(gray300, "chinese")
