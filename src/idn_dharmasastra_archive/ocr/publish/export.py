@@ -18,10 +18,10 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from ..judge.page import drawn_visual
+from ..record import FURNITURE
 from ..structure.tables import AMOUNT
 from ..structure.view import annotate
 
-FURNITURE = {"Page-Header", "Page-Footer"}
 VISUAL = ("picture", "figure", "chart", "diagram", "image")
 DIALECT = re.compile("oe|dj|tj|nj|sj|ch|j")
 HISTORICAL = {"oe": "u", "dj": "j", "tj": "c", "nj": "ny", "sj": "sy", "ch": "kh", "j": "y"}

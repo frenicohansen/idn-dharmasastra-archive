@@ -13,9 +13,10 @@ from importlib.resources import files
 from importlib.resources.abc import Traversable
 from statistics import mean
 
+from ..record import FURNITURE
+
 START = "\x02"
 UNKNOWN = "\x03"
-FURNITURE_LABELS = {"Page-Header", "Page-Footer"}
 
 
 def normalized_chars(text: str) -> str:
@@ -113,7 +114,7 @@ def furniture_line_indices(pages: list[dict]) -> list[set[int]]:
     for page in pages:
         reading = indra_reading(page)
         lines, blocks = reading.get("lines", []), reading.get("blocks", [])
-        furniture = [block for block in blocks if block.get("label") in FURNITURE_LABELS]
+        furniture = [block for block in blocks if block.get("label") in FURNITURE]
         marked.append({i for i, line in enumerate(lines) if any(contains_line(b, line) for b in furniture)})
         bands = {}
         page_bands.append(bands)

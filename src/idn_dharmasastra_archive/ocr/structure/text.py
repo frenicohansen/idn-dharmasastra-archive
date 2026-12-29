@@ -20,6 +20,8 @@ from functools import lru_cache
 from itertools import groupby
 from statistics import median
 
+from ..record import FURNITURE
+
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"
 REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*[.:]?", "penjelasan": r"\s*[.:]?", "bab": rf"\s*{NUMBER}\s*\.?",
@@ -556,7 +558,7 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
                         reason = "repeated_on_other_pages"
                         if pair:
                             removed[n].append((pair, reason))
-                if not reason and l.label in ("Page-Header", "Page-Footer"):
+                if not reason and l.label in FURNITURE:
                     reason = "reader_label"
                 if reason:
                     removed[n].append((l, reason))

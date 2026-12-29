@@ -6,6 +6,7 @@ from collections import defaultdict
 import re
 from statistics import median
 
+from ..record import FURNITURE
 from . import heading_model
 
 PASAL, BAB, BAGIAN, PARAGRAF, LAMPIRAN, PENJELASAN = heading_model.KINDS   # the six fixed words
@@ -292,7 +293,7 @@ def model_headings(pages: list[dict], model: heading_model.HeadingModel, amends:
     data = heading_model.rows(pages, exact_model_headings)
     body = defaultdict(list)   # the text lines of each page, without header, footer, page number and stray marks
     for row in data:
-        if row.label not in {"Page-Header", "Page-Footer"} and sum(c.isalpha() for c in row.text) >= 3:
+        if row.label not in FURNITURE and sum(c.isalpha() for c in row.text) >= 3:
             body[row.page].append(row)
     for row in data:
         if row.label != "Page-Header" and (result := model.find(row)):

@@ -20,6 +20,7 @@ PIPELINE_VERSION = 1
 INDRA_VERSION = "1.3.1"
 DPI = 300
 VLM = "lightonocr_2_1b"
+FURNITURE = {"Page-Header", "Page-Footer"}   # the labels of what is printed on every page, not of its body
 OFFICE_FORMATS = frozenset({"doc", "docx", "rtf", "xls", "xlsx"})
 OFFICE_INPUT_LIMIT = 32 * 1024 * 1024
 
