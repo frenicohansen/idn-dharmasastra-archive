@@ -168,6 +168,27 @@ class TextLayer(unittest.TestCase):
         self.assertEqual(1, len(regulation["tables"]))
         self.assertIn("2     Pelayanan parkir            per jam      13.500", regulation["text"])
 
+    def test_word_tables_give_a_text_layer_table_its_cells_and_keep_every_character(self):
+        from idn_dharmasastra_archive.ocr import record as rec
+        from idn_dharmasastra_archive.ocr.read import word_tables
+        rows = [("No", "Uraian tarif", "Besaran"), ("1", "Pelayanan pasar", "12.000"), ("2", "Pelayanan parkir", "13.500"),
+                ("3", "Pelayanan terminal", "14.250"), ("4", "Pelayanan pemakaman", "15.750")]
+        body = "\n".join(f"{a:<6}{b:<24}{c}" for a, b, c in rows)
+        words = [word_tables.Word(72 + 72 * k * (k > 0) + 40 * (k == 2), 100 + 12 * r, 72 + 72 * k * (k > 0) + 40 * (k == 2)
+                                  + 5 * len(w), 110 + 12 * r, w) for r, row in enumerate(rows) for k, cell in enumerate(row)
+                 for w in cell.split()]
+        page = digital(1, body)
+        plain_text, _ = build(page)
+        boxes, texts = [(w.x0, w.y0, w.x1, w.y1) for w in words], [w.text for w in words]
+        page["candidates"][rec.POPPLER_WORDS] = word_tables.candidate(boxes, texts, {})
+        regulation, evidence = build(page)
+        self.assertEqual(1, len(regulation["tables"]))
+        self.assertIsNotNone(regulation["tables"][0]["rows"])
+        self.assertIn("| 2 | Pelayanan parkir | 13.500 |", regulation["text"])
+        self.assertEqual(sorted(regulation["text"].replace("|", "").replace("-", "").replace("`", "").replace(" ", "").replace("\n", "")),
+                         sorted(plain_text["text"].replace("-", "").replace("`", "").replace(" ", "").replace("\n", "")))
+        self.assertEqual([[]], doubts(evidence))
+
     def test_row_with_a_label_over_many_lines_stays_in_its_table(self):
         rows = ["No    Uraian tarif retribusi      Satuan       Besaran"]
         for n, wrapped in ((1, 0), (2, 0), (3, 0), (4, 0), (5, 5), (6, 5)):

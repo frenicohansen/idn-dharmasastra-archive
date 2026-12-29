@@ -20,7 +20,7 @@ from functools import lru_cache
 from itertools import groupby
 from statistics import median
 
-from ..record import FURNITURE, POPPLER
+from ..record import FURNITURE, POPPLER, POPPLER_WORDS
 
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"
@@ -333,7 +333,7 @@ def merged(row: list[Line]) -> Line:
                 max(p.x1 for p in row), max(p.y1 for p in row), first.page, first.block, first.label)
 
 
-def text_layer_lines(page: dict) -> list[Line]:
+def text_layer_lines(page: dict, doubts: list[str]) -> list[Line]:
     lines = []
     for y, raw in enumerate(page["candidates"][POPPLER]["text"].replace("\f", "\n").split("\n")):
         if raw.strip():
@@ -341,6 +341,50 @@ def text_layer_lines(page: dict) -> list[Line]:
             lines.append(Line(raw, len(raw) - len(raw.lstrip()), y, len(raw), y + 1, page["page"]))
     mark_layout_columns(lines)
     grow_tables(lines)
+    return place_word_tables(lines, page, doubts)
+
+
+def table_window(lines: list[Line], table: dict) -> tuple[int, int] | None:
+    """The run of printed lines that holds exactly the characters of the cells of ``table``, or None.
+
+    The cells are made of the words of the text layer and the lines are made of the same words, so the run is
+    the table when no character is missing or extra. Only the table's characters are compared, not where they stand."""
+    want = Counter(solid(" ".join(cell["text"] for row in table["rows"] for cell in row)))
+    total = sum(want.values())
+    sizes = [len(solid(line.raw)) for line in lines]
+    for first in range(len(lines)):
+        size, last = 0, first
+        while last < len(lines) and size < total:
+            size += sizes[last]
+            last += 1
+        if size == total and Counter(solid("".join(line.raw for line in lines[first:last]))) == want:
+            return first, last
+        if last == len(lines) and size < total:
+            return None
+    return None
+
+
+def place_word_tables(lines: list[Line], page: dict, doubts: list[str]) -> list[Line]:
+    """Replace the printed lines of each table that ``poppler_words`` found with the table, cell by cell.
+
+    The characters of the page stay as they are: a table is put in only where the run of printed lines it stands
+    for holds exactly the characters of its cells. A table that does not match stays as the layout text, with a doubt."""
+    reading = page["candidates"].get(POPPLER_WORDS)
+    if not reading:
+        return lines
+    for number, table in enumerate(reading["tables"]):
+        window = table_window(lines, table)
+        if window is None:
+            doubts.append("table_cells_unplaced")
+            continue
+        first, last = window
+        run = lines[first:last]
+        text = " ".join(cell["text"] for row in table["rows"] for cell in row)
+        cells = {"id": None, "table": {"column_count": table["column_count"], "rows": table["rows"]}}
+        lines[first:last] = [Line(text, min(l.x0 for l in run), run[0].y0, max(l.x1 for l in run), run[-1].y1,
+                                  page["page"], number, "Table", cells)]
+    if reading["doubts"]:
+        doubts.append("table_rows_unclear")
     return lines
 
 
@@ -440,7 +484,7 @@ def grow_tables(lines: list[Line]) -> None:
 def page_lines(page: dict, doubts: list[str]) -> list[Line]:
     """The printed lines and tables of the chosen reading, in reading order."""
     if page["selected_engine"] == POPPLER:
-        out = text_layer_lines(page)
+        out = text_layer_lines(page, doubts)
     else:
         out = []
         for block, pieces in printed_order(rejoin_rows(block_pieces(page)), doubts):

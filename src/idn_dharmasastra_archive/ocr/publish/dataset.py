@@ -45,7 +45,7 @@ from ..judge import file_owner
 from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import article_gaps, clause_gaps, page_doubts
 from ..read.second_reader import disagreements
-from ..record import INDRA, POPPLER, base_jenis, jenis_of
+from ..record import INDRA, POPPLER, POPPLER_WORDS, base_jenis, jenis_of
 from ..structure.heading_model import NUMBERED, HeadingModel, packaged, printed_number
 from ..structure.text import (KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, block_text, letters,
                              likely_picture, page_lines, paragraphs, scripts, solid, squash, strip_furniture, tree)
@@ -102,7 +102,7 @@ class Writer:
                 rows.insert(1, "|" + " --- |" * table["column_count"])
                 self.add(file, n, "\n".join(rows))
                 self.tables.append({
-                    "id": line.table["id"], "file": file, "page": n, "start": start, "end": len(self.text),
+                    "id": line.table["id"] or f"{file}:p{n}:table{len(self.tables)}", "file": file, "page": n, "start": start, "end": len(self.text),
                     "columns": table["column_count"], "continues": links.get(line.table["id"]),
                     "rows": [[{k: cell[k] for k in ("text", "column", "colspan", "rowspan", "header")}
                               for cell in row] for row in table["rows"]]})
@@ -220,7 +220,7 @@ def read_file(file: dict, writer: Writer, links: list[dict], in_structure: bool 
             "picture": "likely" if n in pictures else None, "caption": captions.get(n), "scripts": used,
             "quality": "unread" if quality is None else "doubtful" if why else quality, "doubts": why,
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
-                         for name, reading in page["candidates"].items()},
+                         for name, reading in page["candidates"].items() if name != POPPLER_WORDS},
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
                                "disagreements": differing} if second else None,
             "possible_missed_headings": page.get("possible_missed_headings", []),
