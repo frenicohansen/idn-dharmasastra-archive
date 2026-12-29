@@ -108,11 +108,38 @@ class VlmGuardTests(unittest.TestCase):
             with self.subTest(ocr=ocr):
                 result = check_page("tanggal 9 September 1984.", ocr)
                 self.assertIn("vlm_date_or_month_mismatch", result["flags"])
-                self.assertIn("september", result["diffs"][0]["vlm_only"])
+                self.assertIn("9 september", result["diffs"][0]["vlm_only"])
 
     def test_historical_month_spellings_match(self):
         result = check_page("1 Djanuari, 2 Pebruari, 3 Nopember", "1 Januari, 2 Februari, 3 November")
         self.assertEqual(result["status"], "agree")
+
+    def test_dates_are_compared_by_shape_not_by_month_name(self):
+        for vlm, ocr in (("pada 17 Agustus 1945", "pada 17 Agustus 1945"), ("5 Mei 1959", "5 Mei 1959"),
+                         ("31 Desember 2024", "31 Des 2024"), ("9 September 1984", "9 Septembor 1984"),
+                         ("Nomor 4 Tahun 1978", "Nomor 4 Tahun 1978")):
+            with self.subTest(vlm=vlm):
+                self.assertEqual(check_page(vlm, ocr)["status"], "agree")
+        for vlm, ocr in (("17 Juni 1945", "17 Juli 1945"), ("17 Juni 1945", "11 Juni 1945"),
+                         ("17 Juni 1945", "17 Juni 1946"), ("9 September 1984", "9 Oktober 1984")):
+            with self.subTest(vlm=vlm, ocr=ocr):
+                self.assertEqual(check_page(vlm, ocr)["flags"], ["vlm_date_or_month_mismatch"])
+
+    def test_amounts_are_compared_whatever_stands_before_them(self):
+        for vlm, ocr in (("Rp. 8.450.000,00", "p8.450.000,00"), ("IDR 8.450.000", "$8.450.000"),
+                         ("Rp.5.000.000,-", "Rp 5.000.000,-")):
+            with self.subTest(vlm=vlm):
+                self.assertEqual(check_page(vlm, ocr)["status"], "agree")
+        for vlm, ocr in (("sebesar 1.253.646.000", "sebesar 1.253.645.000"), ("Rp8.450.000", "Rp450.000")):
+            with self.subTest(vlm=vlm):
+                self.assertEqual(check_page(vlm, ocr)["flags"], ["vlm_numeric_or_currency_mismatch"])
+
+    def test_a_small_amount_that_changes_where_the_words_agree_needs_review(self):
+        for vlm, ocr in (("Retribusi pasar Rp. 100", "Retribusi pasar Rp. 900"), ("tarif sebesar Rp.500,-", "tarif sebesar Rp.600,-")):
+            with self.subTest(vlm=vlm):
+                self.assertEqual(check_page(vlm, ocr)["flags"], ["vlm_numeric_or_currency_mismatch"])
+        # the sign is no evidence: a misread "Rp" with the same number is the same amount
+        self.assertEqual(check_page("Retribusi pasar Rp. 100", "Retribusi pasar Rpe 100")["status"], "agree")
 
     def test_altered_amount_and_article_number_need_review(self):
         for vlm, ocr in (("Rp. 1.253.646.000,-", "Rp. 1.253.645.000,-"), ("Pasal 12", "Pasal 13")):
@@ -131,7 +158,7 @@ class VlmGuardTests(unittest.TestCase):
         moved = ARTICLES.replace("Pasal 33 s/d Pasal 44 : ", "") + "\nPasal 33 s/d Pasal 44"
         result = check_page(moved, ARTICLES + " 1AE naenidm")
         headings = [item["heading"] for item in result["diffs"][-1]["headings"]]
-        self.assertEqual(headings, ["pasal 33 s d pasal 44"])
+        self.assertEqual(headings, ["pasal 44"])
 
 
 if __name__ == "__main__":

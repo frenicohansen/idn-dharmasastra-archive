@@ -11,7 +11,7 @@ from ..record import FURNITURE
 
 TABLE_HTML = re.compile(r"^<table(?:\s[^>]*)?>.*?</table>", re.MULTILINE | re.DOTALL)
 TOKEN = re.compile(r"[^\W_]+")
-AMOUNT = re.compile(r"(?:rp\.?\s*)?\d+(?:[.,]\d+)*", re.IGNORECASE)
+AMOUNT = re.compile(r"(?:[^\W\d_]{1,4}\.?\s*)?\d+(?:[.,]\d+)*")   # a number, after any short run of letters or none
 UNIT_LENGTH = 12
 
 

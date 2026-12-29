@@ -9,6 +9,7 @@ Verify with `uv run python -m unittest discover -s tests`. Keep downloaded PDFs,
 - Tier 1 needs both a `pdfimages` raster coverage below 0.72 of a page axis and a pass from `ocr/judge/native.py`. A clean-looking text layer under a scan is often wrong.
 - Tier 2 is Indra 1.3.1 `tiny` with 2 threads per worker. Render with `pdftoppm` only. A pdfium render cost 2 of 45 exact fields, so check any new renderer on the evaluation pages first.
 - `ocr/read/indra_worker.py` runs inside `uv run --with indra-ocr`. Import only the standard library and `indra_ocr` there.
+- No hand-written word lists or word patterns in `ocr/`: OCR misreads words, so a pattern that names one fails in silence. Only Pasal, BAB, Bagian, Paragraf, Lampiran and Penjelasan may be named (`tests/test_repo_invariants.py` checks every `re.*` pattern). Compare by shape (digits, separators, a word of any kind) or use a learned model.
 - Every engine's raw reading stays under `candidates`. `text` is never spelling-corrected. Old spellings belong in `search_text`.
 - Tier 3 runs on a Colab T4 with the pinned LightOnOCR-2-1B on vLLM in `float32`, because `float16` decodes every token to `!`. Upload the runner, pass `colab exec --timeout 900` and repeat until it prints DONE. Stop only the session you named with `colab stop -s NAME`.
 - The 12 pages in `docs/examples/unseen-full-page-eval.json` stay out of router tuning and training, by both `file_id` and `bpk_id`.

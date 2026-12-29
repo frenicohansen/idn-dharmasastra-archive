@@ -2,9 +2,10 @@
 
 A flag means the two readings disagree, or the VLM text shows a known failure
 shape: a loop, image markers, or commentary written in English. English is found
-with the character language models, not phrases. Month names are the one word
-list left (see ``MONTHS``). It does not say which engine is right, and no flag
-does not prove the VLM text is correct. Neither input is ever rewritten. A repeated line is a loop only
+with the character language models, not phrases. No word list is used: a date,
+an amount and a heading are compared by shape (see ``DATE``, ``AMOUNT``,
+``HEADING``). It does not say which engine is right, and no flag does not prove
+the VLM text is correct. Neither input is ever rewritten. A repeated line is a loop only
 when the CPU reading does not show it printed as often, so a column of identical
 lines in the document is not a loop; a read that hit the token cap or was cut by
 the runner's loop stop always counts as one.
@@ -29,16 +30,15 @@ IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 ENGLISH_MARGIN = 3.0
 ENGLISH_MIN_WORDS = 5
 ENGLISH_MIN_LETTERS = 20
-MONTHS = {
-    "januari": "januari", "djanuari": "januari", "februari": "februari", "pebruari": "februari",
-    "maret": "maret", "april": "april", "mei": "mei", "juni": "juni", "djuni": "juni",
-    "juli": "juli", "djuli": "juli", "agustus": "agustus", "augustus": "agustus",
-    "september": "september", "oktober": "oktober", "november": "november",
-    "nopember": "november", "desember": "desember",
-}
-AMOUNT = re.compile(r"(?i)\brp\.?\s*\d[\d.,]*|\b\d{1,3}(?:\.\d{3})+(?:,\d+|\.\d{2})?")
+# A date is a day number, one word, a year. The word is not looked up, only compared between the
+# two readings: "9 September 1984", "5 Nopember 1959" and "No. 3 Tahun 2022" have the same shape.
+DATE = re.compile(r"(?<!\d)(\d{1,2})[\s,.]{1,3}([^\W\d_]{3,12})[\s,.]{1,3}((?:19|20)\d\d)(?!\d)")
+# An amount is thousands groups, with or without cents, whatever stands before it ("Rp.", "IDR", "$").
+AMOUNT = re.compile(r"(?<!\d)(?<!\d[.,])\d{1,3}(?:\.\d{3})+(?:,\d+|\.\d{2})?")
 YEAR = re.compile(r"\b(?:19|20)\d\d\b")
-HEADING = re.compile(r"\b(?:pasal|bab) (?:\d+|[ivxl]+)\b(?: (?:s d|sampai dengan) pasal \d+\b)?")
+HEADING = re.compile(r"\b(?:pasal|bab) (?:\d+|[ivxl]+)\b")
+NEAR_WORD = 5     # a word of this many letters or more may differ by one letter ("Nopember", "Septembor")
+ABBREVIATION = 3  # or be cut short to this many letters or more ("Des" for "Desember")
 
 
 def plain(text: str) -> str:
@@ -56,15 +56,53 @@ def words(text: str) -> list[str]:
     return re.findall(r"[^\W_]+", text.casefold())
 
 
-def month_of(word: str) -> str | None:
-    """Canonical month, tolerating one wrong letter in long names (Jopember)."""
-    if word in MONTHS:
-        return MONTHS[word]
-    if len(word) >= 7:
-        for name, month in MONTHS.items():
-            if len(name) == len(word) and sum(a != b for a, b in zip(word, name)) == 1:
-                return month
-    return None
+def near(word: str, other: str) -> bool:
+    """Whether two words are the same, one is cut short, or they are long and one letter apart (a misread,
+    or an old spelling)."""
+    if word == other or min(len(word), len(other)) >= ABBREVIATION and (word.startswith(other) or other.startswith(word)):
+        return True
+    if max(len(word), len(other)) < NEAR_WORD or abs(len(word) - len(other)) > 1:
+        return False
+    start = next((i for i, (a, b) in enumerate(zip(word, other)) if a != b), min(len(word), len(other)))
+    return word[start + (len(word) >= len(other)):] == other[start + (len(other) >= len(word)):]
+
+
+def dates(text: str) -> Counter:
+    """The years of a reading and the day and word of each date (``9 september``), as one count."""
+    return Counter(YEAR.findall(text) + [f"{day} {word}" for day, word, _ in DATE.findall(text.casefold())])
+
+
+def date_difference(flag: str, vlm: Counter, ocr: Counter) -> dict | None:
+    """The years and dates only one reading prints. A date counts as read twice when its day is the same
+    and its word is near the other's."""
+    added, missing = list((vlm - ocr).elements()), list((ocr - vlm).elements())
+    for date in [date for date in added if " " in date]:
+        day, word = date.split()
+        match = next((other for other in missing if " " in other and other.split()[0] == day
+                      and near(word, other.split()[1])), None)
+        if match:
+            added.remove(date)
+            missing.remove(match)
+    return {"type": flag, "vlm_only": sorted(added), "ocr_only": sorted(missing)} if added or missing else None
+
+
+def replaced_numbers(matcher: SequenceMatcher, ocr: list[str], vlm: list[str]) -> tuple[list[str], list[str]]:
+    """Numbers, with no thousands groups, that have a changed digit where the readings stand at the same place.
+
+    A word stands before the number in both readings and the number is the same length in each: a tariff
+    ``Rp. 100`` read as ``Rp. 900``. Which word it is does not matter. A year is left to ``YEAR``.
+    """
+    ocr_changed, vlm_changed = [], []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag != "replace" or not i1 or re.search(r"\d", ocr[i1 - 1]):
+            continue
+        kept, added = ocr[i1:i2], vlm[j1:j2]
+        if all(re.fullmatch(r"\d+", token) for token in kept + added) and kept != added \
+                and [len(token) for token in kept] == [len(token) for token in added] \
+                and not any(YEAR.fullmatch(token) for token in kept + added):
+            ocr_changed += kept
+            vlm_changed += added
+    return ocr_changed, vlm_changed
 
 
 def printed(unit: str, reference: str) -> int:
@@ -201,15 +239,16 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stop
         diffs.append({"type": "vlm_length_divergence", "vlm_words": len(vlm_words),
                       "ocr_words": len(ocr_words)})
 
-    for flag, read in (
-        ("vlm_date_or_month_mismatch", lambda text, tokens: Counter(
-            [m for token in tokens if (m := month_of(token))] + YEAR.findall(text))),
-        ("vlm_numeric_or_currency_mismatch", lambda text, tokens: Counter(
-            [re.sub(r"(?i)rp\.?|\s", "", m).rstrip(".,") for m in AMOUNT.findall(text)]
-            + re.findall(r"\bpasal \d+\b", " ".join(tokens)))),
-    ):
-        if diff := difference(flag, read(plain(vlm), vlm_words), read(plain(ocr), ocr_words)):
-            diffs.append(diff)
+    vlm_plain, ocr_plain = plain(vlm), plain(ocr)
+    if diff := date_difference("vlm_date_or_month_mismatch", dates(vlm_plain), dates(ocr_plain)):
+        diffs.append(diff)
+    matcher = SequenceMatcher(None, ocr_words, vlm_words, autojunk=False)
+    ocr_changed, vlm_changed = replaced_numbers(matcher, ocr_words, vlm_words)
+    amounts = lambda text, tokens, changed: Counter(
+        AMOUNT.findall(text) + re.findall(r"\bpasal \d+\b", " ".join(tokens)) + changed)
+    if diff := difference("vlm_numeric_or_currency_mismatch", amounts(vlm_plain, vlm_words, vlm_changed),
+                          amounts(ocr_plain, ocr_words, ocr_changed)):
+        diffs.append(diff)
 
     if moved := displaced_headings(vlm_words, ocr_words):
         diffs.append({"type": "vlm_heading_order_mismatch", "headings": moved})
@@ -222,7 +261,7 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stop
               else "needs_review" if flags else "agree")
     return {"status": status, "flags": flags, "diffs": diffs, "metrics": {
         "vlm_words": len(vlm_words), "ocr_words": len(ocr_words), "length_ratio": ratio,
-        "word_similarity": SequenceMatcher(None, ocr_words, vlm_words, autojunk=False).ratio()}}
+        "word_similarity": matcher.ratio()}}
 
 
 def selection(guard: dict) -> tuple[str, str]:
