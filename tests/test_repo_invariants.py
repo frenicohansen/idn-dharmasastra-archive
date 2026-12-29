@@ -22,7 +22,6 @@ OCR_ROOT = ROOT / "src/idn_dharmasastra_archive/ocr"
 FLAT_STAGE = {
     "sources": "sources", "record": "record", "convert": "convert", "evaluate": "evaluate",
     "page_facts": "read",
-    "router_ml": "judge", "native_ml": "judge", "vlm_guard": "judge", "file_owner": "judge",
     "reading_order": "structure", "heading_model": "structure", "structure": "structure",
     "tables": "structure", "dataset_text": "structure",
     "export": "publish", "search": "publish", "dataset": "publish",
@@ -42,7 +41,7 @@ STAGE_IMPORTS = {
 }
 # Remove an entry when its dependency is moved to the owning stage.
 STAGE_EXCEPTIONS = {
-    ("dataset_text", "native_ml"),
+    ("dataset_text", "judge.native"),
     ("dataset_text", "tiered"),
     ("export", "tiered"),
     ("read.office_odf", "tables"),
@@ -130,7 +129,7 @@ class RepositoryInvariantTests(unittest.TestCase):
         self.assertEqual(sorted(set(offenders)), [])
 
     def test_router_ml_data_ships_with_the_package(self):
-        from idn_dharmasastra_archive.ocr.router_ml import DualCharLM, load_router
+        from idn_dharmasastra_archive.ocr.judge.ocr_router import DualCharLM, load_router
 
         data = files("idn_dharmasastra_archive.ocr").joinpath("data")
         lm = DualCharLM.from_dict(json.loads(data.joinpath("char_lm.json").read_text(encoding="utf-8")))

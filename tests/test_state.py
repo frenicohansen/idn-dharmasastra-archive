@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import tiered as pipeline
-from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
+from idn_dharmasastra_archive.ocr.judge.ocr_router import LinearRouter
 from idn_dharmasastra_archive.ocr.record import VLM, base_jenis, write_record
 from idn_dharmasastra_archive.ocr.state import StateStore
 

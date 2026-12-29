@@ -23,9 +23,9 @@ from pathlib import Path
 from distill_router import EvalDocuments, export_model, write_json
 from full_page_benchmark import edit_distance
 
-from idn_dharmasastra_archive.ocr.native_ml import assess_native_page, extract_native_features
+from idn_dharmasastra_archive.ocr.judge.native import assess_native_page, extract_native_features
+from idn_dharmasastra_archive.ocr.judge.ocr_router import CharNGramLM, load_router, load_packaged_router
 from idn_dharmasastra_archive.ocr.reading_order import restore_order
-from idn_dharmasastra_archive.ocr.router_ml import CharNGramLM, load_router, load_packaged_router
 
 RASTER_THRESHOLD = 0.72
 GOOD_CER, GOOD_TOKEN_F1 = 0.12, 0.85

@@ -39,8 +39,9 @@ from pathlib import Path
 
 from idn_dharmasastra_archive import ocr
 from .. import facts as bpk
-from . import dataset_text, file_owner
+from . import dataset_text
 from .heading_model import HeadingModel, packaged
+from .judge import file_owner
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
            "pages_no_problem_found", "pages_doubtful", "pages_unread", "pages_likely_picture",

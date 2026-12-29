@@ -15,8 +15,8 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
-from idn_dharmasastra_archive.ocr.native_ml import assess_native_page, load_packaged_native
-from idn_dharmasastra_archive.ocr.router_ml import assess_ocr_page, furniture_line_indices, load_packaged_router
+from idn_dharmasastra_archive.ocr.judge.native import assess_native_page, load_packaged_native
+from idn_dharmasastra_archive.ocr.judge.ocr_router import assess_ocr_page, furniture_line_indices, load_packaged_router
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRATCH = Path("/tmp/dharmasastra-triage")

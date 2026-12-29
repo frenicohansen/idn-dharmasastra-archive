@@ -60,7 +60,7 @@ The retired lexicon router used 3,752 words and was removed because no word list
 
 ## Native text-layer router
 
-Tier 1 decides whether a Poppler text layer can be trusted with `ocr/native_ml.py`, not with word rules. It scores the `pdftotext -layout` text with a character language model fitted on Indra readings (`ocr/data/native_lm.json`), character classes, token length statistics, the layout of the lines, the raster coverage and a join score. The join score is how many bits the language model saves by reading two neighbouring pieces as one word, which finds words a font's spacing has split (`Maj elis`). The features hold no word list, spelling rule or word pattern. A gradient-boosted tree model (`ocr/data/native_router_model.json`) runs in pure Python on top, with the same JSON format as the OCR router. The raster rule (coverage below 0.72) is unchanged and runs first.
+Tier 1 decides whether a Poppler text layer can be trusted with `ocr/judge/native.py`, not with word rules. It scores the `pdftotext -layout` text with a character language model fitted on Indra readings (`ocr/data/native_lm.json`), character classes, token length statistics, the layout of the lines, the raster coverage and a join score. The join score is how many bits the language model saves by reading two neighbouring pieces as one word, which finds words a font's spacing has split (`Maj elis`). The features hold no word list, spelling rule or word pattern. A gradient-boosted tree model (`ocr/data/native_router_model.json`) runs in pure Python on top, with the same JSON format as the OCR router. The raster rule (coverage below 0.72) is unchanged and runs first.
 
 Labels come from the page itself. 3,783 pages with a text layer were rendered at 300 DPI, read with Indra tiny and compared with the layer. A layer is good when the character error rate is at most 12% and the token F1 at least 0.85, and bad when the token F1 is below 0.70 while Indra's own reading looks like text. Same words in another order is left unlabelled, because Indra's order model is the likelier one to be wrong there. The old check's decision is never a label. Pages were drawn across `uu`, `pp`, `perda`, `perpres`, `perppu`, ministry and agency types and decades from 1940, with the pages the old check rejected (up to four per regulation) and 300 pages the language model finds suspect added. The split is by regulation (a hash of `bpk_id`). The tuning half fixed the language model (fitted without the pages it scores), the model and the threshold. The held-out half was scored once.
 
@@ -91,7 +91,7 @@ uv run python scripts/distill_native.py evaluate --samples samples.jsonl.gz \
 
 ## Cross-check guard
 
-`ocr/vlm_guard.py` compares a VLM page with the Indra tiny reading and returns `agree`, `needs_review` or `reject_fallback_to_ocr` with the evidence. It never edits either text. Score stored pairs with `evaluate-ocr --pilot`.
+`ocr/judge/vlm_guard.py` compares a VLM page with the Indra tiny reading and returns `agree`, `needs_review` or `reject_fallback_to_ocr` with the evidence. It never edits either text. Score stored pairs with `evaluate-ocr --pilot`.
 
 On these pages LightOnOCR gave 6 `agree`, 5 `needs_review` and 1 reject (Kampar). PaddleOCR-VL gave 9, 2 and 1 (the Temanggung loop).
 

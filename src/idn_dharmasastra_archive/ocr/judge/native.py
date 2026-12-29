@@ -4,7 +4,7 @@ The decision uses a character language model, character classes, token length
 statistics and the geometry of the ``pdftotext -layout`` text. It holds no word
 list, spelling rule or word pattern, so a layer in a spelling or script it has
 never met is scored by how text-like its characters are, not by which words it
-contains. The model is a small JSON file run in pure Python, like ``router_ml``.
+contains. The model is a small JSON file run in pure Python, like ``ocr_router``.
 """
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from functools import cache
 from importlib.resources import files
 from statistics import mean, pstdev
 
-from .router_ml import (CharNGramLM, LinearRouter, Router, TreeEnsembleRouter, fraction, load_router,
-                        normalized_chars, percentile)
+from .ocr_router import (CharNGramLM, LinearRouter, Router, TreeEnsembleRouter, fraction, load_router,
+                         normalized_chars, percentile)
 
 REPLACEMENT = "\ufffd"
 MIN_LINE_CHARS = 8

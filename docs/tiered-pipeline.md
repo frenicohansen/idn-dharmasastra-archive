@@ -125,7 +125,7 @@ With `--lanes N` the lanes of `colab_run` send a session the plan and the saved 
 
 ### Which law a file belongs to
 
-BPK attaches one file to more than one law, and one archive of many laws to the law of its first entry. `ocr/file_owner.py` compares every file with its law by the number and year printed on its first pages and by BPK's title. The laws come from `data/mapping` of the current directory, and `build-dataset` reads it when the folder is there.
+BPK attaches one file to more than one law, and one archive of many laws to the law of its first entry. `ocr/judge/file_owner.py` compares every file with its law by the number and year printed on its first pages and by BPK's title. The laws come from `data/mapping` of the current directory, and `build-dataset` reads it when the folder is there.
 
 - A number and year is a digit shape with its place, never a word: `3 ... 2022` on one or two lines, with any one word between. A title-like shape is in capitals, fills its line and has the word BPK prints there, which is learned from the titles (`Known.title_word`). A date or a citation is not one.
 - Every reading of page 1 counts (text layer, Indra, the VLM), and pages 2 and 3 only while page 1 prints none. Outcomes: `belongs_here`, `belongs_to_another_law` (with `belongs_to`, the bpk_id, when the law is known), `covers_several_laws` (the titles of this law and of another law that shares the file are printed at the top of pages) and `cannot_tell`.

@@ -27,7 +27,7 @@ from pathlib import Path
 import sys
 import unicodedata
 
-from .vlm_guard import check_page
+from .judge.vlm_guard import check_page
 
 ROOT = next((parent for parent in Path(__file__).resolve().parents if (parent / "pyproject.toml").is_file()), Path.cwd())
 REFERENCES = ROOT / "docs/examples/ocr-eval"

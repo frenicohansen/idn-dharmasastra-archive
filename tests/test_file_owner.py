@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from idn_dharmasastra_archive.ocr import file_owner as owner
+from idn_dharmasastra_archive.ocr.judge import file_owner as owner
 
 
 def law(bpk_id, file_id, title):

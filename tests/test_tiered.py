@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import export as exporter
 from idn_dharmasastra_archive.ocr import tiered as pipeline
+from idn_dharmasastra_archive.ocr.judge.ocr_router import LinearRouter
 from idn_dharmasastra_archive.ocr.record import VLM, iter_records
-from idn_dharmasastra_archive.ocr.router_ml import LinearRouter
 
 NATIVE = "Pasal 1\nDalam peraturan ini yang dimaksud dengan daerah adalah daerah kabupaten."
 FRAGMENTED = "\n".join(["Pen yesu aian pen siu n pok ok sebagaim an a dim ak su d dalam Pasal 2 dit et apk an den gan Kepu t u san"] * 12)

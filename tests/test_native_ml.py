@@ -5,12 +5,12 @@ from importlib.resources import files
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr.native_ml import (
+from idn_dharmasastra_archive.ocr.judge.native import (
     assess_native_page,
     extract_native_features,
     load_packaged_native,
 )
-from idn_dharmasastra_archive.ocr.router_ml import CharNGramLM, LinearRouter
+from idn_dharmasastra_archive.ocr.judge.ocr_router import CharNGramLM, LinearRouter
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "scripts"), *sys.path]):
     import distill_native as distill

@@ -10,7 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr.router_ml import (
+from idn_dharmasastra_archive.ocr.judge.ocr_router import (
     CharNGramLM,
     DualCharLM,
     LinearRouter,

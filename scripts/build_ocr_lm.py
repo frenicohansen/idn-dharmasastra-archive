@@ -2,7 +2,7 @@
 word-attestation table (.npz) for Indra tiny's guarded CTC prefix beam search.
 
 Only born-digital Tier-1 pages verified clean by BOTH low raster coverage
-(``raster_axis_coverage < 0.15``) and ``native_ml.assess_native_page`` (no bad OCR
+(``raster_axis_coverage < 0.15``) and ``judge.native.assess_native_page`` (no bad OCR
 layers, no replacement chars, no split-word layers) are used for training.
 
 All held-out evaluation laws (``docs/examples/unseen-full-page-eval.json`` plus any
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
-from idn_dharmasastra_archive.ocr.native_ml import extract_native_features, load_packaged_native
+from idn_dharmasastra_archive.ocr.judge.native import extract_native_features, load_packaged_native
 from idn_dharmasastra_archive.ocr.record import year_of
 
 BITS = 11

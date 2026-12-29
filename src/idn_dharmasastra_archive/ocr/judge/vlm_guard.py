@@ -16,7 +16,7 @@ from difflib import SequenceMatcher
 from html import unescape
 import re
 
-from .router_ml import DualCharLM, load_packaged_router
+from .ocr_router import DualCharLM, load_packaged_router
 
 REJECT = {"vlm_repetition_loop", "vlm_meta_commentary_or_placeholder", "vlm_length_divergence"}
 

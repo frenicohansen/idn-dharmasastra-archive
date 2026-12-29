@@ -342,7 +342,8 @@ def select(archive, manifest, extra):
 
 def published_tags(path):
     """What the dataset publishes from one record: page doubts and qualities, owner verdicts, build errors."""
-    from idn_dharmasastra_archive.ocr import dataset, file_owner, heading_model
+    from idn_dharmasastra_archive.ocr import dataset, heading_model
+    from idn_dharmasastra_archive.ocr.judge import file_owner
 
     owners = file_owner.Known.load(dataset.MAPPING)
     row = dataset.build_one(path, "", None, owners, model=heading_model.packaged(), in_outline=False)
@@ -576,7 +577,8 @@ def made_title_page(record, bpk_id, mode):
 
     ``before``: the other law's number and year as a title, this law's inside a sentence; ``several``: both as titles;
     ``other``: a third number and year as the only title."""
-    from idn_dharmasastra_archive.ocr import dataset, file_owner
+    from idn_dharmasastra_archive.ocr import dataset
+    from idn_dharmasastra_archive.ocr.judge import file_owner
 
     known = file_owner.Known.load(dataset.MAPPING)
     record = renumbered(record, bpk_id)
