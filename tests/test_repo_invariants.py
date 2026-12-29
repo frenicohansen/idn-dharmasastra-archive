@@ -28,7 +28,7 @@ FLAT_STAGE = {
     "tables": "structure", "dataset_text": "structure",
     "export": "publish", "search": "publish", "dataset": "publish",
     "tiered": "run", "state": "run", "archive_run": "run", "colab_run": "run",
-    "historical_perda": "run", "records_pass": "run",
+    "records_pass": "run",
 }
 STAGE_IMPORTS = {
     "record": {"record"},
