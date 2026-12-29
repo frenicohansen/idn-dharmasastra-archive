@@ -1,31 +1,31 @@
 /Details/159536/kepmen-kkp-no-2-tahun-2021
-/Details/159513/kepmen-kkp-no-69kepmen-kp2020-tahun-2020 invalid-id
-/Details/159531/kepmen-kkp-no-92kepmen-kp2020-tahun-2020 invalid-id
-/Details/159504/kepmen-kkp-no-51kepmen-kp2020-tahun-2020 invalid-id
-/Details/159534/kepmen-kkp-no-94kepmen-kp2020-tahun-2020 invalid-id
-/Details/159521/kepmen-kkp-no-79kepmen-kp2020-tahun-2020 invalid-id
-/Details/159508/kepmen-kkp-no-65kepmen-kp2020-tahun-2020 invalid-id
-/Details/159491/kepmen-kkp-no-6kepmen-kp2020-tahun-2020 invalid-id
-/Details/159509/kepmen-kkp-no-66kepmen-kp2020-tahun-2020 invalid-id
-/Details/159490/kepmen-kkp-no-5kepmen-kp2020-tahun-2020 invalid-id
-/Details/159525/kepmen-kkp-no-89kepmen-kp2020-tahun-2020 invalid-id
+/Details/159513/kepmen-kkp-no-69kepmen-kp2020-tahun-2020
+/Details/159531/kepmen-kkp-no-92kepmen-kp2020-tahun-2020
+/Details/159504/kepmen-kkp-no-51kepmen-kp2020-tahun-2020
+/Details/159534/kepmen-kkp-no-94kepmen-kp2020-tahun-2020
+/Details/159521/kepmen-kkp-no-79kepmen-kp2020-tahun-2020
+/Details/159508/kepmen-kkp-no-65kepmen-kp2020-tahun-2020
+/Details/159491/kepmen-kkp-no-6kepmen-kp2020-tahun-2020
+/Details/159509/kepmen-kkp-no-66kepmen-kp2020-tahun-2020
+/Details/159490/kepmen-kkp-no-5kepmen-kp2020-tahun-2020
+/Details/159525/kepmen-kkp-no-89kepmen-kp2020-tahun-2020
 /Details/159506/kepmen-kkp-no-64kepmen-kp2020-tahun-2020 invalid-id
-/Details/159500/kepmen-kkp-no-45kepmen-kp2020-tahun-2020 invalid-id
-/Details/159519/kepmen-kkp-no-78kepmen-kp2020-tahun-2020 invalid-id
-/Details/159535/kepmen-kkp-no-96kepmen-kp2020-tahun-2020 invalid-id
-/Details/159511/kepmen-kkp-no-67kepmen-kp2020-tahun-2020 invalid-id
-/Details/159522/kepmen-kkp-no-83kepmen-kp2020-tahun-2020 invalid-id
-/Details/159524/kepmen-kkp-no-87kepmen-kp2020-tahun-2020 invalid-id
-/Details/159516/kepmen-kkp-no-76kepmen-kp2020-tahun-2020 invalid-id
-/Details/159517/kepmen-kkp-no-77kepmen-kp2020-tahun-2020 invalid-id
+/Details/159500/kepmen-kkp-no-45kepmen-kp2020-tahun-2020
+/Details/159519/kepmen-kkp-no-78kepmen-kp2020-tahun-2020
+/Details/159535/kepmen-kkp-no-96kepmen-kp2020-tahun-2020
+/Details/159511/kepmen-kkp-no-67kepmen-kp2020-tahun-2020
+/Details/159522/kepmen-kkp-no-83kepmen-kp2020-tahun-2020
+/Details/159524/kepmen-kkp-no-87kepmen-kp2020-tahun-2020
+/Details/159516/kepmen-kkp-no-76kepmen-kp2020-tahun-2020
+/Details/159517/kepmen-kkp-no-77kepmen-kp2020-tahun-2020
 /Details/159492/kepmen-kkp-no-7kepmen-kp2020-tahun-2020 invalid-id
-/Details/159528/kepmen-kkp-no-90kepmen-kp2020-tahun-2020 invalid-id
-/Details/159499/kepmen-kkp-no-21kepmen-kp2020-tahun-2020 invalid-id
-/Details/159512/kepmen-kkp-no-68kepmen-kp2020-tahun-2020 invalid-id
-/Details/159493/kepmen-kkp-no-8kepmen-kp2020-tahun-2020 invalid-id
-/Details/159505/kepmen-kkp-no-58kepmen-kp2020-tahun-2020 invalid-id
-/Details/159502/kepmen-kkp-no-49kepmen-kp2020-tahun-2020 invalid-id
-/Details/159496/kepmen-kkp-no-11kepmen-kp2020-tahun-2020 invalid-id
+/Details/159528/kepmen-kkp-no-90kepmen-kp2020-tahun-2020
+/Details/159499/kepmen-kkp-no-21kepmen-kp2020-tahun-2020
+/Details/159512/kepmen-kkp-no-68kepmen-kp2020-tahun-2020
+/Details/159493/kepmen-kkp-no-8kepmen-kp2020-tahun-2020
+/Details/159505/kepmen-kkp-no-58kepmen-kp2020-tahun-2020
+/Details/159502/kepmen-kkp-no-49kepmen-kp2020-tahun-2020
+/Details/159496/kepmen-kkp-no-11kepmen-kp2020-tahun-2020
 /Details/159497/kepmen-kkp-no-20kepmen-kp2020-tahun-2020 invalid-id
 /Details/159533/kepmen-kkp-no-93kepmen-kp2020-tahun-2020 invalid-id
 /Details/159529/kepmen-kkp-no-91kepmen-kp2020-tahun-2020 invalid-id
@@ -210,4 +210,4 @@
 /Details/160085/kepmen-kkp-no-kep26men2011-tahun-2011 invalid-id
 /Details/165972/kepmen-kkp-no-kep25men2004-tahun-2004 invalid-id
 #complete
-#checked 2026-12-18
+#checked 2026-12-29

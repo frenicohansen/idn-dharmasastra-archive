@@ -55,4 +55,4 @@
 /Details/280570/peraturan-bapeten-no-8-tahun-2018
 /Details/204026/peraturan-bapeten-no-6-tahun-2018
 #complete
-#checked 2026-12-18
+#checked 2026-12-28
