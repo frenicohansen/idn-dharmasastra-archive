@@ -28,8 +28,8 @@ from pathlib import Path
 
 import yaml
 
-from . import indra_worker, office
-from .indra_worker import IndraPool, WorkerError
+from . import guided_reading, indra_worker, office
+from .indra_worker import GUIDED_ENGINE, IndraPool, WorkerError
 from .native_ml import assess_native_page, load_packaged_native
 from .page_facts import image_body
 from .reading_order import restore_order
@@ -114,7 +114,7 @@ def set_view(file_id: str, page: dict) -> None:
     if candidate is None:
         page.update(markdown="", lines=[], blocks=[])
         return
-    if page["selected_engine"] == "indra_tiny":
+    if page["selected_engine"] in ("indra_tiny", GUIDED_ENGINE):
         reading = restore_order(candidate)
         page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
                     blocks=copy.deepcopy(reading["blocks"]))
@@ -178,13 +178,15 @@ def render_page(path: Path, number: int, temp: Path, png: bool) -> Path:
     return stem.with_suffix(".png" if png else ".ppm")
 
 
-def read_warm(pool: IndraPool, path: Path, number: int) -> tuple[dict[int, dict], list[str]]:
+def read_warm(pool: IndraPool, path: Path, number: int,
+              edits_out: dict[int, list] | None = None) -> tuple[dict[int, dict], list[str]]:
     """Render one page and have a warm worker read it. Disk use stays at one page per thread."""
     with tempfile.TemporaryDirectory() as temp:
-        return pool.read({number: render_page(path, number, Path(temp), png=False)})
+        return pool.read({number: render_page(path, number, Path(temp), png=False)}, edits_out=edits_out)
 
 
-def run_indra(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple[dict[int, dict], list[str]]:
+def run_indra(path: Path, numbers: list[int], args: argparse.Namespace,
+              edits_out: dict[int, list] | None = None) -> tuple[dict[int, dict], list[str]]:
     """OCR only the given pages, so Tier 1 pages never reach Indra.
 
     Pages go to the warm workers concurrently, so one page renders while others are read.
@@ -193,8 +195,10 @@ def run_indra(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple
     readings, errors, cold = {}, [], list(numbers)
     pool = args.indra_pool
     if pool is not None and pool.usable:
+        per_page = {number: {} for number in numbers}
         with ThreadPoolExecutor(pool.size) as executor:
-            futures = {number: executor.submit(read_warm, pool, path, number) for number in numbers}
+            futures = {number: executor.submit(read_warm, pool, path, number, per_page[number] if edits_out is not None else None)
+                       for number in numbers}
         cold = []
         for number, future in futures.items():
             try:
@@ -211,6 +215,8 @@ def run_indra(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple
                     errors.append(f"Indra page {reading_number} {problem}")
                 else:
                     readings[reading_number] = reading
+            if edits_out is not None:
+                edits_out.update(per_page[number])
     if cold:
         readings_cold, problems = run_indra_cli(path, cold, args)
         readings.update(readings_cold)
@@ -277,9 +283,13 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
         else:
             ocr.append(number)
         pages.append(page)
-    readings, errors = run_indra(path, ocr, args) if ocr else ({}, [])
+    lm_sha256 = getattr(args, "lm_sha256", None) if getattr(args, "lm_model", None) is not None else None
+    edits: dict[int, list] = {}
+    readings, errors = run_indra(path, ocr, args, edits if lm_sha256 else None) if ocr else ({}, [])
     for number, reading in readings.items():
         pages[number - 1]["candidates"]["indra_tiny"] = reading
+    if lm_sha256:
+        errors += guided_reading.attach(pages, edits, lm_sha256, file.get("id"), file.get("bpk_detail_url"))
     furniture = ocr_furniture(pages, model)
     for page in pages:
         if page["page"] in ocr:
@@ -470,11 +480,23 @@ def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
             incomplete |= hit[0] == "incomplete"
 
         # Warm workers need uv to supply Indra. A custom --indra executable or a missing uv keeps the CLI.
+        lm_model = getattr(args, "lm_model", None)
+        if lm_model is not None:
+            if args.indra or not shutil.which("uv"):
+                parser.error("--lm-model needs the warm workers: uv, and no --indra")
+            try:
+                args.lm_sha256 = indra_worker.verify_lm_file(lm_model, args.lm_sha256)
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
         args.indra_pool = None
         if todo and not args.indra and shutil.which("uv"):
-            args.indra_pool = IndraPool(
-                ["uv", "run", "--no-project", "--with", f"indra-ocr=={INDRA_VERSION}", "python",
-                 str(Path(indra_worker.__file__)), "--threads", str(args.cores)], args.workers, args.timeout)
+            worker_cmd = [
+                "uv", "run", "--no-project", "--with", f"indra-ocr=={INDRA_VERSION}", "python",
+                str(Path(indra_worker.__file__)), "--threads", str(args.cores),
+            ]
+            if lm_model is not None:
+                worker_cmd += ["--lm-model", str(lm_model.resolve()), "--lm-sha256", args.lm_sha256]
+            args.indra_pool = IndraPool(worker_cmd, args.workers, args.timeout)
         try:
             with ThreadPoolExecutor(args.workers) as pool:
                 futures = [pool.submit(convert_group, header, entries, args, model) for header, entries in todo]
@@ -687,6 +709,8 @@ def main(argv: list[str] | None = None) -> int:
                      help="regulations converted at once, each with its own warm Indra worker")
     run.add_argument("--timeout", type=int, default=1800, help="Indra time limit per PDF in seconds")
     run.add_argument("--indra", help="Indra executable, defaults to indra-ocr or pinned uvx")
+    run.add_argument("--lm-model", type=Path, help="optional no-pickle .npz LM for guarded indra_tiny_lm candidate")
+    run.add_argument("--lm-sha256", help="optional pinned SHA-256 for --lm-model")
     run.add_argument("--export-tier3-bundle", type=Path)
     run.add_argument("--max-tier3-bundle-pages", type=int)
     run.add_argument("--jenis", action="append", help="bundle only this jenis or regional base, repeatable")
