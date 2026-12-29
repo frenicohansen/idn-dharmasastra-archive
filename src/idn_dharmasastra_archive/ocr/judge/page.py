@@ -8,6 +8,7 @@ from collections import Counter
 from ..read import office
 from ..read.page_facts import KEY
 from ..record import INDRA, POPPLER, VLM, year_of
+from .digital_text import cross_source_quality
 from .native import RASTER_THRESHOLD, native_quality
 from .ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
 
@@ -73,7 +74,7 @@ def needs_indra(page: dict, year: int) -> bool:
 
 def reroute_page(page: dict, year: int, model: tuple[DualCharLM, Router], furniture: dict[int, set[int]]) -> bool:
     """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
-    quality = native_page(page, year)
+    quality = native_page(page, year) or cross_source_quality(page, image_body=image_body(page))
     if quality is not None:
         page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=quality)
         return True

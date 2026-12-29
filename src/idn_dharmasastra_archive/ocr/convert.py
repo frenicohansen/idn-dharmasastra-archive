@@ -13,6 +13,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from .judge.digital_text import cross_source_quality
 from .judge.native import RASTER_THRESHOLD, native_quality
 from .judge.ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
 from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file
@@ -93,7 +94,10 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
             if INDRA not in page["candidates"]:
                 page.update(tier=2, selected_engine=None, status="failed", quality=None)
                 continue
-            route_ocr(page, year, model, furniture)
+            if (proved := cross_source_quality(page, image_body=image_body(page))) is not None:
+                page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=proved)
+            else:
+                route_ocr(page, year, model, furniture)
     file.update(page_count=count, pages=pages, status="processed")
     if errors:
         file["errors"] = errors
@@ -282,7 +286,10 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
         if added:
             year, furniture = year_of(file["id"]), ocr_furniture(file["pages"], model)
             for page in added:
-                route_ocr(page, year, model, furniture)
+                if (proved := cross_source_quality(page, image_body=image_body(page))) is not None:
+                    page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=proved)
+                else:
+                    route_ocr(page, year, model, furniture)
                 set_view(file["id"], page)
             edits = {page["page"]: got["guided"][page["page"]] for page in added if page["page"] in got["guided"]}
             if lm_sha256 and edits:
