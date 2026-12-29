@@ -1643,12 +1643,15 @@
     "lm": "indra_id_law_lm.npz",
     "files": {
       "indra_id_law_lm.npz": "76451ea32a30454c1606e228d5e1151efd3d5b1ee12b89be2eabbdef5b5c2931",
+      "keputusan-presiden-keppres_132_1964.pdf": "f39c339dd06eccf375bd9c0ad5b307d8c3e3b696008b731c13e343cc1a5e6696",
+      "keputusan-presiden-keppres_132_1964.yaml": "fca5b74ac98530514ce5b54d983c8d039aacf149f7e11e4325b3edaafd0aaf7b",
       "perda-kab-magelang_10_1986.pdf": "b69c35f6c26893a88b213c8809349cfedcdd836d81012eea164b64a5a134fc9e",
       "perda-kab-magelang_10_1986.yaml": "2c7a545bb99f85246fc434bb8ba963808703ff51b13c0603ad26cf88a6735967",
       "perda-prov-kalimantan-tengah_2_2000.pdf": "e3ef933d0eaae92ad07a4f5800edca3bc64d505b8ecf3148d9179c66853c35d7",
       "perda-prov-kalimantan-tengah_2_2000.yaml": "c5848e52ccef620c12517cca79d870cbe59606ddaa69ee436449a7b85f5b5ae6",
       "uu_14_2011.pdf": "470a6ad34ff81a4da4dea670aa07db3e0b2e271aed814b9ed61611706e17a1aa",
       "uu_14_2011.yaml": "05ed0fefd815f064fb5e83e0400bf7a14ae1c0ed5037c7a7374b74b80604dbdd"
-    }
+    },
+    "early": "keputusan-presiden-keppres_132_1964"
   }
 }

@@ -59,8 +59,9 @@ REASONS = ("no_reading", "another_law_printed_before_this_one", "number_and_year
 ROUTES = ("accept_native", "accept_local_ocr", "escalate_hard_page", "review_office")
 GROUPS = {"routing": ("routing",), "export": ("export", "search"), "dataset": ("dataset", "outline"),
           "merging": ("merging",), "apply": ("apply",), "evaluation": ("evaluation",), "plan": ("plan", "status"),
-          "ocr-local": ("ocr-local",), "ocr-guided": ("ocr-guided",), "ocr-pass": ("ocr-pass",)}
-OCR = {"ocr-local", "ocr-guided", "ocr-pass"}   # the slow groups, which read PDFs with Indra, run only with --with-ocr
+          "ocr-local": ("ocr-local",), "ocr-guided": ("ocr-guided",), "ocr-pass": ("ocr-pass",),
+          "ocr-mixed": ("ocr-mixed",)}
+OCR = {"ocr-local", "ocr-guided", "ocr-pass", "ocr-mixed"}   # the slow groups, which read PDFs with Indra, run only with --with-ocr
 DEFAULT = set(GROUPS) - OCR
 TARGETS = {
     "tier1_only", "mixed_1_2_queued", "escalate_hard_page",
@@ -883,6 +884,25 @@ def converted(out):
             **ledger(out / "state.sqlite", "regulations", "tier3_queue")}
 
 
+def freeze_early(archive, manifest, path):
+    """Add a PDF of a law before 1986 (the mixed reader's) to the frozen OCR inputs, beside the others."""
+    listing = load(manifest)
+    target = archive / ".work/same-output/ocr"
+    if path.stem in {case["file_id"] for case in load(HELD)["cases"]}:
+        raise ValueError(f"{path.stem} is one of the held-out pages")
+    mapping, = ROOT.glob(f"data/mapping/*/*/{path.stem}.yaml")
+    data = path.read_bytes()
+    if f"sha256: {digest(data)}" not in mapping.read_text(encoding="utf-8"):
+        raise ValueError(f"{path} is not the original that {mapping} names")
+    for name, content in ((path.name, data), (mapping.name, mapping.read_bytes())):
+        (target / name).write_bytes(content)
+        listing["ocr"]["files"][name] = digest(content)
+    listing["ocr"]["files"] = dict(sorted(listing["ocr"]["files"].items()))
+    listing["ocr"]["early"] = path.stem
+    dump(manifest, listing)
+    print(f"Added {path.stem} to the frozen OCR inputs")
+
+
 def readers(work, frozen, listing, name):
     """The frozen PDFs, mappings and model of ``--with-ocr`` copied under ``work / name``: the mapping files of
     the three PDFs, the options of the guided reading and the common ones of ``tiered-laws local``."""
@@ -957,6 +977,22 @@ def reading_pass(work, frozen, listing, inputs):
     return {"ocr-pass": {**converted(scan / "corpus"), **{f"gpu {name}": members for name, members in renders.items()}}}
 
 
+def reading_mixed(work, frozen, listing, inputs):
+    """``tiered-laws local`` with the guided reading on the early law, then ``records-pass --mixed``: the page of a law
+    before 1986 that Indra read gets its mixed reading, settled by the second reader."""
+    scratch, _, lm_options, common = readers(work, frozen, listing, "ocr-mixed")
+    model = inputs / "second-reader.onnx"
+    if not model.exists():
+        raise ValueError("the mixed reading needs the second reader's model among the inputs")
+    scan = scratch / "pass"
+    run("tiered-laws", "local", scratch / "mapping" / f"{listing['ocr']['early']}.yaml", "--out", scan / "corpus", *common,
+        *lm_options)
+    run("tiered-laws", "status", scan / "corpus", "--json")
+    run("records-pass", "--scan", scan, "--work", scratch / "work", "--source-cache", scratch / "cache", *lm_options,
+        "--second-model", model, "--mixed")
+    return {"ocr-mixed": converted(scan / "corpus")}
+
+
 def evaluation(inputs):
     args = [flag for kind in EVALUATION for flag in (
         f"--{kind}", inputs / kind if kind.startswith("tables") else next((inputs / kind).iterdir()))]
@@ -998,6 +1034,7 @@ def snapshot(out, frozen, manifest, scratch, only=None, with_ocr=False):
                 ("ocr-local", reading_local, (work, frozen, listing, inputs)),
                 ("ocr-guided", reading_guided, (work, frozen, listing, inputs)),
                 ("ocr-pass", reading_pass, (work, frozen, listing, inputs)),
+                ("ocr-mixed", reading_mixed, (work, frozen, listing, inputs)),
                 ("export", export_search, (work, source)), ("dataset", dataset, (work, source, listing)),
                 ("routing", routing, (work, source)), ("merging", merging, (work, source)),
                 ("apply", applying, (source, listing)), ("evaluation", evaluation, (inputs,)),
@@ -1064,14 +1101,17 @@ def main():
     make.add_argument("out", type=Path)
     make.add_argument("--only", help=f"comma-separated outputs to capture, from {', '.join(GROUPS)}")
     make.add_argument("--with-ocr", action="store_true",
-                      help="also run the readers on three frozen PDFs (slow): tiered-laws local, with and without the "
-                           "guided reading, and records-pass with the second reader and the language model")
+                      help="also run the readers on the frozen PDFs (slow): tiered-laws local, with and without the "
+                           "guided reading, and records-pass with the second reader and the language model, "
+                           "and with the mixed reader on a law before 1986")
     pdfs = commands.add_parser("ocr-inputs", help="freeze the PDFs, their mappings and the guided model of --with-ocr")
     pdfs.add_argument("native", type=Path, help="a born-digital PDF with a table")
     pdfs.add_argument("scan", type=Path, help="a scanned PDF")
     pdfs.add_argument("reread", type=Path, help="a PDF with a page that Tier 2 accepts and that has numbers")
     pdfs.add_argument("lm", type=Path, help="the guided reading's model (.npz)")
     pdfs.add_argument("--lm-sha256", required=True)
+    early = commands.add_parser("ocr-early", help="add a PDF of a law before 1986 to the frozen inputs of --with-ocr")
+    early.add_argument("early", type=Path, help="a scanned law before 1986 that Tier 2 reads as Indonesian")
     more = commands.add_parser("add", help="freeze more stored records and list what they cover")
     more.add_argument("records", type=Path, nargs="*")
     make_one = commands.add_parser("make", help="freeze a record made from a frozen one by a recipe")
@@ -1095,6 +1135,8 @@ def main():
                                                 lambda item: item.split("=", 1), args.arg)}}, args.bpk_id)])
     elif args.command == "ocr-inputs":
         freeze_ocr(args.archive.resolve(), args.manifest, args.native, args.scan, args.reread, args.lm, args.lm_sha256)
+    elif args.command == "ocr-early":
+        freeze_early(args.archive.resolve(), args.manifest, args.early)
     elif args.command == "select":
         select(args.archive.resolve(), args.manifest, args.records_from)
     else:
