@@ -193,7 +193,7 @@ class RunIndraTests(unittest.TestCase):
         class Pool:
             size, usable = 1, True
 
-            def read(self, images):
+            def read(self, images, edits_out=None):
                 (number,) = images
                 return ({number: good} if number == 1 else {number: {"markdown": "m", "lines": 5, "blocks": []}}), []
 
@@ -206,7 +206,7 @@ class RunIndraTests(unittest.TestCase):
         class Pool:
             size, usable = 1, True
 
-            def read(self, images):
+            def read(self, images, edits_out=None):
                 raise WorkerError("worker stopped")
 
         (readings, _), cli = self.run_with(Pool(), ({1: "cli1", 2: "cli2"}, []))

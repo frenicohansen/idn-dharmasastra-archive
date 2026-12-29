@@ -48,10 +48,10 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from . import colab_run, orientation, page_facts, second_reader
+from . import colab_run, guided_reading, orientation, page_facts, second_reader
 from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
                           write_atomic)
-from .indra_worker import gray_like_png, read_page
+from .indra_worker import GuidedLM, gray_like_png, read_page, verify_lm_file
 from .router_ml import load_packaged_router
 from .ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
 from .sources import INDRA_VERSION, capture, invalid_page, pdf_page_count, write_record, year_of
@@ -63,7 +63,8 @@ from .tiered import VLM, needs_indra, ocr_furniture, queue_entry, render_page, r
 INDRA = "indra_tiny"
 KEY = page_facts.KEY
 GPU_PAGE_BYTES = 600_000   # one 300 DPI PNG, to size shards and to keep a lane's result under its limit
-EXIT_MODEL = 3            # the second-reading model is not what is pinned
+EXIT_MODEL = 3            # the second-reading or the language model is not what is pinned
+LM_NAME = "indra_id_law_lm.npz"   # the language model of the guided reading, under models/ beside the code of a lane
 LANE_RESULT_BYTES = 2**30
 CHUNK_PAGES = 20           # pages one reader task handles with one Poppler call each for text and render
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -143,7 +144,7 @@ def plan_path(path: str) -> tuple[int, str, dict | None]:
 
 
 def empty_outcome() -> dict:
-    return {"indra": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {}, "turn": {},
+    return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {}, "turn": {},
             "poppler": None, "errors": []}
 
 
@@ -166,6 +167,7 @@ def merge_outcome(total: dict, new: dict) -> dict:
     for file_id, got in new.items():
         have = total.setdefault(file_id, empty_outcome())
         have["indra"].update(got["indra"])
+        have["guided"].update(got["guided"])
         have["ruled"].update(got["ruled"])
         have["facts"].update(got["facts"])
         have["second"].update(got["second"])
@@ -190,6 +192,8 @@ def check_outcome(work: dict, outcome: dict) -> None:
         if (not set(got["facts"]) <= set(item["facts"]) or not set(got["indra"]) <= asked
                 or not set(got["ruled"]) <= asked | set(item["tables"])):
             raise ValueError(f"{file_id}: results for pages that were not planned")
+        if not set(got["guided"]) <= set(got["indra"]) or not all(isinstance(e, list) for e in got["guided"].values()):
+            raise ValueError(f"{file_id}: guided edits for pages without a new Indra reading")
         if not set(got["second"]) <= set(item["second"]) | asked:
             raise ValueError(f"{file_id}: second readings for pages that were not planned")
         if not set(got["orientation"]) <= set().union(*(item[job] for job in JOBS)) | asked:
@@ -217,6 +221,7 @@ def check_outcome(work: dict, outcome: dict) -> None:
 
 def outcome_to_json(outcome: dict) -> dict:
     return {file_id: {"indra": {str(n): v for n, v in got["indra"].items()},
+                      "guided": {str(n): v for n, v in got["guided"].items()},
                       "ruled": {str(n): v for n, v in got["ruled"].items()},
                       "facts": {str(n): v for n, v in got["facts"].items()},
                       "second": {str(n): v for n, v in got["second"].items()},
@@ -228,6 +233,7 @@ def outcome_to_json(outcome: dict) -> dict:
 def outcome_from_json(data: object) -> dict:
     try:
         result = {file_id: {"indra": {int(n): v for n, v in got["indra"].items()},
+                            "guided": {int(n): v for n, v in got.get("guided", {}).items()},
                             "ruled": {int(n): v for n, v in got["ruled"].items()},
                             "facts": {int(n): v for n, v in got["facts"].items()},
                             "second": {int(n): v for n, v in got.get("second", {}).items()},
@@ -242,7 +248,7 @@ def outcome_from_json(data: object) -> dict:
         raise ValueError(f"unreadable outcome: {exc!r}") from None
 
 
-def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tuple[dict, dict]]]:
+def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = None) -> tuple[Counter, list[tuple[dict, dict]]]:
     """Add what ``outcome`` delivered to ``record`` in place.
 
     Facts go under their own key on the page. Indra readings go to pages that had none and those pages are routed
@@ -250,7 +256,8 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
     every page the ruled reader looked at is noted in ``ruled_tables``, so that "none found" differs from "not
     run". An orientation goes beside the Indra reading it describes and is kept once. Returns the counts and the
     ``(file, page, turn)`` of every rendered page that is queued for Tier 3, ``turn`` being the degrees its image was
-    turned upright (0 when it was not)."""
+    turned upright (0 when it was not). With ``lm_sha256`` the guided edits of the new Indra readings become their
+    ``indra_tiny_lm`` candidates."""
     stats, queued = Counter(), []
     for file in record["files"]:
         got = outcome.get(file["id"])
@@ -273,6 +280,11 @@ def apply_outcome(record: dict, outcome: dict, model) -> tuple[Counter, list[tup
             for page in added:
                 route_ocr(page, year, model, furniture)
                 set_view(file["id"], page)
+            edits = {page["page"]: got["guided"][page["page"]] for page in added if page["page"] in got["guided"]}
+            if lm_sha256 and edits:
+                if problems := guided_reading.attach(file["pages"], edits, lm_sha256, file["id"], file.get("bpk_detail_url")):
+                    raise ValueError(f"{file['id']}: {problems[0]}")
+                stats["guided_pages"] += len(edits)
             file["outline"] = attach_legal_structure(file["pages"])
             file["table_links"] = attach_tables(file["pages"])
             stats["indra_pages"] += len(added)
@@ -336,6 +348,15 @@ def second_engine(model: str) -> second_reader.SecondReader:
     if "second" not in _engines:
         _engines["second"] = second_reader.SecondReader(Path(model), threads=2)
     return _engines["second"]
+
+
+def lm_engine(task: dict) -> GuidedLM | None:
+    """The language model of the guided reading, loaded once per process, or None when the run has none."""
+    if not task["lm_model"]:
+        return None
+    if "lm" not in _engines:
+        _engines["lm"] = GuidedLM(Path(task["lm_model"]), engines()["read"].ocr.vocab, expected_sha256=task["lm_sha256"])
+    return _engines["lm"]
 
 
 def cpu() -> float:
@@ -451,11 +472,13 @@ def read_chunk(task: dict) -> dict:
                 def read_indra(gray, rotation=None):
                     begun = cpu()
                     turn = {}
-                    found = read_page(engines()["read"], gray, turn, rotation=rotation)
+                    lm, edits = lm_engine(task), []
+                    found = read_page(engines()["read"], gray, turn, rotation=rotation, lm_model=lm,
+                                      edits_out=edits if lm else None)
                     seconds["indra"] += cpu() - begun
                     if problem := invalid_page(found):
                         raise ValueError(f"Indra reading {problem}")
-                    return found, {**turn, "by": "indra"}
+                    return found, {**turn, "by": "indra"}, edits if lm else None
 
                 def read_second(gray, lines):
                     """The second reading of the lines of an Indra reading, kept apart: its failure costs nothing else."""
@@ -486,8 +509,10 @@ def read_chunk(task: dict) -> dict:
                 if job["indra"] or job["second"] or job["orient"] or reading is not None:
                     gray300 = render300()
                 if job["indra"]:
-                    reading, turn = read_indra(gray300)
+                    reading, turn, edits = read_indra(gray300)
                     result.update(indra=reading, orientation=turn)
+                    if edits is not None:
+                        result["guided"] = edits
                 elif job["second"]:
                     read_second(gray300, job["lines"])
                 if job["orient"] and not job["indra"] and job["lines"]:   # a reading made before orientations were kept
@@ -507,14 +532,16 @@ def read_chunk(task: dict) -> dict:
                     if job["flag"] and reading is None and page_facts.image_body({KEY: facts}):
                         seconds["flagged_pages"] += 1
                         gray300 = render300()
-                        reading, turn = read_indra(gray300)
+                        reading, turn, edits = read_indra(gray300)
                         result.update(indra=reading, orientation=turn)
+                        if edits is not None:
+                            result["guided"] = edits
                         facts = facts_of(pdf_frame_boxes(line_boxes(reading), turn["rotation"], gray300.shape))
                     if ("indra" in result and not turn["rotation"] and page_facts.image_body_remaining({KEY: facts})
                             and ruled_strip(facts, gray300.shape)):
                         for degrees in (90, 270):
                             try:
-                                alternative, direction = read_indra(gray300, rotation=degrees)
+                                alternative, direction, alternative_edits = read_indra(gray300, rotation=degrees)
                             except ValueError:
                                 continue
                             if not has_table(alternative) or reading_strength(alternative) <= reading_strength(reading):
@@ -523,6 +550,8 @@ def read_chunk(task: dict) -> dict:
                             if revised["ink_out"] < facts["ink_out"]:
                                 reading, turn, facts = alternative, direction, revised
                                 result.update(indra=reading, orientation=turn)
+                                if alternative_edits is not None:
+                                    result["guided"] = alternative_edits
                     result["facts"] = facts
                 if "indra" in result:
                     frame = np.ascontiguousarray(np.rot90(gray300, -turn["rotation"] // 90))
@@ -535,7 +564,7 @@ def read_chunk(task: dict) -> dict:
                                                        reading["markdown"], reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                for key in ("indra", "facts", "ruled", "second", "orientation"):
+                for key in ("indra", "guided", "facts", "ruled", "second", "orientation"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             if job["gpu"]:
@@ -576,7 +605,8 @@ def read_spec(spec: dict) -> dict[int, dict]:
             for start in range(0, len(numbers), CHUNK_PAGES):
                 chunk = numbers[start:start + CHUNK_PAGES]
                 tasks.append({"pdf": str(pdf), "file_id": file_id, "pages_dir": str(pages),
-                              "second_model": spec.get("second_model"),
+                              "second_model": spec.get("second_model"), "lm_model": spec.get("lm_model"),
+                              "lm_sha256": spec.get("lm_sha256"),
                               "pages": [{**item["pages"][str(n)], "page": n} for n in chunk],
                               "sizes": {str(n): sizes[n] for n in chunk if n in sizes}})
                 owners.append((bpk_id, file_id))
@@ -590,7 +620,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "ruled", "facts", "second", "orientation"):
+                for key in ("indra", "guided", "ruled", "facts", "second", "orientation"):
                     if key in one:
                         got[key][number] = one[key]
                 if one.get("png"):
@@ -618,9 +648,11 @@ class Pass(Run):
     """``Run`` over the regulations that have work. Subclasses decide what happens to an outcome."""
 
     def __init__(self, repo: Path, root: Path, work: Path, scan: Path, *, gpu: set[str] = frozenset(),
-                 source_cache: Path | None = None, second_model: Path | None = None, **options):
+                 source_cache: Path | None = None, second_model: Path | None = None, lm_model: Path | None = None,
+                 lm_sha256: str | None = None, **options):
         super().__init__(repo, root, work, scan, **options)
         self.gpu, self.source_cache, self.second_model = gpu, source_cache, second_model
+        self.lm_model, self.lm_sha256 = lm_model, lm_sha256
         self.works: dict[int, dict] = {}
         self.finished: set[int] = set()
         self.directories: dict[str, Path] = {}
@@ -734,7 +766,8 @@ class Pass(Run):
                           for reg in members for item in groups[reg.bpk_id].values())
             self.fetched += fetched
             spec = {"workers": self.workers, "out": str(out), "regulations": {},
-                    "second_model": None if self.second_model is None else str(self.second_model)}
+                    "second_model": None if self.second_model is None else str(self.second_model),
+                    "lm_model": None if self.lm_model is None else str(self.lm_model), "lm_sha256": self.lm_sha256}
             for reg in members:
                 info = self.page_info(reg, groups[reg.bpk_id])
                 spec["regulations"][reg.bpk_id] = {
@@ -847,7 +880,7 @@ class LocalPass(Pass):
                 try:
                     check_outcome(self.works[reg.bpk_id], outcome)
                     record = json.loads((self.scan / reg.path).read_text(encoding="utf-8"))
-                    counts, queued = apply_outcome(record, outcome, self.model)
+                    counts, queued = apply_outcome(record, outcome, self.model, self.lm_sha256)
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     failed[reg.bpk_id] = f"outcome not applied: {exc}"
                     outcomes.pop(reg.bpk_id)
@@ -989,7 +1022,10 @@ def read_pass_result(path: Path, wanted: dict[int, dict], pages: Path) -> tuple[
 class PassLane(colab_run.Lane):
     """A lane that sends the plan for a unit instead of mapping files and takes readings back."""
 
-    command = UNIT
+    @property
+    def command(self) -> str:
+        sha = self.driver.run.lm_sha256
+        return UNIT.rstrip("\n") + f" --lm-sha256 {sha}\n" if sha else UNIT
 
     def prepare(self, unit: list[Regulation]) -> dict[int, dict]:
         return {reg.bpk_id: self.driver.run.works[reg.bpk_id] for reg in unit}
@@ -1025,7 +1061,7 @@ class PassLane(colab_run.Lane):
                 + counts["second_pages"])
 
 
-def remote(unit_file: Path, result: Path, scratch: Path) -> int:
+def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None = None) -> int:
     """The session side of a unit: read it with ``UnitPass`` and pack outcomes, renders and failures into ``result``."""
     items = json.loads(unit_file.read_text())
     members = [Regulation(**item["reg"]) for item in items]
@@ -1039,10 +1075,17 @@ def remote(unit_file: Path, result: Path, scratch: Path) -> int:
             return EXIT_MODEL
     else:
         second_model = None
+    lm_model = unit_file.parent / "models" / LM_NAME if lm_sha256 else None   # sent with the code, see main
+    if lm_model:
+        try:
+            verify_lm_file(lm_model, lm_sha256)
+        except (OSError, ValueError) as exc:
+            log(f"the language model is missing or wrong in this session: {exc}")
+            return EXIT_MODEL
     shutil.rmtree(scratch, ignore_errors=True)
     runner = UnitPass(unit_file.parent, scratch / "out", scratch / "work", scratch / "out",
                       units={item["reg"]["bpk_id"]: item for item in items}, workers=colab_run.REMOTE_WORKERS,
-                      shard=colab_run.UNIT_REGULATIONS, second_model=second_model)
+                      shard=colab_run.UNIT_REGULATIONS, second_model=second_model, lm_model=lm_model, lm_sha256=lm_sha256)
     runner.works = {item["reg"]["bpk_id"]: item["work"] for item in items}
     try:
         runner.convert_batch(scratch / "out", members)
@@ -1115,6 +1158,9 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
     parser.add_argument("--work", type=Path, help="scratch directory, default /tmp/dharmasastra-triage/records-pass")
     parser.add_argument("--second-model", type=Path,
                         help=f"the second reader's ONNX model, default <scan>/models/{second_reader.MODEL_NAME}")
+    parser.add_argument("--lm-model", type=Path, help="the language model of the guided reading (.npz): read pages get an "
+                                                      "indra_tiny_lm candidate. Needs --lm-sha256")
+    parser.add_argument("--lm-sha256", help="the pinned SHA-256 of --lm-model, also sent to the Colab sessions")
     parser.add_argument("--no-second-reading", action="store_true", help="leave the second reading of numbers out")
     parser.add_argument("--read", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--remote", type=Path, help=argparse.SUPPRESS)
@@ -1123,7 +1169,7 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
     if args.read:
         return read_main(args.read)
     if args.remote:
-        return remote(args.remote, args.result, Path("/content/scratch"))
+        return remote(args.remote, args.result, Path("/content/scratch"), args.lm_sha256)
     if not 0 <= args.lanes <= 5:
         parser.error("--lanes must be 0 to 5")
     repo = Path.cwd()
@@ -1138,6 +1184,13 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
         except (OSError, ValueError) as exc:
             parser.exit(EXIT_MODEL, f"second-reading model: {exc}\nPass --second-model PATH to the pinned file, or "
                                     f"--no-second-reading.\n")
+    if bool(args.lm_model) != bool(args.lm_sha256):
+        parser.error("--lm-model and --lm-sha256 go together")
+    if args.lm_model:
+        try:
+            verify_lm_file(args.lm_model, args.lm_sha256)
+        except (OSError, ValueError) as exc:
+            parser.exit(EXIT_MODEL, f"language model: {exc}\n")
     root = scan / "records-pass"
     work = args.work or Path("/tmp/dharmasastra-triage/records-pass")
     root.mkdir(parents=True, exist_ok=True)
@@ -1151,7 +1204,8 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             stack.enter_context(lock(archive / ".writer.lock", "archive_run holds the writer lock"))
             stack.enter_context(lock(archive / ".colab.lock", "The Colab driver holds the lock"))
         run = LocalPass(repo, root, work, scan, gpu=gpu, limit=args.limit, source_cache=args.source_cache, workers=4,
-                        second_model=second_model)
+                        second_model=second_model, lm_model=args.lm_model and args.lm_model.resolve(),
+                        lm_sha256=args.lm_sha256)
         stack.callback(run.db.close)
         if args.retry:
             run.db.execute("DELETE FROM failures")
@@ -1177,7 +1231,10 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             if args.lanes:
                 work.mkdir(parents=True, exist_ok=True)
                 bundle = work / "code.tgz"
-                colab_run.build_code_bundle(repo, bundle, {f"models/{second_reader.MODEL_NAME}": second_model} if second_model else None)
+                extra = {f"models/{second_reader.MODEL_NAME}": second_model} if second_model else {}
+                if args.lm_model:
+                    extra[f"models/{LM_NAME}"] = args.lm_model
+                colab_run.build_code_bundle(repo, bundle, extra or None)
                 driver = colab_run.Driver(run, colab or colab_run.Colab(), bundle, args.lanes, lane=PassLane)
                 signal.signal(signal.SIGTERM, lambda *_: driver.request_stop())
                 signal.signal(signal.SIGINT, lambda *_: driver.request_stop())
