@@ -45,11 +45,11 @@
 /Details/260626/peraturan-bi-no-3
 /Details/260619/peraturan-bi-no-2
 /Details/260610/peraturan-bi-no-1
-/Details/220290/peraturan-bi-no-249pbi2022 invalid-id
-/Details/220274/peraturan-bi-no-243pbi2022 invalid-id
-/Details/220279/peraturan-bi-no-245pbi2022 invalid-id
-/Details/220269/peraturan-bi-no-241pbi2022 invalid-id
-/Details/220293/peraturan-bi-no-2410pbi2022 invalid-id
+/Details/220290/peraturan-bi-no-249pbi2022
+/Details/220274/peraturan-bi-no-243pbi2022
+/Details/220279/peraturan-bi-no-245pbi2022
+/Details/220269/peraturan-bi-no-241pbi2022
+/Details/220293/peraturan-bi-no-2410pbi2022
 /Details/220285/peraturan-bi-no-247pbi2022 invalid-id
 /Details/220295/peraturan-bi-no-2411pbi2022 invalid-id
 /Details/220319/peraturan-bi-no-2413pbi2022 invalid-id

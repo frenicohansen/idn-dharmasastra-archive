@@ -914,7 +914,7 @@
 /Details/129266/permendag-no-13m-dagper32013-tahun-2013
 /Details/129326/permendag-no-68m-dagper112013-tahun-2013
 /Details/129324/permendag-no-65m-dagper102013-tahun-2013
-/Details/129289/permendag-no-37m-dagper72013-tahun-2013 invalid-id
+/Details/129289/permendag-no-37m-dagper72013-tahun-2013
 /Details/129296/permendag-no-47m-dagper82013-tahun-2013
 /Details/129282/permendag-no-29m-dagper62013-tahun-2013
 /Details/129292/permendag-no-43m-dagper82013-tahun-2013
@@ -941,80 +941,80 @@
 /Details/129309/permendag-no-51m-dagper92013-tahun-2013
 /Details/129286/permendag-no-33m-dagper72013-tahun-2013
 /Details/173097/permendag-no-42m-dagper82013-tahun-2013
-/Details/129294/permendag-no-45m-dagper82013-tahun-2013 invalid-id
-/Details/129329/permendag-no-70m-dagper122013-tahun-2013 invalid-id
-/Details/129277/permendag-no-24m-dagper52013-tahun-2013 invalid-id
-/Details/129287/permendag-no-34m-dagper72013-tahun-2013 invalid-id
-/Details/129256/permendag-no-01m-dagper12013-tahun-2013 invalid-id
-/Details/129330/permendag-no-72m-dagper122013-tahun-2013 invalid-id
-/Details/129341/permendag-no-84m-dagper122013-tahun-2013 invalid-id
-/Details/129271/permendag-no-20m-dagper52015-tahun-2013 invalid-id
-/Details/129261/permendag-no-07m-dagper22013-tahun-2013 invalid-id
-/Details/129278/permendag-no-25m-dagper62013-tahun-2013 invalid-id
-/Details/129275/permendag-no-23m-dagper52013-tahun-2013 invalid-id
-/Details/129336/permendag-no-77m-dagper122013-tahun-2013 invalid-id
-/Details/129335/permendag-no-75m-dagper122013-tahun-2013 invalid-id
-/Details/129328/permendag-no-69m-dagper112013-tahun-2013 invalid-id
-/Details/129293/permendag-no-44m-dagper82013-tahun-2013 invalid-id
-/Details/129272/permendag-no-21m-dagper52013-tahun-2013 invalid-id
-/Details/129334/permendag-no-74m-dagper122013-tahun-2013 invalid-id
-/Details/129281/permendag-no-28m-dagper62013-tahun-2013 invalid-id
-/Details/129388/permendag-no-71m-dagper112012-tahun-2012 invalid-id
-/Details/129386/permendag-no-68m-dagper102012-tahun-2012 invalid-id
-/Details/129393/permendag-no-77m-dagper122012-tahun-2012 invalid-id
-/Details/129444/permendag-no-44m-dagper72012-tahun-2012 invalid-id
-/Details/129391/permendag-no-74m-dagper122012-tahun-2012 invalid-id
-/Details/129370/permendag-no-30m-dagper52012-tahun-2012 invalid-id
-/Details/129368/permendag-no-12m-dagper32012-tahun-2012 invalid-id
-/Details/129373/permendag-no-50m-dagper72012-tahun-2012 invalid-id
-/Details/129442/permendag-no-08m-dagper22012-tahun-2012 invalid-id
-/Details/129369/permendag-no-29m-dagper52012-tahun-2012 invalid-id
-/Details/129385/permendag-no-64m-dagper102012-tahun-2012 invalid-id
-/Details/129374/permendag-no-53m-dagper82012-tahun-2012 invalid-id
-/Details/129398/permendag-no-82m-dagper122012-tahun-2012 invalid-id
-/Details/129438/permendag-no-07m-dagper22012-tahun-2012 invalid-id
-/Details/129371/permendag-no-49m-dagper72012-tahun-2012 invalid-id
-/Details/160370/permendag-no-36m-dagper52012-tahun-2012 invalid-id
-/Details/129447/permendag-no-62m-dagper92012-tahun-2012 invalid-id
-/Details/129389/permendag-no-72m-dagper112012-tahun-2012 invalid-id
-/Details/129436/permendag-no-86m-dagper122012-tahun-2012 invalid-id
-/Details/129435/permendag-no-84m-dagper122012-tahun-2012 invalid-id
-/Details/129446/permendag-no-61m-dagper92012-tahun-2012 invalid-id
-/Details/129367/permendag-no-05m-dagper12012-tahun-2012 invalid-id
-/Details/129392/permendag-no-75m-dagper122012-tahun-2012 invalid-id
-/Details/129437/permendag-no-76m-dagper122012-tahun-2012 invalid-id
-/Details/129445/permendag-no-51m-dagper72012-tahun-2012 invalid-id
-/Details/129396/permendag-no-80m-dagper122012-tahun-2012 invalid-id
-/Details/129387/permendag-no-70m-dagper112012-tahun-2012 invalid-id
-/Details/129394/permendag-no-79m-dagper122012-tahun-2012 invalid-id
-/Details/129375/permendag-no-55m-dagper82012-tahun-2012 invalid-id
-/Details/129376/permendag-no-57m-dagper82012-tahun-2012 invalid-id
-/Details/134855/permendag-no-45m-dagper72012-tahun-2012 invalid-id
-/Details/129390/permendag-no-73m-dagper112012-tahun-2012 invalid-id
-/Details/173492/permendag-no-48m-dagper72012-tahun-2012 invalid-id
-/Details/223618/permendag-no-33m-dagper102011-tahun-2011 invalid-id
-/Details/129462/permendag-no-45m-dagper122011-tahun-2011 invalid-id
-/Details/134849/permendag-no-04m-dagper32011-tahun-2011 invalid-id
-/Details/129479/permendag-no-48m-dagper122011-tahun-2011 invalid-id
-/Details/129464/permendag-no-46m-dagper122011-tahun-2011 invalid-id
-/Details/135061/permendag-no-37m-dagper112011-tahun-2011 invalid-id
-/Details/129482/permendag-no-36m-dagper92010-tahun-2010 invalid-id
-/Details/129489/permendag-no-49m-dagper122010-tahun-2010 invalid-id
-/Details/129486/permendag-no-48m-dagper122010-tahun-2010 invalid-id
-/Details/129483/permendag-no-47m-dagper122010-tahun-2010 invalid-id
-/Details/160271/permendag-no-28m-dagper62010-tahun-2010 invalid-id
-/Details/173483/permendag-no-50m-dagper122010-tahun-2010 invalid-id
+/Details/129294/permendag-no-45m-dagper82013-tahun-2013
+/Details/129329/permendag-no-70m-dagper122013-tahun-2013
+/Details/129277/permendag-no-24m-dagper52013-tahun-2013
+/Details/129287/permendag-no-34m-dagper72013-tahun-2013
+/Details/129256/permendag-no-01m-dagper12013-tahun-2013
+/Details/129330/permendag-no-72m-dagper122013-tahun-2013
+/Details/129341/permendag-no-84m-dagper122013-tahun-2013
+/Details/129271/permendag-no-20m-dagper52015-tahun-2013
+/Details/129261/permendag-no-07m-dagper22013-tahun-2013
+/Details/129278/permendag-no-25m-dagper62013-tahun-2013
+/Details/129275/permendag-no-23m-dagper52013-tahun-2013
+/Details/129336/permendag-no-77m-dagper122013-tahun-2013
+/Details/129335/permendag-no-75m-dagper122013-tahun-2013
+/Details/129328/permendag-no-69m-dagper112013-tahun-2013
+/Details/129293/permendag-no-44m-dagper82013-tahun-2013
+/Details/129272/permendag-no-21m-dagper52013-tahun-2013
+/Details/129334/permendag-no-74m-dagper122013-tahun-2013
+/Details/129281/permendag-no-28m-dagper62013-tahun-2013
+/Details/129388/permendag-no-71m-dagper112012-tahun-2012
+/Details/129386/permendag-no-68m-dagper102012-tahun-2012
+/Details/129393/permendag-no-77m-dagper122012-tahun-2012
+/Details/129444/permendag-no-44m-dagper72012-tahun-2012
+/Details/129391/permendag-no-74m-dagper122012-tahun-2012
+/Details/129370/permendag-no-30m-dagper52012-tahun-2012
+/Details/129368/permendag-no-12m-dagper32012-tahun-2012
+/Details/129373/permendag-no-50m-dagper72012-tahun-2012
+/Details/129442/permendag-no-08m-dagper22012-tahun-2012
+/Details/129369/permendag-no-29m-dagper52012-tahun-2012
+/Details/129385/permendag-no-64m-dagper102012-tahun-2012
+/Details/129374/permendag-no-53m-dagper82012-tahun-2012
+/Details/129398/permendag-no-82m-dagper122012-tahun-2012
+/Details/129438/permendag-no-07m-dagper22012-tahun-2012
+/Details/129371/permendag-no-49m-dagper72012-tahun-2012
+/Details/160370/permendag-no-36m-dagper52012-tahun-2012
+/Details/129447/permendag-no-62m-dagper92012-tahun-2012
+/Details/129389/permendag-no-72m-dagper112012-tahun-2012
+/Details/129436/permendag-no-86m-dagper122012-tahun-2012
+/Details/129435/permendag-no-84m-dagper122012-tahun-2012
+/Details/129446/permendag-no-61m-dagper92012-tahun-2012
+/Details/129367/permendag-no-05m-dagper12012-tahun-2012
+/Details/129392/permendag-no-75m-dagper122012-tahun-2012
+/Details/129437/permendag-no-76m-dagper122012-tahun-2012
+/Details/129445/permendag-no-51m-dagper72012-tahun-2012
+/Details/129396/permendag-no-80m-dagper122012-tahun-2012
+/Details/129387/permendag-no-70m-dagper112012-tahun-2012
+/Details/129394/permendag-no-79m-dagper122012-tahun-2012
+/Details/129375/permendag-no-55m-dagper82012-tahun-2012
+/Details/129376/permendag-no-57m-dagper82012-tahun-2012
+/Details/134855/permendag-no-45m-dagper72012-tahun-2012
+/Details/129390/permendag-no-73m-dagper112012-tahun-2012
+/Details/173492/permendag-no-48m-dagper72012-tahun-2012
+/Details/223618/permendag-no-33m-dagper102011-tahun-2011
+/Details/129462/permendag-no-45m-dagper122011-tahun-2011
+/Details/134849/permendag-no-04m-dagper32011-tahun-2011
+/Details/129479/permendag-no-48m-dagper122011-tahun-2011
+/Details/129464/permendag-no-46m-dagper122011-tahun-2011 no-files
+/Details/135061/permendag-no-37m-dagper112011-tahun-2011
+/Details/129482/permendag-no-36m-dagper92010-tahun-2010
+/Details/129489/permendag-no-49m-dagper122010-tahun-2010
+/Details/129486/permendag-no-48m-dagper122010-tahun-2010
+/Details/129483/permendag-no-47m-dagper122010-tahun-2010
+/Details/160271/permendag-no-28m-dagper62010-tahun-2010
+/Details/173483/permendag-no-50m-dagper122010-tahun-2010
 /Details/131747/permendag-no-19m-dagper52009-tahun-2009 invalid-id
 /Details/223537/permendag-no-59m-dagper122009-tahun-2009 invalid-id
-/Details/131804/permendag-no-44m-dagper92009-tahun-2009 invalid-id
-/Details/134421/permendag-no-20m-dagper52009-tahun-2009 invalid-id
-/Details/173473/permendag-no-31m-dagper72009-tahun-2009 invalid-id
-/Details/173400/permendag-no-11m-dagper42008-tahun-2008 invalid-id
-/Details/166554/permendag-no-10m-dagper42008-tahun-2008 invalid-id
-/Details/131715/permendag-no-10m-dagper22007-tahun-2007 invalid-id
-/Details/160278/permendag-no-06m-dagper12007-tahun-2007 invalid-id
-/Details/166548/permendag-no-11m-dagper32006-tahun-2006 invalid-id
-/Details/160270/permendag-no-10m-dagper32006-tahun-2006 invalid-id
-/Details/160277/permendag-no-10m-dagper62005-tahun-2005 invalid-id
+/Details/131804/permendag-no-44m-dagper92009-tahun-2009
+/Details/134421/permendag-no-20m-dagper52009-tahun-2009
+/Details/173473/permendag-no-31m-dagper72009-tahun-2009
+/Details/173400/permendag-no-11m-dagper42008-tahun-2008
+/Details/166554/permendag-no-10m-dagper42008-tahun-2008
+/Details/131715/permendag-no-10m-dagper22007-tahun-2007
+/Details/160278/permendag-no-06m-dagper12007-tahun-2007
+/Details/166548/permendag-no-11m-dagper32006-tahun-2006
+/Details/160270/permendag-no-10m-dagper32006-tahun-2006
+/Details/160277/permendag-no-10m-dagper62005-tahun-2005
 #complete
 #checked 2026-12-28
