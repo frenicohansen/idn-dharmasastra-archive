@@ -78,3 +78,4 @@
 /Details/247672/peraturan-menag-no-2-tahun-2023
 /Details/247663/peraturan-menag-no-1-tahun-2023
 /Details/245067/peraturan-menag-no-53-tahun-2022
+#checked 2026-12-29

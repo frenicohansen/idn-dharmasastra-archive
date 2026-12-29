@@ -194,20 +194,20 @@
 /Details/159940/kepmen-kkp-no-37kepmen-kp2014-tahun-2014
 /Details/159959/kepmen-kkp-no-59kepmen-kp2014-tahun-2014
 /Details/159974/kepmen-kkp-no-9kepmen-kp2014-tahun-2014
-/Details/159951/kepmen-kkp-no-47kepmen-kp2014-tahun-2014 invalid-id
-/Details/159986/kepmen-kkp-no-55kepmen-kp2013-tahun-2013 invalid-id
-/Details/159975/kepmen-kkp-no-11kepmen-kp2013-tahun-2013 invalid-id
-/Details/159980/kepmen-kkp-no-31kepmen-kp2013-tahun-2013 invalid-id
-/Details/159970/kepmen-kkp-no-2kepmen-kp2013-tahun-2013 invalid-id
-/Details/159976/kepmen-kkp-no-15kepmen-kp2013-tahun-2013 invalid-id
-/Details/159981/kepmen-kkp-no-37kepmen-kp2013-tahun-2013 invalid-id
-/Details/159988/kepmen-kkp-no-56kepmen-kp2013-tahun-2013 invalid-id
-/Details/159977/kepmen-kkp-no-18kepmen-kp2013-tahun-2013 invalid-id
-/Details/159972/kepmen-kkp-no-5kepmen-kp2013-tahun-2013 invalid-id
-/Details/159969/kepmen-kkp-no-1kepmen-kp2013-tahun-2013 invalid-id
-/Details/160084/kepmen-kkp-no-kep50men2012-tahun-2012 invalid-id
-/Details/160087/kepmen-kkp-no-kep69men2011-tahun-2011 invalid-id
-/Details/160085/kepmen-kkp-no-kep26men2011-tahun-2011 invalid-id
-/Details/165972/kepmen-kkp-no-kep25men2004-tahun-2004 invalid-id
+/Details/159951/kepmen-kkp-no-47kepmen-kp2014-tahun-2014
+/Details/159986/kepmen-kkp-no-55kepmen-kp2013-tahun-2013
+/Details/159975/kepmen-kkp-no-11kepmen-kp2013-tahun-2013
+/Details/159980/kepmen-kkp-no-31kepmen-kp2013-tahun-2013
+/Details/159970/kepmen-kkp-no-2kepmen-kp2013-tahun-2013
+/Details/159976/kepmen-kkp-no-15kepmen-kp2013-tahun-2013
+/Details/159981/kepmen-kkp-no-37kepmen-kp2013-tahun-2013
+/Details/159988/kepmen-kkp-no-56kepmen-kp2013-tahun-2013
+/Details/159977/kepmen-kkp-no-18kepmen-kp2013-tahun-2013
+/Details/159972/kepmen-kkp-no-5kepmen-kp2013-tahun-2013
+/Details/159969/kepmen-kkp-no-1kepmen-kp2013-tahun-2013
+/Details/160084/kepmen-kkp-no-kep50men2012-tahun-2012
+/Details/160087/kepmen-kkp-no-kep69men2011-tahun-2011
+/Details/160085/kepmen-kkp-no-kep26men2011-tahun-2011
+/Details/165972/kepmen-kkp-no-kep25men2004-tahun-2004
 #complete
 #checked 2026-12-29
