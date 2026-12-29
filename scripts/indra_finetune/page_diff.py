@@ -73,7 +73,8 @@ def render(items, ppm, out, per=10, seed=11, prefix='P'):
         for it in part:
             if it['k'] not in imgs: imgs[it['k']] = load_img(ppm, it['k'])
             x0, y0, x1, y1 = it['box']; im = imgs[it['k']]
-            crop = im.crop((max(0, int(x0) - 20), max(0, int(y0) - 14), min(im.width, int(x1) + 20), min(im.height, int(y1) + 14)))
+            l, t = min(max(0, int(x0) - 20), im.width - 1), min(max(0, int(y0) - 14), im.height - 1)      # a box can lie partly or wholly outside a rotated page
+            crop = im.crop((l, t, max(l + 1, min(im.width, int(x1) + 20)), max(t + 1, min(im.height, int(y1) + 14))))
             if crop.width > 1700: crop = crop.resize((1700, max(1, round(crop.height * 1700 / crop.width))), Image.LANCZOS)
             sw = it['x_is'] == 'b'
             x, y = (it['b'], it['a']) if sw else (it['a'], it['b'])

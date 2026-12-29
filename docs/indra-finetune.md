@@ -22,6 +22,13 @@ The first report said the training data held no line of any test law. That was w
 * Whole pages (24 pages, 529 differing lines, judged blind on X/Y sheets): the new reader fixed 278 words and damaged 118. Gains are on old and poor pages; on modern pages it damaged more than it fixed (a modern perda scan: 6 damaged, 1 fixed) and it reads specks and rotated table-year cells as text more often than stock (13 against 3 lines). The pass rule asked for 5 fixed words per damaged word and no more damaged than fixed numbers; it got 2.4 and 35 against 37, so it fails.
 * The line test passed what the page test failed, so judge any new reader on whole pages. Likely cause (not tested): the training lines come from damaged scans, so the reader loses on clean modern text and on noise crops; a next run would need clean modern lines and empty-target noise crops among its retain lines.
 
+## Combining stock and run 2 (no training)
+
+* Weight mix (alpha 0.6, float, re-rounded onto the stock int8 grid) plus a per-line gate (stock read text, mixed line confidence higher, same word count) plus the guided reading: on the 24 dev pages 239 words fixed and 18 damaged. On 40 fresh pages from unseen laws (blind): **112 fixed, 21 damaged (5.3, interval by page 2.4 to 10.7)**. Before 1973 it gives 99:10; on clean modern pages, English pages and printed tables it damages (one digit or letter wrong where stock is right, `7.797.580,00` to `7.797.550,00`), so the bar failed and the worker is unchanged.
+* Stock and run 2 disagree on a digit on 11% of the testF lines with digits; the stock digits are wrong in 22 of those 26 and in 4 further lines without disagreement.
+* Judge any combined reader on clean modern pages and tables before anything else. A page selector (scan quality learned, not year or confidence) is the open question; stock page confidence does not separate the damaged pages.
+* Tools: `mix.py` (weights), `combine_lines.py` (line sets: stored probabilities, averages), `combine_page.py` (whole pages with a mixed or averaged recognizer, `png` renders pages), `combine_judge.py` (merge rules, scoring from earlier verdicts, blind sheets of what is new), `select40.py` (fresh pages from unseen laws).
+
 ## Tools (`scripts/indra_finetune/`)
 
 Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapshot), `DHARMA_OUT` (the output tree of the archive run), `INDRA_FT_WORK` (scratch and the Colab log). Run 1 also had tools to prove model equality and write-back (`inspect_onnx`, `check_equal`, `writeback_same`); `indra_torch.py` still has the executor and `write_back`, and the proofs are in the run-1 report. The tools run in their own environment (torch CPU, onnx, onnxruntime, safetensors, numpy, pillow); the archiver does not depend on them.
@@ -35,6 +42,7 @@ Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapsh
 | training | `finetune.py` (CTC, QAT, KL anchor on retain lines, per-group validation) |
 | Colab T4 | `pack.py`, `drive_colab.py`, `remote_*.py`, `run2.sh` (what runs on the VM) |
 | scoring | `score.py` (greedy CER), `compare.py` (law-level paired bootstrap), `select_test.py` and `testf.py` (frozen test, reading), `page_run.py` and `page_diff.py` (whole pages end to end through `indra_ocr`; blind X/Y sheets and a tally) |
+| combining | `mix.py`, `combine_lines.py`, `combine_page.py`, `combine_judge.py`, `select40.py` |
 
 ## Rules for any next run
 
