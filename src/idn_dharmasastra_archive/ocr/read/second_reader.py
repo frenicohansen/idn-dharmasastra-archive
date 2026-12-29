@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from difflib import SequenceMatcher
 from importlib.resources import files
 from pathlib import Path
@@ -83,6 +84,10 @@ def numbers(text: str) -> list[str]:
 
     A "/" may have spaces around it ("4 /56/2025"); digit look-alikes inside a number are folded.
     """
+    return digit_runs(text) + numerals(text)
+
+
+def digit_runs(text: str) -> list[str]:
     folded = re.sub(r"(?<=\d) +/ *(?=\d)|(?<=\d) */ +(?=\d)", "/", fold_digit_lookalikes(text))
     found, run = [], ""
     for position, char in enumerate(folded):
@@ -93,7 +98,7 @@ def numbers(text: str) -> list[str]:
             run = ""
     if run:
         found.append(run)
-    return found + numerals(text)
+    return found
 
 
 def wants_second_reading(text: str) -> bool:
@@ -101,8 +106,21 @@ def wants_second_reading(text: str) -> bool:
     return bool(numbers(text))
 
 
+def plain_superscripts(text: str) -> str:
+    """Raised digits as plain ones ("m³" is m3), apart from a digit before them: 10² is not 102."""
+    return "".join((" " if before.isdecimal() else "") + str(unicodedata.digit(char))
+                   if char.isdigit() and not char.isdecimal() else char
+                   for before, char in zip(" " + text, text))
+
+
 def same_numbers(first: str, second: str) -> bool:
-    return sorted(numbers(first)) == sorted(numbers(second))
+    """Whether two readings of a line hold the same numbers. A raised digit counts as a digit, and a numeral that only
+    one reading sets apart ("BAB V.." and "BABV...") is no difference when the letters of the line are the same."""
+    first, second = plain_superscripts(first), plain_superscripts(second)
+    if sorted(digit_runs(first)) != sorted(digit_runs(second)):
+        return False
+    return (sorted(numerals(first)) == sorted(numerals(second))
+            or "".join(first.split()).strip(EDGE) == "".join(second.split()).strip(EDGE))
 
 
 def disagreements(lines: list[dict], readings: dict) -> list[dict]:

@@ -43,6 +43,14 @@ class Numbers(unittest.TestCase):
         self.assertFalse(second.same_numbers("SK/XII/1993", "SK/XI/1993"))
         self.assertFalse(second.same_numbers("SK/I/1995", "SK//1995"))
 
+    def test_same_numbers_ignores_spacing_and_raised_digits_that_change_no_number(self):
+        for first, second_text in (("BAB V..", "BABV..."), ("BAB II..", "BAB II.. ."), ("2.000 Km2", "2.000 Km²"),
+                                   ("Definisi Umum37", "Definisi Umum³⁷"), ("(D) instrumen", "(D)instrumen")):
+            self.assertTrue(second.same_numbers(first, second_text), first)
+        for first, second_text in (("51 1.4.", "511.4."), ("10² orang", "102 orang"), ("BAB V", "BAB IV"),
+                                   ("LAMPIRAN III", "LAMPIRAN HII"), ("penundaan;56", "penundaan;58")):
+            self.assertFalse(second.same_numbers(first, second_text), first)
+
 
 class Disagreements(unittest.TestCase):
     lines = [{"text": "Nomor 5 Tahun 1974"}, {"text": "Dengan ini"}, {"text": "SK/XII/1993"}]
