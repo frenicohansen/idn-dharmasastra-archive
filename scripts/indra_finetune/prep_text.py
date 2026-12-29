@@ -1,10 +1,13 @@
 """Clean synthetic text corpus: balanced by kind and era, filtered by character statistics and a bigram model, plus numerals and English.
-  prep_text.py OUT.jsonl.gz    (reads synth_text.jsonl.gz, bigram_counts.npy, english_scan.jsonl.gz)"""
+  prep_text.py OUT.jsonl.gz EXCLUDE.json ...   (reads synth_text.jsonl.gz, bigram_counts.npy, english_scan.jsonl.gz)
+A line of any law on an exclusion list (test sets, language model laws; see excl.py) never enters the corpus: checked by file_id, bpk_id and sha256 at the last step."""
 import os
 import gzip, json, random, sys, unicodedata
 import numpy as np
 sys.path.insert(0, 'scripts')
 from textkinds import kind_of, to_roman, clean_enough
+import excl
+X = excl.load(*sys.argv[2:])
 OUT = os.environ['DHARMA_OUT'] + '/'
 rng = random.Random(11)
 bi = np.load('bigram_counts.npy'); lp = np.log(bi / bi.sum(1, keepdims=True)); ALPHA = 'abcdefghijklmnopqrstuvwxyz '
@@ -13,6 +16,7 @@ def score(t):
     if len(s) < 8: return None
     a = np.array([ALPHA.index(c) for c in s]); return float(lp[a[:-1], a[1:]].mean())
 rows = [json.loads(l) for l in gzip.open('synth_text.jsonl.gz', 'rt')]
+rows = [r for r in rows if not X.has(r.get('file_id'), r.get('bpk_id'))]
 by = {}
 for r in rows:
     t = ' '.join(r['text'].split())
@@ -47,7 +51,7 @@ for i in range(2600):
 eng = []
 for l in gzip.open('english_scan.jsonl.gz', 'rt'):
     p = json.loads(l)
-    if p['kind'] != 'digital': continue
+    if p['kind'] != 'digital' or X.has(p['file_id'], p.get('bpk_id')): continue
     eng.append(p)
 rng.shuffle(eng); got = 0; seen = {}
 for p in eng:

@@ -1,6 +1,10 @@
 # Fine-tuning Indra tiny
 
-Status (2026-12-29; the recipe of the first run is kept unchanged in [indra-finetune-recipe.md](indra-finetune-recipe.md), sha256 8c7dfe53…): trainable, first run done, **not deployed**. The first run beat the stock reader on poor scans but failed the English rule written before it. The full numbers are in the run report; this page is what the tools do and what to remember.
+Status (2026-12-29): trainable, two runs done, **not deployed**. Run 1 beat the stock reader on poor scans but failed the English rule written before it ([recipe](indra-finetune-recipe.md), sha256 8c7dfe53…). Run 2 ([recipe](indra-finetune-recipe-run2.md), sha256 d9d11f12…) passed the line rules for poor scans, old scans, numbers and line edges, but **failed the whole-page rule** (fixed words per damaged word 2.4 instead of 5; numbers 35 fixed, 37 damaged) and reads English worse by point estimate. A third run was not started. This page is what the tools do and what to remember; the numbers are in the run reports.
+
+## Correction to run 1
+
+The first report said the training data held no line of any test law. That was wrong: 9 real lines of `bpk_id` 41400 and 25 text lines of test laws (about 34 of 40,000 training lines) were in the run-1 data. Recomputed on laws and texts that training never saw (separate code by the coordinator), poor scans went 175 to 114 errors (-35%, interval -48% to -21%); that is the run-1 number to quote, not 37.6%. Since run 2 every set is filtered by `excl.py` (file_id, bpk_id and sha256, spreading over files that share a law number or bytes) and `check_shards.py` reads every shard and text file that goes to the GPU and stops on a hit.
 
 ## What was shown
 
@@ -11,24 +15,31 @@ Status (2026-12-29; the recipe of the first run is kept unchanged in [indra-fine
 * First run on a T4: 0.15 s per step (batch up to 32 lines or 12,000 columns), 6,000 steps in 15 minutes, 0.84 compute units for both sessions.
 * Frozen test of 423 lines from 114 laws (poor scans 305 lines): errors on poor scans fell 37.6% (2.03% to 1.27%), before 1973 37%, numbers 35%. English 1.17% to 1.36% (4 more characters, 3 of them on degraded typewriter lines both models misread), which fails the rule. On tight crops without page context the new model inserts stray characters at line edges.
 
+## Run 2 (recipe-run2, one T4 session, 0.65 compute units)
+
+* Data: 4,046 real lines from 700 laws (311 English, 714 line-edge fragments, 1,683 before 1973, 644 with numbers), listed twice, plus 15,000 synthetic lines with 35% edge fragments; 200 labels hand-checked, 4 wrong (2%). 8,000 steps, learning rate 2e-4, KL anchor 0.5 on retain lines, 0.10 s per step. The checkpoint (step 8000) was chosen on validation lines by a rule written first.
+* Fresh frozen line test (612 lines, 230 laws, scored once), stock to run 2 errors: all 320 to 154 (-52%, interval -63% to -40%); poor scans 276 to 106 (-62%); line edges 120 to 58 (inserted characters 12 to 5); numbers 117 to 42 (-64%); good modern 0 to 0; **English 14 to 20 (+43%, interval -46% to +200%)**.
+* Whole pages (24 pages, 529 differing lines, judged blind on X/Y sheets): the new reader fixed 278 words and damaged 118. Gains are on old and poor pages; on modern pages it damaged more than it fixed (a modern perda scan: 6 damaged, 1 fixed) and it reads specks and rotated table-year cells as text more often than stock (13 against 3 lines). The pass rule asked for 5 fixed words per damaged word and no more damaged than fixed numbers; it got 2.4 and 35 against 37, so it fails.
+* The line test passed what the page test failed, so judge any new reader on whole pages. Likely cause (not tested): the training lines come from damaged scans, so the reader loses on clean modern text and on noise crops; a next run would need clean modern lines and empty-target noise crops among its retain lines.
+
 ## Tools (`scripts/indra_finetune/`)
 
-Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapshot), `DHARMA_OUT` (the output tree of the archive run), `INDRA_FT_WORK` (scratch and `colab-log.jsonl`). The tools run in their own environment (torch CPU, onnx, onnxruntime, safetensors, numpy, pillow); the archiver does not depend on them.
+Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapshot), `DHARMA_OUT` (the output tree of the archive run), `INDRA_FT_WORK` (scratch and the Colab log). Run 1 also had tools to prove model equality and write-back (`inspect_onnx`, `check_equal`, `writeback_same`); `indra_torch.py` still has the executor and `write_back`, and the proofs are in the run-1 report. The tools run in their own environment (torch CPU, onnx, onnxruntime, safetensors, numpy, pillow); the archiver does not depend on them.
 
 | Step | Tool |
 |---|---|
-| model equality, write-back | `inspect_onnx.py`, `dump_reference.py`, `check_equal.py`, `writeback_same.py`, `check_export.py` |
-| leakage lists, scan frame | `exclude.py`, `frame.py` |
+| leakage rule and checks | `excl.py`, `law_index.py`, `check_shards.py`, `refilter_shards.py`; `frame.py` (scan frame) |
 | clean text and English | `scan_records.py`, `prep_text.py`, `english_filter.py` (character-bigram models, no word lists) |
-| real lines | `pick_lines.py`, `pick_english.py`, `extract.py`, `paddle_read.py`, `build_real.py`, `make_real_shards.py`, `sheet.py` (contact sheets for hand-checking and transcribing) |
-| synthetic lines | `synth.py`, `filter_synth.py`, `calib_synth.py` |
+| real lines | `pick2.py`, `select_top.py`, `extract.py`, `paddle_read.py`, `edge_ink.py`, `addlabels.py`, `make_real_shards.py`, `merge_real.py`, `sheet.py` (contact sheets for hand-checking and transcribing) |
+| synthetic lines | `synth.py`, `filter_synth.py` |
 | training | `finetune.py` (CTC, QAT, KL anchor on retain lines, per-group validation) |
-| Colab T4 | `pack.py`, `drive_colab.py`, `remote_*.py` |
-| scoring | `score.py` (greedy CER on the frozen windows), `compare.py` (law-level paired bootstrap), `eval_prev.py` (end to end through `indra_ocr`) |
+| Colab T4 | `pack.py`, `drive_colab.py`, `remote_*.py`, `run2.sh` (what runs on the VM) |
+| scoring | `score.py` (greedy CER), `compare.py` (law-level paired bootstrap), `select_test.py` and `testf.py` (frozen test, reading), `page_run.py` and `page_diff.py` (whole pages end to end through `indra_ocr`; blind X/Y sheets and a tally) |
 
 ## Rules for any next run
 
 * Write the recipe, pass rule and stop rule down with a hash before the first paid step. The pass rule of the first run: poor-scan errors down by 20% with the law-level interval below zero, no more English errors, numbers and good modern scans not worse, before 1973 not worse.
+* Judge on whole pages before anything else; the line test of run 2 passed what the page test failed. The page rule: at least 5 fixed words per damaged word, numbers not more damaged than fixed, a drop on English reported with its interval.
 * Score the frozen test once. Pick the checkpoint on validation lines only. The test of the first run has been scored; use a fresh test of at least 100 English and 100 edge-fragment lines for the next one.
 * Foreign text is official law: keep a drop on English or other languages as a failure.
 * Real labels from agreement of readers are biased to easy lines and wrong on letter-spaced words (the text layer has no spaces). Drop lines where label and Indra differ only in spacing or punctuation.

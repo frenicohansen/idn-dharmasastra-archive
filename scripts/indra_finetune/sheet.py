@@ -1,5 +1,5 @@
 """Contact sheets of line crops for reading: sheet.py DIR OUTDIR PER_SHEET [ids.txt] [--label labels.tsv] — each line under its id (and, with --label, its proposed text)."""
-import sys, json
+import os, sys, json
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 d, out, per = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
@@ -13,7 +13,7 @@ font = ImageFont.truetype('/usr/share/fonts/liberation-mono/LiberationMono-Regul
 for s in range(0, len(ids), per):
     chunk = ids[s:s + per]; ims = []
     for i in chunk:
-        im = Image.open(d / 'png' / f'{i}.png').convert('L'); ims.append((i, im))
+        im = Image.open(d / os.environ.get('SHEET_SUB', 'png') / f'{i}.png').convert('L'); ims.append((i, im))
     W = min(1700, max(im.width for _, im in ims)) + 20
     rows = []; H = 0
     for i, im in ims:

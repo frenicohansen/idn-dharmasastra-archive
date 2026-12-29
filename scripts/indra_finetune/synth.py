@@ -4,7 +4,7 @@ crop_line(window=3), so the model sees what it sees in production: the line with
 
   synth.py TEXT.jsonl.gz OUTDIR N SEED [--kinds prose=..,digits=..] ; run: uv run --offline --no-project --with indra-ocr==1.3.1 --with pillow python synth.py ...
 Kinds are chosen from the text by character statistics (digit share, capital share, roman-numeral letters) - no word lists."""
-import gzip, json, os, random, sys, math, unicodedata
+import gzip, json, os, random, re, sys, math, unicodedata
 from pathlib import Path
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
@@ -13,6 +13,7 @@ from indra_ocr.rec_preproc import crop_line
 from indra_ocr.vocab import Vocab
 from data_io import write_shard
 cv2.setNumThreads(1)
+EDGE_SHARE = float(os.environ.get('EDGE_SHARE', '0.35'))   # share of rendered lines that get something cut at an edge
 HERE = Path(__file__).parent.parent
 FONTS = {  # name: (path, family kind, licence)
     'LiberationMono': ('/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf', 'type', 'OFL-1.1'),
@@ -120,7 +121,40 @@ def degrade(ink, rng, profile):
         q = rng.randint(22, 80); ok, buf = cv2.imencode('.jpg', gray, [cv2.IMWRITE_JPEG_QUALITY, q]); gray = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE); P['jpeg'] = q
     return gray, P
 
-def render(text, ctx_above, ctx_below, year, rng):
+def add_fragment(ink, box, side, rows, y_rows, lh, rng):
+    """Ink of something else just outside the line's box, inside the 0.3 x height the recognizer's crop takes at each side, never in the label:
+    cut letters of a neighbouring cell, a table rule, a stamp, or leader dots.  Drawn into the block; the box is left alone."""
+    x0, y0, x1, y1 = box; h = y1 - y0; Hh, W = ink.shape
+    gap = rng.uniform(-3, 0.3 * h); kind = rng.choices(['letters', 'bar', 'stamp', 'dots'], [0.45, 0.3, 0.15, 0.1])[0]
+    band = slice(max(0, y_rows[1]), min(Hh, y_rows[1] + lh))
+    if kind == 'letters':
+        src = rows[rng.choice([0, 2])]; cols = np.nonzero(src.max(axis=0) > 0.3)[0]
+        if len(cols) < 40: kind = 'bar'
+        else:
+            fw = rng.randint(4, 22); c0 = int(rng.choice(cols[:-fw])) if len(cols) > fw else int(cols[0])
+            strip = src[:lh, c0:c0 + fw] * rng.uniform(0.6, 1.0)
+            xs = int(x0 - gap - fw) if side == 'l' else int(x1 + gap)
+            if xs >= 0 and xs + fw <= W: ink[band, xs:xs + fw][:strip.shape[0]] = np.maximum(ink[band, xs:xs + fw][:strip.shape[0]], strip[:ink[band].shape[0]])
+            return 'letters'
+    if kind == 'bar':
+        for _ in range(2 if rng.random() < 0.25 else 1):
+            bw = rng.choice([1, 2, 2, 3]); bx = int(x0 - gap - bw - rng.randint(0, 6)) if side == 'l' else int(x1 + gap + rng.randint(0, 6))
+            if 0 <= bx and bx + bw <= W: ink[max(0, y0 - rng.randint(2, 10)):min(Hh, y1 + rng.randint(2, 10)), bx:bx + bw] = rng.uniform(0.6, 1.0)
+        return 'bar'
+    if kind == 'stamp':
+        m = np.zeros_like(ink); cx = int(x0 - gap - rng.randint(5, 40)) if side == 'l' else int(x1 + gap + rng.randint(5, 40))
+        cv2.ellipse(m, (cx, (y0 + y1) // 2), (rng.randint(30, 70), rng.randint(int(0.7 * h), int(2.2 * h))), rng.uniform(-30, 30), 0, 360, rng.uniform(0.35, 0.8), rng.randint(2, 5))
+        lim = int(x0 - gap) if side == 'l' else int(x1 + gap)
+        if side == 'l': m[:, lim:] = 0
+        else: m[:, :lim] = 0
+        np.maximum(ink, m, out=ink); return 'stamp'
+    for _ in range(rng.randint(2, 6)):
+        px = int(x0 - gap - rng.randint(1, 18)) if side == 'l' else int(x1 + gap + rng.randint(1, 18))
+        if 0 <= px < W: cv2.circle(ink, (px, int(y1 - rng.randint(0, 3))), rng.choice([1, 2]), rng.uniform(0.5, 1.0), -1)
+    return 'dots'
+
+
+def render(text, ctx_above, ctx_below, year, rng, edge=False):
     typewriter_era = year < 1990 and rng.random() < 0.65
     names = [n for n, (p, k, l) in FONTS.items() if (k == 'type') == typewriter_era and Path(p).exists()]
     rng.shuffle(names)
@@ -129,28 +163,35 @@ def render(text, ctx_above, ctx_below, year, rng):
     heading_space = False
     size = rng.randint(30, 46) if FONTS[fname][1] == 'print' else rng.randint(30, 44)
     f = font(fname, size); asc, desc = f.getmetrics()
-    w = int(max(f.getlength(t) for t in (text, ctx_above, ctx_below)) * 1.1) + 70
+    lpad = 40 if edge else 0           # room left of the line for what a crop of the next cell would take in
+    w = int(max(f.getlength(t) for t in (text, ctx_above, ctx_below)) * 1.1) + 70 + (2 * lpad)
     lh = asc + desc + 12
     pitch = int(lh * rng.uniform(1.0, 1.35))
     H = pitch * 2 + lh + 40
     typewriter = FONTS[fname][1] == 'type'
     rows = []
     for k, t in enumerate((ctx_above, text, ctx_below)):
-        layer = draw_line(w, t, fname, size, rng, typewriter, x0=20 + (int(rng.uniform(0, 0.08) * w) if k == 1 and rng.random() < 0.3 else 0))
+        layer = draw_line(w, t, fname, size, rng, typewriter, x0=20 + lpad + (int(rng.uniform(0, 0.08) * w) if k == 1 and rng.random() < 0.3 else 0))
         rows.append(layer)
-    ink = np.zeros((H, w), np.float32); cur = np.zeros_like(ink); y = 20
+    ink = np.zeros((H, w), np.float32); cur = np.zeros_like(ink); y = 20; y_rows = []
     for k, layer in enumerate(rows):
+        y_rows.append(y)
         ink[y:y + layer.shape[0]] = np.maximum(ink[y:y + layer.shape[0]], layer)
         if k == 1: cur[y:y + layer.shape[0]] = layer
         y += pitch
     ys, xs = np.nonzero(cur > 0.3)
     if len(xs) == 0: return None
     box = [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]
-    return ink, box, dict(font=fname, size=size, licence=FONTS[fname][2], family=FONTS[fname][1])
+    kinds = []
+    if edge:
+        for side in ('l', 'r'):
+            if rng.random() < (0.6 if side == 'l' else 0.6) or (side == 'r' and not kinds):
+                kinds.append(add_fragment(ink, box, side, rows, y_rows, lh, rng))
+    return ink, box, dict(font=fname, size=size, licence=FONTS[fname][2], family=FONTS[fname][1], edge=bool(kinds), edge_kinds=kinds)
 
 def main():
     src, outdir, n, seed = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
-    quotas = dict(prose=0.45, digits=0.2, heading=0.12, roman=0.05, names=0.12, english=0.06)
+    quotas = dict(prose=0.43, digits=0.28, heading=0.08, roman=0.05, names=0.08, english=0.08)
     for a in sys.argv[5:]:
         if a.startswith('--english='): eng_file = a.split('=', 1)[1]
     rng = random.Random(seed)
@@ -178,12 +219,15 @@ def main():
         if kind == 'heading' and rng.random() < 0.5:     # letter-spaced heading: single spaces between letters, three between words
             t = '   '.join(' '.join(w) for w in t.split())
             if len(t) > 110 or vocab.encode(t) is None: continue
+        if kind == 'digits' and rng.random() < 0.5:    # same skeleton (signs, dots, slashes, spacing), other digits
+            t = re.sub(r'\d+', lambda mo: ''.join((rng.choice('123456789') if k == 0 and len(mo.group()) > 1 else rng.choice('0123456789')) for k in range(len(mo.group()))), t)
+        edge = rng.random() < EDGE_SHARE
         sib = [x for x in by_law.get((r['file_id'], r['page']), []) if x['text'] != t and x['kind'] in ('prose', 'names', 'digits')]
         if len(sib) < 2: sib = by_kind['prose']
         above = rng.choice(sib)['text']; below = rng.choice(sib)['text']
         if rng.random() < 0.08: below = ''          # last line of a block: nothing below
         profile = rng.choices(PROFILES, [0.12, 0.2, 0.3, 0.1, 0.15, 0.13])[0]
-        out = render(t, above, below, r['year'], rng)
+        out = render(t, above, below, r['year'], rng, edge=edge)
         if out is None: continue
         ink, box, info = out
         gray, P = degrade(ink, rng, profile)

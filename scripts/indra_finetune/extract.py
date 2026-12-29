@@ -11,7 +11,8 @@ import numpy as np
 from PIL import Image
 from indra_ocr.rec_preproc import crop_line
 jobs = json.load(open(sys.argv[1])); OUT = Path(sys.argv[2]); TMP = Path('/tmp/dharmasastra-triage/indra-ft/dl')
-for d in ('png', 'win', 'iso', 'layer'): (OUT / d).mkdir(parents=True, exist_ok=True)
+NO_ISO = bool(os.environ.get('NO_ISO'))
+for d in ('png', 'pad', 'win', 'layer') + (() if NO_ISO else ('iso',)): (OUT / d).mkdir(parents=True, exist_ok=True)
 by_file = {}
 for j in jobs: by_file.setdefault((j['file_id'], j['url'], j['sha']), []).append(j)
 
@@ -27,7 +28,7 @@ def fetch(url, dest):
 
 def one(item):
     (fid, url, sha), js = item
-    done = all((OUT / 'png' / f"{l['id']}.png").exists() for j in js for l in j['lines'])
+    done = all((OUT / 'pad' / f"{l['id']}.png").exists() for j in js for l in j['lines'])
     if done: return fid, 'cached'
     d = TMP / fid; d.mkdir(parents=True, exist_ok=True); pdf = d / 'x.pdf'
     try:
@@ -51,11 +52,16 @@ def one(item):
                 tight = page[max(0, int(y0)):min(H, int(y1) + 1), max(0, int(x0)):min(W, int(x1) + 1)]
                 if tight.size == 0: continue
                 Image.fromarray(tight).save(OUT / 'png' / f"{l['id']}.png")
+                hh = y1 - y0; px0, px1, py0, py1 = int(x0 - 0.35 * hh), int(x1 + 0.35 * hh), int(y0 - 0.15 * hh), int(y1 + 0.15 * hh)
+                padded = np.full((py1 - py0, px1 - px0), 255, np.uint8)       # what the recognizer's window shows at the sides, at page resolution
+                sx0, sy0, sx1, sy1 = max(0, px0), max(0, py0), min(W, px1), min(H, py1)
+                padded[sy0 - py0:sy1 - py0, sx0 - px0:sx1 - px0] = page[sy0:sy1, sx0:sx1]
+                Image.fromarray(padded).save(OUT / 'pad' / f"{l['id']}.png")
                 inside = sorted((w for w in words if x0 - 3 <= (w[0] + w[2]) / 2 <= x1 + 3 and y0 <= (w[1] + w[3]) / 2 <= y1), key=lambda w: w[0])
                 (OUT / 'layer' / f"{l['id']}.txt").write_text(' '.join(w[4] for w in inside), encoding='utf-8')
                 np.save(OUT / 'win' / f"{l['id']}.npy", (crop_line(page, l['box'], 32, window=3) * 255).round().astype(np.uint8))
                 h, w = tight.shape
-                np.save(OUT / 'iso' / f"{l['id']}.npy", (crop_line(tight, [0, 0, w - 1, h - 1], 32, window=3) * 255).round().astype(np.uint8))
+                if not NO_ISO: np.save(OUT / 'iso' / f"{l['id']}.npy", (crop_line(tight, [0, 0, w - 1, h - 1], 32, window=3) * 255).round().astype(np.uint8))
         return fid, 'ok'
     except Exception as e:
         return fid, f'error {e!r}'[:200]

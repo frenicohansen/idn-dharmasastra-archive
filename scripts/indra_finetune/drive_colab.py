@@ -7,15 +7,13 @@
   drive_colab.py stop                     stop the session and confirm it is gone; log the end
   drive_colab.py units                    CU used so far, by session time
 Stops itself (and says so) when the next call would pass the cap."""
-import os
-import hashlib, json, re, subprocess, sys, time
+import hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
-COLAB = os.environ.get('COLAB_BIN', 'colab')
-SES = 'indra-ft'
-BASE = Path(os.environ.get('INDRA_FT_WORK', '.')).resolve()      # work dir: colab-log.jsonl and scratch files go here
-TMP = BASE / 'tmp-remote'; TMP.mkdir(exist_ok=True)
-LOG = BASE / 'colab-log.jsonl'
-RATE, CAP, PART = 1.32, 5.0, 24 * 1024 * 1024
+COLAB = shutil.which('colab') or 'colab'
+SES = 'indra-ft2'
+BASE = Path(os.environ['INDRA_FT_WORK'])
+LOG = BASE / 'colab-log-run2.jsonl'
+RATE, CAP, PART = 1.32, 2.0, 24 * 1024 * 1024
 FORBIDDEN = {'ocr-archive-1', 'ocr-archive-2', 'lighton-l4'}
 
 def now(): return time.time()
@@ -77,7 +75,7 @@ def stop():
 def put(name, files):
     for f in map(Path, files):
         data = f.read_bytes(); sha = hashlib.sha256(data).hexdigest()
-        mk = TMP / 'remote_mkdir.py'     # the contents API needs the folder to exist
+        mk = BASE / 'scripts' / 'remote_mkdir.py'     # the contents API needs the folder to exist
         mk.write_text(f"import os\nos.makedirs('/content/_parts/{f.name}', exist_ok=True)\nos.makedirs('/content/{name}', exist_ok=True)\nprint('MKDIR ok')\n")
         run(['exec', '-s', SES, '--timeout', '120', '-f', str(mk)], 150)
         parts = [data[i:i + PART] for i in range(0, len(data), PART)] or [b'']
@@ -91,7 +89,7 @@ def put(name, files):
                 log('upload-retry', part=k, text=' '.join(text.split())[-100:]); time.sleep(10)
             else: raise SystemExit('upload failed')
             (tmp / f'p{k:04d}').unlink()
-        join = TMP / 'remote_join.py'
+        join = BASE / 'scripts' / 'remote_join.py'
         join.write_text(f"import hashlib, os, glob\nos.makedirs('/content/{name}', exist_ok=True)\nps = sorted(glob.glob('/content/_parts/{f.name}/p*'))\n"
                         f"b = b''.join(open(p,'rb').read() for p in ps)\nopen('/content/{name}/{f.name}','wb').write(b)\n"
                         f"print('JOINED', len(ps), hashlib.sha256(b).hexdigest() == '{sha}')\n[os.remove(p) for p in ps]\n")
@@ -103,7 +101,7 @@ def exec_(script, args):
     guard()
     path = Path(script)
     if args:   # arguments are given to the script through sys.argv set in a preface
-        pre = TMP / 'remote_args.py'
+        pre = BASE / 'scripts' / 'remote_args.py'
         pre.write_text('import sys\nsys.argv = ' + repr([str(path.name)] + args) + '\n' + path.read_text()); path = pre
     rc, text = run(['exec', '-s', SES, '--timeout', '900', '-f', str(path)], 1000)
     print(text[-6000:]); log('exec', script=Path(script).name, rc=rc, units=round(units(), 3))
@@ -111,7 +109,7 @@ def exec_(script, args):
 
 def get(remote, local):
     """Download one file and check it against the sha256 computed on the VM."""
-    chk = TMP / 'remote_sha1.py'
+    chk = BASE / 'scripts' / 'remote_sha1.py'
     chk.write_text(f"import hashlib\nb = open({remote!r}, 'rb').read(); print('SHA', hashlib.sha256(b).hexdigest(), len(b))\n")
     rc, text = run(['exec', '-s', SES, '--timeout', '120', '-f', str(chk)], 180)
     m = re.search(r'SHA ([0-9a-f]{64}) (\d+)', text)

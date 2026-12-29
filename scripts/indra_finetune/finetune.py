@@ -66,6 +66,21 @@ def edit(a, b):
     return d[-1]
 
 
+def insertions(hyp, ref):
+    """Inserted symbols on one minimal edit path (symbols of hyp that match nothing in ref)."""
+    n, m = len(hyp), len(ref); d = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1): d[i][0] = i
+    for j in range(m + 1): d[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1): d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (hyp[i - 1] != ref[j - 1]))
+    i, j, ins = n, m, 0
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and d[i][j] == d[i - 1][j - 1] + (hyp[i - 1] != ref[j - 1]): i -= 1; j -= 1
+        elif i > 0 and d[i][j] == d[i - 1][j] + 1: i -= 1; ins += 1
+        else: j -= 1
+    return ins
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--onnx', required=True); ap.add_argument('--shards', nargs='+', required=True)
@@ -100,23 +115,28 @@ def main():
     gen = batches(samples, a.max_cols, a.max_lines, rng)
     print(f'{len(samples)} train lines, {len(val)} val lines, {sum(p.numel() for p in params)} trainable parameters, qat={net.qat}', flush=True)
 
-    def group_of(m):
-        if m.get('source') == 'real': return 'real'
-        if m.get('kind') == 'english': return 'english'
-        return 'synthetic'
+    def groups_of(m):
+        """Validation groups of a sample: all, real/synthetic, english, edge (something cut at the line's edge), old (before 1973), numbers."""
+        g = ['all', 'real' if m.get('source') == 'real' else 'synthetic']
+        if m.get('kind') == 'english': g.append('english')
+        if m.get('edge'): g.append('edge')
+        if m.get('year', 3000) < 1973 and m.get('source') == 'real': g.append('old')
+        if sum(c.isdigit() for c in m.get('text', '')) >= 4: g.append('numbers')
+        return g
 
     def evaluate():
-        """Greedy CER of the validation lines, overall and by group (real scans, synthetic, english)."""
+        """Greedy CER of the validation lines by group, and the inserted characters per 1,000 reference characters for english and edge lines."""
         net.eval(); acc = {}
         with torch.no_grad():
             for k in range(0, len(val), 16):
                 idx = list(range(k, min(k + 16, len(val)))); x, w, tgt, tl, _ = collate(val, idx)
                 _, lens, lg = net(x.to(dev), w.to(dev))
                 for r, i in zip(greedy(lg.cpu(), lens.cpu()), idx):
-                    e = edit(r, val[i]['ids'])
-                    for g in ('all', group_of(val[i]['meta'])):
-                        a = acc.setdefault(g, [0, 0]); a[0] += e; a[1] += len(val[i]['ids'])
-        net.train(); return ' '.join(f'{g}={e / max(1, n):.4f}' for g, (e, n) in sorted(acc.items()))
+                    e = edit(r, val[i]['ids']); ins = insertions(r, val[i]['ids'])
+                    for g in groups_of(val[i]['meta']):
+                        a = acc.setdefault(g, [0, 0, 0]); a[0] += e; a[1] += len(val[i]['ids']); a[2] += ins
+        net.train()
+        return ' '.join(f'{g}={e / max(1, n):.4f}' + (f'/ins{1000 * ins / max(1, n):.1f}' if g in ('english', 'edge') else '') for g, (e, n, ins) in sorted(acc.items()))
 
     if val: print('val at start:', evaluate(), flush=True)
     t0 = time.time(); tl_acc = 0.0; cnt = 0
@@ -134,7 +154,7 @@ def main():
             loss = loss + a.kl * (kl * valid).sum() / valid.sum().clamp(min=1)
         opt.zero_grad(set_to_none=True); loss.backward()
         torch.nn.utils.clip_grad_norm_(params, 5.0); opt.step()
-        tl_acc += float(loss); cnt += 1
+        tl_acc += float(loss.detach()); cnt += 1
         if (step + 1) % a.log == 0 or step + 1 == a.steps:
             msg = f'step {step + 1}/{a.steps} loss {tl_acc / cnt:.4f} lr {opt.param_groups[0]["lr"]:.2e} {(time.time() - t0) / (step + 1 - start):.2f}s/step'
             if val and ((step + 1) % (a.log * 5) == 0 or step + 1 == a.steps): msg += ' | val ' + evaluate()

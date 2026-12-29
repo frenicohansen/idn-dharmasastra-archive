@@ -67,6 +67,50 @@ class TrainingHelperTests(unittest.TestCase):
         self.assertEqual(self.finetune.greedy(logits, torch.tensor([7])), [[1, 1, 2]])
 
 
+class ExclusionTests(unittest.TestCase):
+    """The rule that keeps test laws out of training: one shared key is enough, and it spreads over the law index."""
+
+    def setUp(self):
+        import gzip
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        tmp = Path(self.tmp.name)
+        rows = [
+            dict(file_id="a", bpk_id=1, sha="s1"),
+            dict(file_id="b", bpk_id=1, sha="s2"),  # same law number as a
+            dict(file_id="c", bpk_id=2, sha="s2"),  # same file bytes as b
+            dict(file_id="d", bpk_id=3, sha="s3"),  # unrelated
+        ]
+        self.index = tmp / "law_index.jsonl.gz"
+        with gzip.open(self.index, "wt") as handle:
+            handle.write("".join(json.dumps(row) + "\n" for row in rows))
+        self.listing = tmp / "list.json"
+        self.listing.write_text(json.dumps(dict(file_ids=["a"])))
+        self.excl = load("excl")
+
+    def test_one_shared_key_spreads_to_every_file_of_the_same_law_or_bytes(self):
+        out = self.excl.load(self.listing, index=self.index)
+        for file_id, bpk in (("a", 1), ("b", 1), ("c", 2)):
+            self.assertTrue(out.has(file_id, bpk), file_id)
+        self.assertFalse(out.has("d", 3))
+        self.assertTrue(out.has(None, 2))
+        self.assertTrue(out.has("zzz", None, "s1"))
+
+    def test_check_shards_fails_on_a_hit_and_on_a_line_without_a_law_id(self):
+        check = load("check_shards")
+        out = self.excl.load(self.listing, index=self.index)
+        clean = Path(self.tmp.name) / "clean.json"
+        clean.write_text(json.dumps([dict(file_id="d", bpk_id=3)]))
+        dirty = Path(self.tmp.name) / "dirty.json"
+        dirty.write_text(json.dumps([dict(file_id="d", bpk_id=3), dict(file_id="x", bpk_id=2)]))
+        nameless = Path(self.tmp.name) / "nameless.json"
+        nameless.write_text(json.dumps([dict(text="no law")]))
+        self.assertEqual(check.check(out, [str(clean)]), (1, {}, 0))
+        self.assertEqual(list(check.check(out, [str(dirty)])[1]), [("x", 2)])
+        self.assertEqual(check.check(out, [str(nameless)])[2], 1)
+
+
 class RepositoryRuleTests(unittest.TestCase):
     def test_tools_name_no_machine_paths_and_read_them_from_the_environment(self):
         for path in TOOLS.glob("*.py"):
