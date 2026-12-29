@@ -32,6 +32,7 @@ REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*(?:\.|:.*)?", "penjelasan": r"(?:\s*[.
 HEAD = {kind: re.compile(r"[\"'“”„]?" + r"\s?".join(kind) + rest, re.I) for kind, rest in REST.items()}
 ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 ROMAN_NUMBER = re.compile(r"m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
+CAPITAL_NUMERAL = re.compile(r"l*[IVXCDM][IVXLCDMl]*")   # "BAB Xl": a small l among capitals is an I, not fifty
 MISSED = 3   # headings in a row that may all be misread
 LEVEL = {"lampiran": 1, "penjelasan": 1, "bab": 2, "bagian": 3, "paragraf": 4, "pasal": 5}
 MARK = re.compile(r"(\(\s*(?:\d{1,3}[a-z]?|[a-z])\s*\)|[a-z]\.(?=\s)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,3}\))\s*(?=\S)")
@@ -93,7 +94,10 @@ def heading(text: str) -> tuple[str, str] | None:
         if match := pattern.fullmatch(text):
             if kind == "penjelasan" and letters(text) != "penjelasan" and not text.isupper():
                 return None   # "Penjelasan pasal demi pasal kiranya tidak diperlukan." is a sentence
-            return kind, squash(match[1] or "") if match.groups() else ""
+            number = squash(match[1] or "") if match.groups() else ""
+            if CAPITAL_NUMERAL.fullmatch(number):
+                number = number.replace("l", "I")
+            return kind, number
     return None
 
 

@@ -150,6 +150,13 @@ class TextLayer(unittest.TestCase):
             "Izin diberikan oleh bupati."))))
         self.assertEqual([("bab", "I"), ("pasal", "1")], kinds(regulation))
 
+    def test_a_small_l_among_capital_numerals_is_an_i(self):
+        chapter = "                         BAB {}\n\n" + FILL + ".\n\n"
+        regulation, _ = build(digital(1, "".join(chapter.format(number) for number in ("I", "Il", "Ill", "IV"))))
+        self.assertEqual([("bab", "I"), ("bab", "II"), ("bab", "III"), ("bab", "IV")], kinds(regulation))
+        self.assertIn("BAB Ill", regulation["text"])
+        self.assertEqual([], regulation["missing_chapters"])
+
     def test_reference_at_a_line_start_is_not_a_clause(self):
         regulation, evidence = build(digital(1, "\n".join((
             "                              Pasal 4", "",
