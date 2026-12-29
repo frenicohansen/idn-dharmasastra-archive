@@ -134,6 +134,13 @@ class VlmGuardTests(unittest.TestCase):
             with self.subTest(vlm=vlm):
                 self.assertEqual(check_page(vlm, ocr)["flags"], ["vlm_numeric_or_currency_mismatch"])
 
+    def test_a_small_amount_that_changes_where_the_words_agree_needs_review(self):
+        for vlm, ocr in (("Retribusi pasar Rp. 100", "Retribusi pasar Rp. 900"), ("tarif sebesar Rp.500,-", "tarif sebesar Rp.600,-")):
+            with self.subTest(vlm=vlm):
+                self.assertEqual(check_page(vlm, ocr)["flags"], ["vlm_numeric_or_currency_mismatch"])
+        # the sign is no evidence: a misread "Rp" with the same number is the same amount
+        self.assertEqual(check_page("Retribusi pasar Rp. 100", "Retribusi pasar Rpe 100")["status"], "agree")
+
     def test_altered_amount_and_article_number_need_review(self):
         for vlm, ocr in (("Rp. 1.253.646.000,-", "Rp. 1.253.645.000,-"), ("Pasal 12", "Pasal 13")):
             with self.subTest(vlm=vlm):
