@@ -149,6 +149,8 @@ BPK sometimes attaches the file of another law. Each file of a regulation carrie
 
 Each page and each existing text block carries a predicted `language`. Blocks have `file`, their starting `page`, and the same character offsets into `text` as `structure`. A block can continue onto another page. The page evidence includes the same page label. Labels use ISO 639 codes such as `id`, `en`, and `jv`, or `undetermined`. A page gets its main language or `undetermined`; blocks carry any second language on the page. A short block can inherit the language of the page that contains it. The block's `language_from` is `text` for direct evidence, `page` for inherited evidence, and null for `undetermined`. Filter for `text` to use only direct evidence. The classifier adds metadata and leaves the published reading and its offsets intact.
 
+A page that Indra read and that holds a language-guided reading (`candidates.indra_tiny_lm`) shows that reading as its text. Its `reader` in `pages/` is then `indra_tiny_lm`, `readings.indra_tiny` is still the raw Indra reading, and `changed_words` lists every word it changed: the line and the word of that line in the raw reading, the box, `read` and `published`. The guided reading never changes a digit. A page whose reading the GPU reader replaced is not affected.
+
 `structure` lists each Bab, Bagian, Paragraf, Pasal, ayat, huruf, Lampiran and Penjelasan with an id shaped like a citation and its place in `text`. Pasal 2 ayat (1) of UU 18/2008:
 
 ```python

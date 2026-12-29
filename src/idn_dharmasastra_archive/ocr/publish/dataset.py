@@ -43,7 +43,7 @@ from idn_dharmasastra_archive import ocr
 from ... import facts as bpk
 from ..judge import file_owner, language
 from ..judge.native import load_packaged_native, total_bits
-from ..judge.page import article_gaps, clause_gaps, page_doubts
+from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine
 from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
 from ..structure.heading_model import HeadingModel, packaged
@@ -218,11 +218,12 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
         quality = QUALITY.get(page["status"]) if source[n] else None
         out.append({
             "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
-            "reader": READER.get(page["selected_engine"], page["selected_engine"]),
+            "reader": READER.get(shown_engine(page), shown_engine(page)),
             "picture": "likely" if n in pictures else None, "caption": captions.get(n), "scripts": used,
             "quality": "unread" if quality is None else "doubtful" if why else quality, "doubts": why,
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
                          for name, reading in page["candidates"].items()},
+            "changed_words": changed_words(page),
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
                                "disagreements": differing} if second else None,
             "possible_missed_headings": page.get("possible_missed_headings", []),
@@ -236,8 +237,16 @@ def reading_characters(page: dict) -> Counter:
     """Every non-space character of the chosen reading, taken from the reader's own output."""
     if page["selected_engine"] == POPPLER:
         return Counter(solid(page["candidates"][POPPLER]["text"]))
-    candidate = page["candidates"].get(page["selected_engine"]) or {}
+    candidate = page["candidates"].get(shown_engine(page)) or {}
     return Counter(solid("".join(block["text"] for block in candidate.get("blocks", page["blocks"]))))
+
+
+def changed_words(page: dict) -> list[dict]:
+    """Every word of the published reading that the raw Indra reading printed otherwise, and where: the line and
+    the word of that line in the raw reading's own numbering, and the box of the line."""
+    edits = (page["candidates"].get(shown_engine(page)) or {}).get("edits", ())
+    return [{"line": edit["line"], "word": edit["token"], "box": edit["box"], "read": edit["old"],
+             "published": edit["new"]} for edit in edits]
 
 
 PUBLISHED_FACTS = {"title": "Judul", "issuer": "T.E.U.", "date_enacted": "Tanggal Penetapan",
@@ -284,7 +293,7 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
     writer, evidence = Writer(), []
     for file in files:
-        annotate(file, model=model, amends=amends(facts), in_outline=in_outline)
+        annotate(file, model=model, amends=amends(facts), in_outline=in_outline, shown=shown_engine)
         evidence += read_file(file, writer)
     pages = []
     identifier = language.packaged()

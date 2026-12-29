@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections.abc import Callable
 
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
@@ -68,38 +69,42 @@ def vlm_blocks(raw: str) -> list[dict]:
     return blocks + prose(raw[end:])
 
 
-def set_view(file_id: str, page: dict) -> None:
-    """Build markdown, lines and blocks from the selected candidate, without touching it.
+def set_view(file_id: str, page: dict, engine: str | None = None) -> None:
+    """Build markdown, lines and blocks from the candidate of ``engine`` (the selected one by default), without touching it.
 
     Indra's order of split printed lines is repaired here, so the raw reading keeps what the engine said.
     """
-    candidate = page["candidates"].get(page["selected_engine"])
+    engine = engine or page["selected_engine"]
+    candidate = page["candidates"].get(engine)
     if candidate is None:
         page.update(markdown="", lines=[], blocks=[])
         return
-    if page["selected_engine"] in (INDRA, GUIDED_ENGINE):
+    if engine in (INDRA, GUIDED_ENGINE):
         reading = restore_order(candidate)
         page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
                     blocks=copy.deepcopy(reading["blocks"]))
-    elif page["selected_engine"] in office.ENGINES:
+    elif engine in office.ENGINES:
         page.update(markdown=candidate["text"], lines=[], blocks=copy.deepcopy(candidate["blocks"]))
         for block in page["blocks"]:
             if block["label"] == "Text" and is_heading(block["text"].strip()):
                 block["label"] = "Section-Header"
     else:
-        build = vlm_blocks if page["selected_engine"] == VLM else text_blocks
+        build = vlm_blocks if engine == VLM else text_blocks
         page.update(markdown=candidate["text"], lines=[], blocks=build(candidate["text"]))
     page["blocks"] = [{**block, "id": f"{file_id}:p{page['page']}:b{number}"}
                       for number, block in enumerate(page["blocks"], 1)]
 
 
-def annotate(file: dict, *, model=None, amends: bool | None = None, in_outline: bool = True) -> None:
+def annotate(file: dict, *, model=None, amends: bool | None = None, in_outline: bool = True,
+             shown: Callable[[dict], str] | None = None) -> None:
     """Rebuild reading views, outline and table links from the candidates.
+
+    ``shown`` names the engine whose reading a page shows; without it that is the page's selected engine.
 
     A ``model`` lists the lines it proposes on their pages; with ``in_outline`` they are also outline nodes.
     """
     for page in file["pages"]:
-        set_view(file["id"], page)
+        set_view(file["id"], page, shown(page) if shown else None)
         page.pop("possible_missed_headings", None)   # a view of the last run, never part of a stored record
     if model is not None:
         mark_possible_missed_headings(file["pages"], model, amends)

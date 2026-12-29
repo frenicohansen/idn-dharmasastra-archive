@@ -6,6 +6,7 @@ import re
 from collections import Counter
 
 from ..read import office
+from ..read.indra_worker import GUIDED_ENGINE
 from ..read.page_facts import KEY
 from ..record import INDRA, POPPLER, VLM, year_of
 from .native import RASTER_THRESHOLD, native_quality
@@ -17,6 +18,25 @@ UNVERIFIED_RASTER = 0.2   # one raster spans at least this much of both page axe
 SPARSE_RASTER = 0.1       # a smaller raster warrants review when very little native layout is visible
 SPARSE_LINES = 5
 VISUAL_INK = 0.007        # share of the inner page that is ink outside every text box: a chart, a seal or a photograph
+
+
+def shown_engine(page: dict) -> str:
+    """The engine whose reading is published as the text of the page.
+
+    It is the engine the router selected, except that an Indra page which also holds a guided reading with edits shows
+    that one. The guided reading is used only while it keeps every digit of the raw one, so the number checks hold.
+    A page whose reading the GPU reader replaced has another selected engine and is left alone."""
+    engine = page["selected_engine"]
+    if engine != INDRA:
+        return engine
+    raw, guided = page["candidates"].get(INDRA), page["candidates"].get(GUIDED_ENGINE)
+    if guided and guided.get("edits") and raw and digits(guided) == digits(raw):
+        return GUIDED_ENGINE
+    return engine
+
+
+def digits(reading: dict) -> str:
+    return "".join(char for line in reading["lines"] for char in line["text"] if char.isdigit())
 
 
 def image_body(page: dict) -> bool:

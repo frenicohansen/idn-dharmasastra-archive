@@ -372,6 +372,63 @@ class Scan(unittest.TestCase):
         self.assertEqual(before["text"], after["text"])
 
 
+class GuidedReading(unittest.TestCase):
+    """The guided reading of an Indra page is the text of the page; the raw reading stays as evidence."""
+
+    SHA = "a" * 64
+    LINES = [("Setiap orang waji membayar pajak sebesar 15 persen.", 100, 100, 1500), ("Pasal 3 berlaku sejak 1 Januari 1999.", 100, 160, 1500)]
+
+    def guided_page(self, new="wajib", extra=None):
+        from idn_dharmasastra_archive.ocr.read import guided_reading
+        page = scanned(1, [plain(self.LINES)])
+        raw = page["candidates"]["indra_tiny"]
+        edit = {"line": 0, "token": 2, "box": raw["lines"][0]["box"], "old": "waji", "new": new, "min_p": .9, "support_p": .8}
+        page["candidates"]["indra_tiny_lm"] = guided_reading.apply_edits(raw, [edit, *(extra or [])], self.SHA)
+        return page
+
+    def test_published_text_follows_the_guided_reading_and_the_page_row_names_it(self):
+        page = self.guided_page()
+        raw_before = json.dumps(page["candidates"]["indra_tiny"], sort_keys=True)
+        regulation, evidence = build(page)
+        self.assertIn("Setiap orang wajib membayar pajak", regulation["text"])
+        self.assertNotIn("waji ", regulation["text"])
+        self.assertEqual("indra_tiny_lm", evidence[0]["reader"])
+        self.assertEqual(["indra_tiny_lm"], [row["reader"] for row in regulation["pages"]])
+        self.assertEqual([{"line": 0, "word": 2, "box": [100, 100, 1500, 140], "read": "waji", "published": "wajib"}],
+                         evidence[0]["changed_words"])
+        self.assertIn("waji", evidence[0]["readings"]["indra_tiny"])
+        self.assertEqual(raw_before, json.dumps(page["candidates"]["indra_tiny"], sort_keys=True))
+        self.assertEqual("indra_tiny", page["selected_engine"])
+
+    def test_a_page_without_edits_reads_as_before(self):
+        plain_page = scanned(1, [plain(self.LINES)])
+        page = self.guided_page()
+        page["candidates"]["indra_tiny_lm"]["edits"] = []
+        again, evidence = build(page)
+        self.assertEqual(build(plain_page)[0]["text"], again["text"])
+        self.assertEqual("indra_tiny", evidence[0]["reader"])
+        self.assertEqual([], evidence[0]["changed_words"])
+
+    def test_a_page_the_gpu_reader_took_over_is_left_alone(self):
+        page = self.guided_page()
+        page["candidates"]["lightonocr_2_1b"] = {"text": "Setiap orang waji membayar pajak sebesar 15 persen."}
+        page["selected_engine"] = "lightonocr_2_1b"
+        regulation, evidence = build(page)
+        self.assertEqual("lightonocr_2_1b", evidence[0]["reader"])
+        self.assertEqual([], evidence[0]["changed_words"])
+        self.assertIn("waji", regulation["text"])
+
+    def test_edits_never_change_a_digit_and_a_reading_that_did(self):
+        regulation, evidence = build(self.guided_page())
+        digits = lambda value: "".join(c for c in value if c.isdigit())
+        self.assertEqual(digits(" ".join(text for text, *_ in self.LINES)), digits(regulation["text"]))
+        broken = self.guided_page()
+        broken["candidates"]["indra_tiny_lm"]["lines"][1]["text"] = "Pasal 3 berlaku sejak 1 Januari 1989."
+        regulation, evidence = build(broken)
+        self.assertIn("1999", regulation["text"])
+        self.assertEqual("indra_tiny", evidence[0]["reader"])
+
+
 class NoLostCharacters(unittest.TestCase):
     def test_a_dropped_line_stops_the_build(self):
         whole = text.page_lines
