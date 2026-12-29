@@ -3,7 +3,7 @@
 ``uv run python -m idn_dharmasastra_archive.ocr.run.archive_run`` walks the jenis in a fixed order, cuts each
 into batches of regulations (saved to disk when planned, so a restart never re-plans them) and each batch
 into shards whose originals fit scratch. A shard downloads its originals, runs ``tiered-laws local --resume``
-and drops the originals. A finished batch is exported and indexed.
+and drops the originals. It only writes records: ``build-dataset`` publishes them, over all batches at once.
 """
 
 from __future__ import annotations
@@ -503,33 +503,16 @@ class Run:
         return code
 
     def finalize(self, batch: Path, members: list[Regulation]) -> None:
-        """Export and index a finished batch. Without ``complete`` the next start repeats this, not the OCR."""
-        self.check()
-        dataset, export, index = batch / "dataset", batch / "export", batch / "export/corpus.sqlite"
+        """Mark a batch as finished, with what is missing in it."""
         have = read_directory(batch)
-        chunks = 0
-        if have:
-            for command in (["build-dataset", str(dataset), str(batch)],
-                            ["export-laws", str(dataset), "--out", str(export)],
-                            ["search-laws", "build", str(export / "records.jsonl.gz"), "--out", str(index)]):
-                code = self.execute(command, dict(os.environ))
-                if code and not (command[0] == "build-dataset" and code == 1):   # 1: some regulation was left out
-                    log(f"{command[0]} failed for {batch}. Its records are kept, the next start tries again.")
-                    return
-            with contextlib.closing(sqlite3.connect(f"{index.as_uri()}?mode=ro", uri=True)) as db:
-                if db.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                    log(f"Index integrity check failed for {batch}. The next start tries again.")
-                    return
-                chunks = db.execute("SELECT count(*) FROM chunks").fetchone()[0]
         pages = sum(row.pages for row in have.values())
         failed = sum(row.failed for row in have.values())
         abandoned = sorted(reg.bpk_id for reg in members if reg.bpk_id not in have)
         incomplete = sorted(set(have) - complete_records(batch))
         write_atomic(batch / "complete", json.dumps({"regulations": len(have), "pages": pages, "failed_pages": failed,
-                                                      "chunks": chunks, "abandoned": abandoned,
-                                                      "incomplete": incomplete}) + "\n")
-        log(f"{batch.parent.name} {batch.name} indexed: {len(have)} regulations, {pages} pages, {chunks} chunks,"
-            f" {failed} failed pages, {len(abandoned)} abandoned, {len(incomplete)} incomplete")
+                                                      "abandoned": abandoned, "incomplete": incomplete}) + "\n")
+        log(f"{batch.parent.name} {batch.name} finished: {len(have)} regulations, {pages} pages, {failed} failed pages,"
+            f" {len(abandoned)} abandoned, {len(incomplete)} incomplete")
 
 
 # --- status ---------------------------------------------------------------------------------------------------------------

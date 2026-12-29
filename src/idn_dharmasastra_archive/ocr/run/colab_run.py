@@ -342,7 +342,6 @@ class Driver:
         self.run, self.colab, self.bundle, self.lanes = run, colab, bundle, lanes
         self.lane = lane or Lane
         self.lock = threading.Lock()          # Run's ledger of failures, and the batch plan
-        self.finalizing = threading.Lock()    # one export at a time
         self.opening = threading.Lock()       # one ``colab new`` at a time, bursts were refused
         self.opened: set[str] = set()
         self.remaining = batches
@@ -410,8 +409,7 @@ class Driver:
 
     def finalize(self, batch: Path, members: list[Regulation]) -> None:
         self.sync(batch)
-        with self.finalizing:
-            self.run.finalize(batch, members)
+        self.run.finalize(batch, members)
 
     def request_stop(self) -> None:
         self.run.request_stop()

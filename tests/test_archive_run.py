@@ -186,14 +186,16 @@ class NetworkTests(Tree):
         self.assertEqual((reserve.call_count, wait.call_count), (2, 1))
         self.assertEqual(self.runner.attempts(), {})
 
-    def test_failed_export_leaves_the_batch_open_and_does_not_stop_the_run(self):
+    def test_a_finished_batch_names_what_is_missing_and_holds_only_records(self):
         (self.batch / "regulations").mkdir()
-        record = self.batch / "regulations/1.json"
-        record.write_text("{}")
-        with patch.object(run.Run, "execute", return_value=1), patch.object(run, "MIN_FREE_BYTES", 0):
-            self.assertTrue(self.runner.run_batch("pp", 1, [self.index[1]]))
-        self.assertFalse((self.batch / "complete").exists())
-        self.assertTrue(record.is_file())
+        (self.batch / "regulations/1.json").write_text('{"status": "auto_accepted"}')
+        for _ in range(run.MAX_ATTEMPTS):
+            self.runner.fail(self.index[2], "not found")
+        with patch.object(run.Run, "execute", side_effect=AssertionError("nothing is left to run")):
+            self.assertTrue(self.runner.run_batch("pp", 1, [self.index[1], self.index[2]]))
+        summary = json.loads((self.batch / "complete").read_text())
+        self.assertEqual((summary["regulations"], summary["abandoned"], summary["incomplete"]), (1, [2], []))
+        self.assertEqual(sorted(path.name for path in self.batch.iterdir()), ["complete", "regulations"])
 
 
 if __name__ == "__main__":
