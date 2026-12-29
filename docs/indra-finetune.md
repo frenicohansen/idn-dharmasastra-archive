@@ -29,6 +29,13 @@ The first report said the training data held no line of any test law. That was w
 * Judge any combined reader on clean modern pages and tables before anything else. A page selector (scan quality learned, not year or confidence) is the open question; stock page confidence does not separate the damaged pages.
 * Tools: `mix.py` (weights), `combine_lines.py` (line sets: stored probabilities, averages), `combine_page.py` (whole pages with a mixed or averaged recognizer, `png` renders pages), `combine_judge.py` (merge rules, scoring from earlier verdicts, blind sheets of what is new), `select40.py` (fresh pages from unseen laws).
 
+## The mixed reader for laws before 1973 (one rule, one test)
+
+* Rule (`old_rule.py`, frozen with hashes in `combine/FROZEN-old.json` before any test page was read): the mixed reader (alpha 0.6, gate `nonempty,conf,words`, guided reading) is used only for a law whose year in the file id is before 1973 and only on pages whose language label (`page_language.py`, `ocr/language.py` of `feat/language-label`) is `id`; any other label, `undetermined` included, keeps stock. A line in which the mix changes the digits of a word keeps stock's word there and is noted as disputed; the other changed words are taken over.
+* Test: 50 pages from 50 unseen laws before 1973 (`select50.py`; 42 Keppres, 6 UU, 1 PP, 1 perda; only 7 unseen UU/PP laws existed, so the rest is natural share), blind X/Y sheets, all 577 changed groups judged (`tally50.py`). Result: 44 pages carried the label `id` and were read by the rule; **563 words fixed, 21 damaged (26.8, interval by page 17.8 to 47.8)**, 246 words wrong on both sides, no page worse than stock. The 25 pages where stock confidence is 0.9 or more: 136 fixed, 6 damaged. Numbers: no digit made wrong; one reference code lost a letter (`No.37/P.M./P.D./1964` to `P.K.`) and one `5•` became `5.`.
+* Where stock and the mix disagree on a digit (the disputed lines, kept as stock): of 31 real number groups stock was right 3 times, the mix 18 times, both wrong 10 times, 2 unreadable. The digit guard therefore costs more than it saves before 1973 on this sample.
+* Tools added: `old_rule.py`, `page_language.py`, `select50.py` (pages from unseen laws, national types first), `tally50.py`.
+
 ## Tools (`scripts/indra_finetune/`)
 
 Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapshot), `DHARMA_OUT` (the output tree of the archive run), `INDRA_FT_WORK` (scratch and the Colab log). Run 1 also had tools to prove model equality and write-back (`inspect_onnx`, `check_equal`, `writeback_same`); `indra_torch.py` still has the executor and `write_back`, and the proofs are in the run-1 report. The tools run in their own environment (torch CPU, onnx, onnxruntime, safetensors, numpy, pillow); the archiver does not depend on them.
@@ -42,7 +49,7 @@ Paths come from the environment: `INDRA_TINY_DIR` (the stock `indra-tiny` snapsh
 | training | `finetune.py` (CTC, QAT, KL anchor on retain lines, per-group validation) |
 | Colab T4 | `pack.py`, `drive_colab.py`, `remote_*.py`, `run2.sh` (what runs on the VM) |
 | scoring | `score.py` (greedy CER), `compare.py` (law-level paired bootstrap), `select_test.py` and `testf.py` (frozen test, reading), `page_run.py` and `page_diff.py` (whole pages end to end through `indra_ocr`; blind X/Y sheets and a tally) |
-| combining | `mix.py`, `combine_lines.py`, `combine_page.py`, `combine_judge.py`, `select40.py` |
+| combining | `mix.py`, `combine_lines.py`, `combine_page.py`, `combine_judge.py`, `select40.py`, `select50.py`, `tally50.py`, `old_rule.py`, `page_language.py` |
 
 ## Rules for any next run
 

@@ -26,7 +26,7 @@ def render_png(pages_json, outdir, chunk=6):
         part = {k: pages[k] for k in range(s, min(s + chunk, len(pages))) if not (outdir / f'{k:02d}.png').exists()}
         if not part: continue
         tmp = Path(tempfile.mkdtemp(dir=outdir)); sub = [part[k] for k in part]
-        page_run.render(sub, tmp)
+        page_run.render(sub, tmp, tmp / 'pdf')
         for i, k in enumerate(part):
             ppm = tmp / f'{i:02d}.ppm'
             if ppm.exists(): cv2.imwrite(str(outdir / f'{k:02d}.png'), w.gray_like_png(str(ppm)))

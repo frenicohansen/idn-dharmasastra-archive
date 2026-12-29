@@ -8,8 +8,8 @@ import hashlib, importlib.util, json, os, shutil, subprocess, sys, time, urllib.
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-def render(pages, ppm):
-    ppm.mkdir(parents=True, exist_ok=True); tmp = Path('/tmp/dharmasastra-triage/indra-ft/dlpages'); tmp.mkdir(parents=True, exist_ok=True)
+def render(pages, ppm, tmp=None):
+    ppm.mkdir(parents=True, exist_ok=True); tmp = Path(tmp or '/tmp/dharmasastra-triage/indra-ft/dlpages'); tmp.mkdir(parents=True, exist_ok=True)
     def one(k):
         p = pages[k]; out = ppm / f'{k:02d}.ppm'
         if out.exists(): return k, 'cached'
