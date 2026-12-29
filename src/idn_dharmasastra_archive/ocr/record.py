@@ -21,6 +21,7 @@ INDRA_VERSION = "1.3.1"
 DPI = 300
 VLM = "lightonocr_2_1b"
 INDRA = "indra_tiny"
+MIXED = "indra_mixed"   # Indra's reading with the mixed recognizer for laws before 1973, see judge/mixed.py
 POPPLER = "poppler"
 FURNITURE = {"Page-Header", "Page-Footer"}   # the labels of what is printed on every page, not of its body
 OFFICE_FORMATS = frozenset({"doc", "docx", "rtf", "xls", "xlsx"})

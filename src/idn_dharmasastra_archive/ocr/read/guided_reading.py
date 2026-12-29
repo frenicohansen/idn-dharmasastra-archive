@@ -82,12 +82,18 @@ def apply_edits(reading: dict, edits: list[dict], model_sha256: str, protected: 
     before it (a line-end hyphen that Indra joined to the next line is looked for without it), and an edit whose
     line cannot be found there is dropped. ``reading`` is not changed.
     """
-    lines, blocks = reading["lines"], reading["blocks"]
     by_line: dict[int, list[dict]] = {}
     for edit in edits:
         core = split_token_edges(edit["old"])
-        if core and core[1].lower() not in protected and 0 <= edit["line"] < len(lines):
+        if core and core[1].lower() not in protected and 0 <= edit["line"] < len(reading["lines"]):
             by_line.setdefault(edit["line"], []).append(edit)
+    return rewrite(reading, by_line, model_sha256)
+
+
+def rewrite(reading: dict, by_line: dict[int, list[dict]], model_sha256: str) -> dict:
+    """``reading`` with the word edits ``by_line`` written into its lines, blocks and markdown; the same reading
+    as ``apply_edits`` makes, for edits that are already chosen. An edit that does not fit is dropped."""
+    lines, blocks = reading["lines"], reading["blocks"]
     new_text = {number: _edited_text(lines[number]["text"], found) for number, found in by_line.items()}
     ranges = _block_ranges(blocks, lines) if blocks else []
     markdown, at, spans = reading["markdown"], 0, {}

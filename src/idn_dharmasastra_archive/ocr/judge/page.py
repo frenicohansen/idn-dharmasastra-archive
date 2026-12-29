@@ -8,7 +8,7 @@ from collections import Counter
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
 from ..read.page_facts import KEY
-from ..record import INDRA, POPPLER, VLM, year_of
+from ..record import INDRA, MIXED, POPPLER, VLM, year_of
 from .native import RASTER_THRESHOLD, native_quality
 from .ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
 
@@ -23,15 +23,18 @@ VISUAL_INK = 0.007        # share of the inner page that is ink outside every te
 def shown_engine(page: dict) -> str:
     """The engine whose reading is published as the text of the page.
 
-    It is the engine the router selected, except that an Indra page which also holds a guided reading with edits shows
-    that one. The guided reading is used only while it keeps every digit of the raw one, so the number checks hold.
-    A page whose reading the GPU reader replaced has another selected engine and is left alone."""
+    It is the engine the router selected, except that an Indra page which also holds a reading with edits shows it:
+    the mixed reading (``judge/mixed.py``) before the guided one. A reading is used only while it keeps every digit of
+    the raw one, so the number checks hold. A page whose reading the GPU reader replaced has another selected engine
+    and is left alone."""
     engine = page["selected_engine"]
     if engine != INDRA:
         return engine
-    raw, guided = page["candidates"].get(INDRA), page["candidates"].get(GUIDED_ENGINE)
-    if guided and guided.get("edits") and raw and digits(guided) == digits(raw):
-        return GUIDED_ENGINE
+    raw = page["candidates"].get(INDRA)
+    for name in (MIXED, GUIDED_ENGINE):
+        edited = page["candidates"].get(name)
+        if edited and edited.get("edits") and raw and digits(edited) == digits(raw):
+            return name
     return engine
 
 
