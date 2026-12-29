@@ -88,9 +88,6 @@ FILE_IDS = {"kab", "kota", "prov"}                                # "perda-kab-s
 SPELLING = {"ch", "dj", "nj", "oe", "sj", "tj"}                   # letter pairs of the old spelling, for search only
 ROMAN = {"iv", "ix", "xl", "xc", "cd", "cm"}
 ALLOWED_WORDS = HEADING_WORDS | MARKUP | LABELS | FILE_IDS | SPELLING | ROMAN
-# Left to the rewrite of structure/ (its worker owns these files): delete a line when its word is gone.
-UNCHECKED_FILES = {"structure/heading_model.py"}
-OWED_WORDS = {"structure/text.py": {"asal"}}
 RE_PATTERN_CALLS = {"compile", "search", "match", "fullmatch", "split", "findall", "finditer", "sub", "subn"}
 WORD_RULE = ("The code may know only the six official heading words (Pasal, BAB, Bagian, Paragraf, Lampiran, "
              "Penjelasan) and markup such as HTML tags, pdfinfo and Colab labels or BPK file ids. Other "
@@ -149,8 +146,6 @@ def pattern_words_by_file():
     found = {}
     for path in sorted(OCR_ROOT.rglob("*.py")):
         name = path.relative_to(OCR_ROOT).as_posix()
-        if name in UNCHECKED_FILES:
-            continue
         tree = ast.parse(path.read_bytes())
         constants = {node.targets[0].id: node.value for node in tree.body if isinstance(node, ast.Assign)
                      and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)}
@@ -181,8 +176,7 @@ class RepositoryInvariantTests(unittest.TestCase):
 
     def test_patterns_name_no_word_but_the_headings(self):
         offenders = [f"{name}:{line} {word!r}" for name, words in pattern_words_by_file().items()
-                     for word, line in words.items()
-                     if word not in ALLOWED_WORDS and word not in OWED_WORDS.get(name, ())]
+                     for word, line in words.items() if word not in ALLOWED_WORDS]
         self.assertEqual(offenders, [], WORD_RULE)
 
     def test_the_word_rule_reads_patterns_built_from_parts(self):
