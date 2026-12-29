@@ -40,7 +40,9 @@ GATE_LOW_CONF_PROB = 0.35
 GATE_LOW_CONF_MAX_LATN = 0.25
 GATE_LOW_CONF_INDRA = 0.70
 MULTI_SCRIPT_PROB = 0.35
+MULTI_SCRIPT_RATIO = 0.50
 JPN_MIN_PROB = 0.25
+VERTICAL_LAYOUT_RATIO = 1.25
 
 PP_HEIGHT = 48
 PP_MIN_WIDTH = 320
@@ -229,7 +231,27 @@ def verify_models(models_dir: Path, *, check_tesseract: bool = True) -> dict[str
     return verified
 
 
-def classify_decision(probs: dict[str, float], indra_mean_conf: float = 0.0) -> str | None:
+def is_vertical_layout(gray) -> bool:
+    """Whether the page's ink forms vertical text columns (tategaki) rather than horizontal lines."""
+    import numpy as np
+
+    trimmed, _, _ = trim_border(gray)
+    h, w = trimmed.shape[:2]
+    inner = trimmed[int(h * 0.06):int(h * 0.94), int(w * 0.06):int(w * 0.94)]
+    if inner.size == 0:
+        return False
+    ink = (inner < 180).astype(np.float32)
+    row_std = float(ink.mean(axis=1).std())
+    col_std = float(ink.mean(axis=0).std())
+    return col_std > VERTICAL_LAYOUT_RATIO * max(1e-6, row_std)
+
+
+def classify_decision(
+    probs: dict[str, float],
+    indra_mean_conf: float = 0.0,
+    *,
+    vertical: bool | None = None,
+) -> str | None:
     """Decide whether a page is non-Latin and which script reader to dispatch, or None for Latin."""
     latn = float(probs.get("Latn", 0.0))
     nl = {code: float(prob) for code, prob in probs.items() if code != "Latn"}
@@ -243,15 +265,21 @@ def classify_decision(probs: dict[str, float], indra_mean_conf: float = 0.0) -> 
     if not triggered:
         return None
 
-    # Count distinct non-Latin script groups >= 0.35 (Hani + Jpan is Japanese, not multi-script).
-    active_groups: set[str] = set()
+    # Count distinct non-Latin script groups >= 0.35 (Hani + Jpan is one CJK/Japanese group).
+    # Require a close runner-up (or 3+ groups) so a strong single-script page (e.g. Arab 0.88)
+    # with minor bleed into a similar script is not misclassified as a multilingual cover.
+    group_probs: dict[str, float] = {}
     for code, prob in nl.items():
         if prob >= MULTI_SCRIPT_PROB:
-            active_groups.add("CJK_JP" if code in ("Hani", "Jpan") else code)
-    if len(active_groups) >= 2:
+            group = "CJK_JP" if code in ("Hani", "Jpan") else code
+            group_probs[group] = max(group_probs.get(group, 0.0), prob)
+    ranked = sorted(group_probs.values(), reverse=True)
+    if len(ranked) >= 3 or (len(ranked) == 2 and ranked[1] >= MULTI_SCRIPT_RATIO * ranked[0]):
         return "multi"
 
     if top_code in ("Hani", "Jpan"):
+        if vertical is not None:
+            return "japanese_vertical" if vertical else "chinese"
         jpan = nl.get("Jpan", 0.0)
         hani = nl.get("Hani", 0.0)
         if jpan >= JPN_MIN_PROB and (top_code == "Jpan" or jpan >= 0.5 * hani):
@@ -527,8 +555,9 @@ class ScriptReaderSuite:
         reruns do not re-fetch the page.
         """
         probs = self.classifier.predict(gray300)
-        script = classify_decision(probs, indra_mean_conf=indra_mean_conf)
         top_code, top_prob = max(probs.items(), key=lambda item: item[1])
+        vertical = is_vertical_layout(gray300) if top_code in ("Hani", "Jpan") else None
+        script = classify_decision(probs, indra_mean_conf=indra_mean_conf, vertical=vertical)
         gate = {
             "model_sha256": self.classifier.sha256,
             "top_script": top_code,

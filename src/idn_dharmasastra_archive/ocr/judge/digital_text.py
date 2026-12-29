@@ -43,6 +43,7 @@ SCRIPT_GATE_MIN_LINES = 3
 SCRIPT_GATE_MAX_CONF = 0.89
 SCRIPT_GATE_MIN_BPC = 4.2
 SCRIPT_GATE_MAX_DIGIT_FRAC = 0.35
+SCRIPT_GATE_DIGIT_CONF_FLOOR = 0.70
 
 TAG_RE = re.compile(r"<[^>]+>")
 MD_HDR_RE = re.compile(r"(?m)^\s*#+\s*")
@@ -272,7 +273,8 @@ def wants_script_gate_from_reading(
     if not chars:
         return False, round(mean_conf, 4)
     digit_frac = sum(char.isdigit() for char in chars) / len(chars)
-    if digit_frac > SCRIPT_GATE_MAX_DIGIT_FRAC:
+    # When Indra's confidence is very low (< 0.70), Hangul/CJK blocks are misread as digits.
+    if mean_conf >= SCRIPT_GATE_DIGIT_CONF_FLOOR and digit_frac > SCRIPT_GATE_MAX_DIGIT_FRAC:
         return False, round(mean_conf, 4)
     if lm.bits_per_char(body)["min_bpc"] < SCRIPT_GATE_MIN_BPC:
         return False, round(mean_conf, 4)

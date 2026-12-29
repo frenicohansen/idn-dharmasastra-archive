@@ -29,6 +29,11 @@ class ScriptClassifierDecisionTests(unittest.TestCase):
     def test_multilingual_un_cover_routes_to_multi_unread(self):
         probs = {"Arab": 0.48, "Cyrl": 0.42, "Hani": 0.41, "Latn": 0.30}
         self.assertEqual(sr.classify_decision(probs, indra_mean_conf=0.50), "multi")
+        # Strong single-script Arabic page with minor runner-up noise stays Arabic
+        self.assertEqual(sr.classify_decision({"Arab": 0.89, "Hebr": 0.38, "Latn": 0.15}, indra_mean_conf=0.55), "arabic")
+        # Horizontal layout disambiguates Chinese from vertical Japanese even with Jpan bleed
+        self.assertEqual(sr.classify_decision({"Hani": 0.65, "Jpan": 0.35, "Latn": 0.10}, vertical=False), "chinese")
+        self.assertEqual(sr.classify_decision({"Hani": 0.78, "Jpan": 0.20, "Latn": 0.10}, vertical=True), "japanese_vertical")
 
     def test_low_confidence_fallback_triggers_when_latin_is_low(self):
         probs = {"Latn": 0.15, "Geor": 0.38}
