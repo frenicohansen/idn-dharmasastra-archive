@@ -770,7 +770,7 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             log("Stopping: archive.org stayed unreachable. Nothing was changed for the affected regulations, rerun to resume.")
             return EXIT_NETWORK
         log(f"Fetched {run.fetched / 1e6:.0f} MB. {len(run.works)} regulations still have work.")
-        if args.mixed:
+        if args.mixed and run.mixed_waiting:
             log(f"{run.mixed_waiting} pages that Indra read in this pass wait for their mixed reading: run the pass again.")
     return 0
 
