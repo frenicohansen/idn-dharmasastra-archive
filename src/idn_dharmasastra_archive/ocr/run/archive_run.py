@@ -505,16 +505,17 @@ class Run:
     def finalize(self, batch: Path, members: list[Regulation]) -> None:
         """Export and index a finished batch. Without ``complete`` the next start repeats this, not the OCR."""
         self.check()
-        export, index = batch / "export", batch / "export/corpus.sqlite"
+        dataset, export, index = batch / "dataset", batch / "export", batch / "export/corpus.sqlite"
         have = read_directory(batch)
         chunks = 0
         if have:
-            for command in (["export-laws", str(batch / "regulations"), "--out", str(export), "--gzip", "--skip-html"],
+            for command in (["build-dataset", str(dataset), str(batch)],
+                            ["export-laws", str(dataset), "--out", str(export)],
                             ["search-laws", "build", str(export / "records.jsonl.gz"), "--out", str(index)]):
-                if self.execute(command, dict(os.environ)):
+                code = self.execute(command, dict(os.environ))
+                if code and not (command[0] == "build-dataset" and code == 1):   # 1: some regulation was left out
                     log(f"{command[0]} failed for {batch}. Its records are kept, the next start tries again.")
                     return
-            (export / "records.jsonl").unlink(missing_ok=True)
             with contextlib.closing(sqlite3.connect(f"{index.as_uri()}?mode=ro", uri=True)) as db:
                 if db.execute("PRAGMA quick_check").fetchone() != ("ok",):
                     log(f"Index integrity check failed for {batch}. The next start tries again.")

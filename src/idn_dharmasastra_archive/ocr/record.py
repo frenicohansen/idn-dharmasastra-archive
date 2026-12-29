@@ -38,9 +38,7 @@ class Block(TypedDict):
     label: str
     text: str
     id: NotRequired[str]            # structure: ``<file id>:p<page>:b<n>``
-    heading_id: NotRequired[str]    # structure
     bbox: NotRequired[list[float]]  # Indra and Office blocks; a VLM block has none
-    list: NotRequired[dict]
     table: NotRequired[dict]        # parsed rows, with the position of each cell
     table_warning: NotRequired[str]
 
@@ -124,8 +122,6 @@ class File(TypedDict):
     status: str                                   # convert: processed, missing, failed or unsupported
     page_count: int | None                        # read
     pages: list[Page]
-    outline: list                                 # structure: derived, rebuilt on every use
-    table_links: list
     error: NotRequired[str]                       # convert
     errors: NotRequired[list[str]]
     pdf_facts_v1: NotRequired[dict]               # read
@@ -151,7 +147,6 @@ class Record(TypedDict):
     files: list[File]
     status: str                                   # judge
     tier_summary: TierSummary
-    review_flags: list                            # structure
 
 
 def conversion_header(bpk_id: int, version: str) -> dict:

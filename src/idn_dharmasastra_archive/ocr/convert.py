@@ -28,7 +28,6 @@ from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverag
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
 from .record import INDRA, MIXED, OFFICE_FORMATS, POPPLER, VLM, matching_record, reusable_file, write_record, year_of
 from .sources import source_file
-from .structure.outline import attach_legal_structure, possible_unmapped_annex
 from .structure.tables import attach_tables
 from .structure.tables import markdown_rows
 from .structure.view import annotate, set_view
@@ -61,7 +60,6 @@ def summarize(record: dict) -> None:
     else:
         record["status"] = next((status for status in ("tier3_queued", "needs_review")
                                  if status in statuses), "auto_accepted")
-    record["review_flags"] = possible_unmapped_annex(record["files"])
 
 
 def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
@@ -103,7 +101,7 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
 
 def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
                  model: tuple[DualCharLM, Router]) -> dict:
-    file = {**entry, "page_count": None, "pages": [], "outline": [], "table_links": []}
+    file = {**entry, "page_count": None, "pages": []}
     if entry["format"] != "pdf" and entry["format"] not in OFFICE_FORMATS:
         return {**file, "status": "unsupported"}
     try:
@@ -317,8 +315,7 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
                 if problems := guided_reading.attach(file["pages"], edits, lm_sha256, file["id"], file.get("bpk_detail_url")):
                     raise ValueError(f"{file['id']}: {problems[0]}")
                 stats["guided_pages"] += len(edits)
-            file["outline"] = attach_legal_structure(file["pages"])
-            file["table_links"] = attach_tables(file["pages"])
+            attach_tables(file["pages"])
             stats["indra_pages"] += len(added)
         for number, value in got["orientation"].items():   # what is true of the Indra reading, kept once
             if INDRA in pages[number]["candidates"] and "orientation" not in pages[number]:

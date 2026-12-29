@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from ..record import INDRA
+from ..record import FURNITURE, INDRA
+from .text import heading
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -107,7 +108,22 @@ class Row:
         return None
 
 
-def rows(pages: list[dict], exact) -> list[Row]:
+AMENDMENT_TITLE = re.compile(r"\bperubahan(?:\s+(?:pertama|ke\w+))?\s+atas\b", re.IGNORECASE)
+
+
+def exact_headings(page: dict) -> dict[tuple[int, int], tuple[str, int | None]]:
+    """The lines the exact parser reads as headings: (block index, line) -> (kind, number). They anchor the sequences."""
+    found = {}
+    for index, block in enumerate(page.get("blocks", [])):
+        if block["label"] == "Page-Footer":
+            continue
+        for line, text in enumerate(block["text"].splitlines(), 1):
+            if exact := heading(text):
+                found[index, line] = exact[0], numeral(exact[1])
+    return found
+
+
+def rows(pages: list[dict]) -> list[Row]:
     """Collect block lines with their actual OCR measurements and exact-heading neighbours."""
     data = []
     for page in pages:
@@ -126,7 +142,7 @@ def rows(pages: list[dict], exact) -> list[Row]:
         right = max((b[2] for b in body), default=1)
         bottom = max((b[3] for b in body), default=1)
         span = max(right - left, 1)
-        confirmed = exact(page)
+        confirmed = exact_headings(page)
         for index, block in enumerate(blocks):
             area = block.get("bbox")
             for i, raw in enumerate(block["text"].splitlines(), 1):
@@ -238,6 +254,76 @@ class HeadingModel:
             return kind, {"reason": "heading_found_by_model", "score": round(score, 6),
                           "number_implied_by_sequence": row.implied(kind)}
         return None
+
+
+def model_reading(row: Row, model: HeadingModel) -> tuple[str, int | None] | None:
+    """The heading kind and number a line reads as, from the exact parser or else the model's best class."""
+    if row.exact:
+        return row.exact, row.number
+    if not eligible(row):
+        return None
+    kind, _ = model.score(row)
+    if kind == "none":
+        return None
+    return kind, numeral(printed_number(row.text, kind)) if kind in NUMBERED else None
+
+
+def is_catchword(row: Row, kind: str, body: dict[int, list[Row]], model: HeadingModel) -> bool:
+    """The last text line of a page that repeats a heading the next page opens with.
+
+    "Opens" is the next page's first three text lines, so a letterhead above the heading does not hide
+    it. The opening's reading may itself be garbled, so only kind and number are compared, and a number
+    either side could not read matches. Layout decides, not spelling: a printed catchword is often
+    misread more than the heading it announces.
+    """
+    lines, following = body.get(row.page), body.get(row.page + 1)
+    if not lines or lines[-1] is not row or not following:
+        return False
+    number = numeral(printed_number(row.text, kind)) if kind in NUMBERED else None
+    for line in following[:3]:
+        if (opening := model_reading(line, model)) and opening[0] == kind and (
+                number is None or opening[1] is None or number == opening[1]):
+            return True
+    return False
+
+
+def model_headings(pages: list[dict], model: HeadingModel, amends: bool | None = None) -> dict:
+    """Headings only the model sees. ``amends`` is what the regulation's facts say; unknown reads the title."""
+    found = {}
+    if not any(page.get("selected_engine") == INDRA for page in pages):
+        return found
+    if amends is None:
+        title = " ".join(block["text"] for block in pages[0].get("blocks", []))
+        amends = AMENDMENT_TITLE.search(title.casefold().partition("menimbang")[0][:1600]) is not None
+    data = rows(pages)
+    body = defaultdict(list)   # the text lines of each page, without header, footer, page number and stray marks
+    for row in data:
+        if row.label not in FURNITURE and sum(c.isalpha() for c in row.text) >= 3:
+            body[row.page].append(row)
+    for row in data:
+        if row.label != "Page-Header" and (result := model.find(row)):
+            kind, review = result
+            # Number sequences in amendment quotations belong to the cited law.
+            if not (amends and kind in NUMBERED) and not is_catchword(row, kind, body, model):
+                found.setdefault((row.page, row.block), []).append((row, kind, review))
+    return found
+
+
+def mark_possible_missed_headings(pages: list[dict], model: HeadingModel, amends: bool | None = None) -> None:
+    """Put the lines the model proposes on their page, and leave the text alone.
+
+    Each page gets ``possible_missed_headings``: kind, score, the block and line, the line as read, and the number
+    the neighbouring exact headings imply (None when they imply none).
+    """
+    by_page = {page["page"]: page for page in pages}
+    for page in pages:
+        page["possible_missed_headings"] = []
+    for (n, index), proposals in model_headings(pages, model, amends).items():
+        block_id = by_page[n]["blocks"][index]["id"]
+        by_page[n]["possible_missed_headings"] += [
+            {"kind": kind, "score": review["score"], "block_id": block_id, "line": row.line, "text": row.text,
+             "number_implied_by_sequence": review["number_implied_by_sequence"]}
+            for row, kind, review in sorted(proposals, key=lambda hit: hit[0].line)]
 
 
 @cache

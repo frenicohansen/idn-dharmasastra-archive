@@ -17,7 +17,7 @@ files, marked ``left_out``. A file that cannot be told stays in the text with it
 
 Each page also lists ``possible_missed_headings``: lines the packaged heading model takes for a heading that
 the exact parser did not. They are a hint only. They stay out of ``structure`` and ``text`` and do not make a
-page doubtful; ``--headings-in-outline`` also adds them to ``structure`` as nodes that need review (and marks
+page doubtful; ``--headings-in-structure`` also adds them to ``structure`` as nodes that need review (and marks
 their pages doubtful), and ``--heading-model FILE`` replaces the packaged model.
 
 One regulation is built and saved at a time, so a stopped run goes on where it was. A regulation is
@@ -46,9 +46,9 @@ from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine
 from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
-from ..structure.heading_model import HeadingModel, packaged
-from ..structure.text import (KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, letters, likely_picture,
-                             page_lines, paragraphs, scripts, solid, squash, strip_furniture, tree)
+from ..structure.heading_model import NUMBERED, HeadingModel, packaged, printed_number
+from ..structure.text import (KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, block_text, letters,
+                             likely_picture, page_lines, paragraphs, scripts, solid, squash, strip_furniture, tree)
 from ..structure.view import annotate
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
@@ -125,12 +125,15 @@ class Writer:
                     self.node("ayat" if label[0] == "(" and core[0].isdigit() else KIND[shape], label, core, 6, n, file)
                 for index, (page, text) in enumerate(segments):
                     if not (isinstance(kind, tuple) and index == 0) and (guess := guesses.get((page, text.strip()))):
-                        self.model_nodes.append({"id": guess["id"], "type": guess["heading_kind"],
-                                                 "label": guess["label"], "file": file, "page": page,
+                        self.model_nodes.append({"id": f"{guess['block_id']}:l{guess['line']}", "type": guess["kind"],
+                                                 "label": guess["text"], "file": file, "page": page,
                                                  "start": len(self.text), "end": len(self.text) + len(text.rstrip()),
-                                                 "status": guess["status"], "review": guess["review"],
-                                                 **({"number_as_read": guess["number_as_read"]}
-                                                    if guess.get("number_as_read") else {})})
+                                                 "status": "needs_review",
+                                                 "review": {"reason": "heading_found_by_model", "score": guess["score"],
+                                                            "number_implied_by_sequence":
+                                                                guess["number_implied_by_sequence"]},
+                                                 **({"number_as_read": printed_number(guess["text"], guess["kind"])}
+                                                    if guess["kind"] in NUMBERED else {})})
                     self.add(file, page, text)
                 if title_of and kind in ("centred", "p") and not mark:   # a title can run over centred lines
                     title_of["title"] = squash(title_of.get("title", "") + " " + self.text[start:])
@@ -164,7 +167,7 @@ def hyphen_bits(token: str) -> float:
     return total_bits(model, token)
 
 
-def read_file(file: dict, writer: Writer) -> list[dict]:
+def read_file(file: dict, writer: Writer, links: list[dict], in_structure: bool = False) -> list[dict]:
     """Write one PDF or Office file of the regulation; returns its page evidence."""
     doubts = {page["page"]: [] for page in file["pages"]}
     pages = {page["page"]: page_lines(page, doubts[page["page"]]) for page in file["pages"]}
@@ -184,18 +187,16 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
             starts.setdefault(n, []).append(["unread", [(n, "")], None])
     kept = {n: Counter(solid("".join(l.raw for l in lines))) for n, lines in pages.items()}
     guesses = {}
-    unique = {n: Counter(line.text for line in lines) for n, lines in pages.items()} if any(
-        node.get("heading_kind") for node in file.get("outline", [])) else {}
-    for node in file.get("outline", []):
-        if node.get("heading_kind"):
-            n, title = node["page"], squash(node["label"])
-            if unique[n][title] == 1:
-                guesses[n, title] = node
+    for page in file["pages"] if in_structure else ():
+        once = Counter(line.text for line in pages[page["page"]])
+        for guess in page.get("possible_missed_headings", []):
+            if once[title := squash(guess["text"])] == 1:
+                guesses[page["page"], title] = guess
     first_node = len(writer.nodes)
     first_model_node = len(writer.model_nodes)
     writer.node("file", file["id"], "", 0, 1, file["id"])
     writer.write(file["id"], paragraphs(pages, starts, joiner), urls,
-                 {link["to"]: link["from"] for link in file.get("table_links", [])}, guesses)
+                 {link["to"]: link["from"] for link in links}, guesses)
     for n in {node["page"] for node in writer.model_nodes[first_model_node:]}:
         doubts[n].append("heading_found_by_model")
     nodes = writer.nodes[first_node:]
@@ -241,7 +242,7 @@ def reading_characters(page: dict) -> Counter:
     if page["selected_engine"] == POPPLER:
         return Counter(solid(page["candidates"][POPPLER]["text"]))
     candidate = page["candidates"].get(shown_engine(page)) or {}
-    return Counter(solid("".join(block["text"] for block in candidate.get("blocks", page["blocks"]))))
+    return Counter(solid("".join(block_text(block) for block in candidate.get("blocks", page["blocks"]))))
 
 
 def changed_words(page: dict) -> list[dict]:
@@ -282,11 +283,11 @@ def scope(record: dict) -> tuple[str, str | None]:
 
 
 def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None,
-          in_outline: bool = False) -> tuple[dict, list[dict]]:
+          in_structure: bool = False) -> tuple[dict, list[dict]]:
     """The published regulation and the evidence of its pages.
 
     The ``model`` proposes lines the exact parser missed. They go to the page evidence as
-    ``possible_missed_headings``; with ``in_outline`` they are also nodes of ``structure`` that need review.
+    ``possible_missed_headings``; with ``in_structure`` they are also nodes of ``structure`` that need review.
     """
     files = [file for file in record["files"] if file["pages"]]
     if not files:
@@ -296,8 +297,8 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
     writer, evidence = Writer(), []
     for file in files:
-        annotate(file, model=model, amends=amends(facts), in_outline=in_outline, shown=shown_engine)
-        evidence += read_file(file, writer)
+        links = annotate(file, model=model, amends=amends(facts), shown=shown_engine)
+        evidence += read_file(file, writer, links, in_structure)
     pages = []
     identifier = language.packaged()
     for row in evidence:
@@ -374,7 +375,7 @@ def without_text(regulation: dict) -> dict:
 
 
 def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known | None = None, *,
-              model: HeadingModel | None = None, in_outline: bool = False) -> tuple | None:
+              model: HeadingModel | None = None, in_structure: bool = False) -> tuple | None:
     """The new row of one regulation, or None when the saved one still holds."""
     content = path.read_bytes()
     record = json.loads(content)
@@ -390,10 +391,10 @@ def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known
         other = left_pages = None
         if left:
             other, left_pages = build({**record, "files": [file for file, _ in left]}, facts,
-                                                   model=model, in_outline=in_outline)
+                                                   model=model, in_structure=in_structure)
         if any(file["pages"] for file in stay) or not left:
             regulation, evidence = build({**record, "files": stay}, facts,
-                                                      model=model, in_outline=in_outline)
+                                                      model=model, in_structure=in_structure)
         else:   # every file is another law's: the regulation is its listing, without text
             regulation, evidence = without_text(other), []
         if left:
@@ -444,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("record_dir", type=Path, nargs="+")
     parser.add_argument("--heading-model", type=Path, help="use this heading model file instead of the packaged one")
-    parser.add_argument("--headings-in-outline", action="store_true",
+    parser.add_argument("--headings-in-structure", action="store_true",
                         help="also put the lines the model proposes into structure, as nodes that need review")
     args = parser.parse_args(argv)
     try:
@@ -462,10 +463,10 @@ def main(argv: list[str] | None = None) -> int:
         db.executemany("DELETE FROM regulation WHERE bpk_id = ?", [(old,) for old in saved.keys() - records.keys()])
     owners = file_owner.Known.load(MAPPING) if MAPPING.is_dir() else None
     code, built = code_version(), 0
-    code += model.sha256 + str(args.headings_in_outline)
+    code += model.sha256 + str(args.headings_in_structure)
     for bpk_id, path in records.items():
         if row := build_one(path, code, saved.get(bpk_id), owners, model=model,
-                            in_outline=args.headings_in_outline):
+                            in_structure=args.headings_in_structure):
             with db:
                 db.execute("INSERT OR REPLACE INTO regulation VALUES (?, ?, ?, ?, ?, ?, ?)", row)
             built += 1

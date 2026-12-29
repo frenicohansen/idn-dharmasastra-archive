@@ -1,4 +1,5 @@
 import argparse
+import gzip
 import json
 import shutil
 import sqlite3
@@ -13,7 +14,7 @@ from idn_dharmasastra_archive.ocr.convert import convert_file, convert_group, su
 from idn_dharmasastra_archive.ocr.judge.page import reroute_file
 from idn_dharmasastra_archive.ocr.structure.view import annotate, set_view
 from idn_dharmasastra_archive.ocr import convert as conversion
-from idn_dharmasastra_archive.ocr.publish import export, search
+from idn_dharmasastra_archive.ocr.publish import dataset, export, search
 from idn_dharmasastra_archive.ocr.run import tiered
 from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import office
@@ -77,24 +78,26 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(page["quality"]["reasons"], ["embedded_office_visual"])
         self.assertEqual([block["text"] for block in page["blocks"][:5]],
                          ["Pasal 1", "(3) Hak warga", "a. Daftar", "Ketentuan:", "(4) Surat lama"])
-        self.assertEqual([item["label"] for item in file["outline"]], ["Pasal 1"])
         self.assertEqual(reroute_file(file, load_packaged_router()), {})
         self.assertEqual(page["status"], "needs_review")
 
         record = {**conversion_header(42, "indra-ocr 1.3.1"), "files": [file]}
         summarize(record)
         write_record(self.root / "regulations" / "42.json", record)
+        regulation, _ = dataset.build({**record, "files": [{**file, "bpk_filename": "n.rtf", "bpk_detail_url": "d"}]}, None)
+        self.assertEqual(["file", "pasal", "ayat", "huruf", "ayat"], [node["type"] for node in regulation["structure"]])
+        (self.root / "dataset" / "regulations").mkdir(parents=True)
+        (self.root / "dataset" / "regulations" / "pp.jsonl.gz").write_bytes(dataset.packed([regulation]))
         target = self.root / "export"
-        export.export(self.root / "regulations", target)
-        entries = [json.loads(line) for line in (target / "records.jsonl").read_text().splitlines()]
-        self.assertEqual({row["kind"] for row in entries}, {"clause", "table_row", "figure"})
+        export.export(self.root / "dataset", target)
+        with gzip.open(target / "records.jsonl.gz", "rt") as stream:
+            entries = [json.loads(line) for line in stream]
+        self.assertEqual({row["kind"] for row in entries}, {"clause", "table_row"})
         self.assertEqual(next(row["fields"] for row in entries if row["kind"] == "table_row"),
                          [{"label": "Jenis", "value": "Pasar"}, {"label": "Tarif", "value": "Rp 500"}])
-        self.assertTrue(all(source["url"] == entry["archive_url"] and source["page"] is None
-                            for row in entries for source in row["sources"]))
-        self.assertNotIn("#page=", (target / "html" / "42.html").read_text())
+        self.assertTrue(all(source["url"] == entry["archive_url"] for row in entries for source in row["sources"]))
         index = target / "search.sqlite"
-        search.build(target / "records.jsonl", index)
+        search.build(target / "records.jsonl.gz", index)
         with sqlite3.connect(index) as db:
             args = argparse.Namespace(jenis=[], tahun=None, min_year=None, max_year=None, kind=None,
                                       bpk_id=None, min_quality=None, limit=10)
@@ -127,9 +130,8 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual([blocks[0]["text"], blocks[2]["text"]], ["Tarif", "Lainnya"])
         table = blocks[1]["table"]
         self.assertEqual(table["column_count"], 4)
-        self.assertEqual(export.table_grid(table), [["", "", "Rp 5.000", "Rp 5.000"],
-                                                   ["Pasar", "", "Rp 5.000", "Rp 5.000"]])
-        self.assertIn("<td></td><td></td>", export.render_table(table))
+        self.assertEqual(export.table_grid({**table, "columns": table["column_count"]}),
+                         [["", "", "Rp 5.000", "Rp 5.000"], ["Pasar", "", "Rp 5.000", "Rp 5.000"]])
 
     def test_extracts_shape_labels_and_skips_hidden_styles_and_print_fields(self):
         body = """<text:p>Pasal <text:span text:style-name="Hidden">draft</text:span>1
@@ -158,7 +160,7 @@ class OfficeTests(unittest.TestCase):
         </table:table-cell></table:table-row></table:table>"""
         blocks, _ = read_flat_odf(odf(body), spreadsheet=False)
         self.assertEqual(blocks[0]["text"], "Sebelum\nJenis | Tarif\nSesudah")
-        self.assertEqual(export.table_grid(blocks[1]["table"]), [["Jenis", "Tarif"]])
+        self.assertEqual(export.table_grid({**blocks[1]["table"], "columns": 2}), [["Jenis", "Tarif"]])
 
     def test_ooxml_limits_and_doctype_are_checked_before_conversion(self):
         source = self.root / "source.docx"
@@ -273,7 +275,7 @@ class OfficeTests(unittest.TestCase):
         saved_pdf = {**pdf, "status": "processed", "page_count": 1, "pages": [pdf_page]}
         annotate(saved_pdf)
         saved_office = {
-            **office_entry, "status": "unsupported", "page_count": None, "pages": [], "outline": [], "table_links": [],
+            **office_entry, "status": "unsupported", "page_count": None, "pages": [],
         }
         header = conversion_header(42, "indra-ocr 1.3.1")
         old_record = {**header, "files": [saved_office, saved_pdf]}

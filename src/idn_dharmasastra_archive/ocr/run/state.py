@@ -25,7 +25,7 @@ from ..sources import source_file
 
 USER_VERSION = 1
 CHUNK = 500
-FILE_PARTS = ("pages", "outline", "table_links")
+FILE_PARTS = ("pages", "outline", "table_links")   # the last two are in records of an earlier run only
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS regulations(
     bpk_id INTEGER PRIMARY KEY, status TEXT NOT NULL, jenis TEXT NOT NULL, base_jenis TEXT NOT NULL,

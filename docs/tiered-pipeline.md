@@ -1,6 +1,6 @@
 # Tiered conversion and export
 
-`tiered-laws` converts mapped regulations into one JSON record each. `export-laws` turns those records into search/RAG chunks and static HTML. `search-laws` indexes those chunks for ranked search. All output is machine transcription. `auto_accepted` means no automatic check objected, not that anyone verified the text.
+`tiered-laws` converts mapped regulations into one JSON record each. `build-dataset` finds the structure of each law and publishes it. `export-laws` cuts the published regulations into search/RAG chunks and `search-laws` indexes those chunks for ranked search. All output is machine transcription. `auto_accepted` means no automatic check objected, not that anyone verified the text.
 
 ## Tiers
 
@@ -23,10 +23,10 @@ The code under `src/idn_dharmasastra_archive/ocr/` is one stage per folder, in t
 | `sources` | `sources.py` | finds and fetches the original files |
 | `read` | `poppler`, `indra`, `indra_worker`, `second_reader`, `guided_reading`, `mixed_reader`, `ruled_tables`, `orientation`, `page_facts`, `page_jobs`, `office`, `office_odf` | one engine reads one page and stores its raw reading under `candidates` |
 | `judge` | `native`, `ocr_router`, `vlm_guard`, `file_owner`, `page`, `language`, `mixed` | decides whether a reading is accepted, doubtful or must be read again |
-| `structure` | `text`, `view`, `outline`, `tables`, `heading_model`, `reading_order` | builds text, outline, tables and views from the candidates |
+| `structure` | `text`, `view`, `tables`, `heading_model`, `reading_order` | builds text, structure, tables and views from the candidates. `text` is the only program that finds headings |
 | `convert` | `convert.py` | turns one PDF into one record: the loop of read, judge, read again, and `apply_outcome` for pages read later |
 | `evaluate` | `evaluate.py` | scores readings against stored ones (`evaluate-ocr`) |
-| `publish` | `export`, `search`, `dataset` | chunks and HTML (`export-laws`), the search index (`search-laws`), the open dataset (`build-dataset`) |
+| `publish` | `export`, `search`, `dataset` | the open dataset (`build-dataset`), chunks cut from it (`export-laws`), the search index (`search-laws`) |
 | `run` | `tiered`, `state`, `records_pass`, `archive_run`, `colab_run` | the commands, the ledger, scheduling, the whole-archive run and the Colab lanes |
 
 `ocr/data/` holds the packaged models. `read/indra_worker.py` runs inside `uv run --with indra-ocr`, so it imports only the standard library and `indra_ocr`.
@@ -81,7 +81,8 @@ A looping read is cut. A page that did not end on its own (token cap, or vLLM's 
 ```bash
 unzip /tmp/predictions.zip -d /tmp/predictions
 uv run tiered-laws merge-vlm /tmp/run --predictions /tmp/predictions/vlm_predictions.json --timing /tmp/predictions/vlm_timing.json
-uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
+uv run build-dataset /tmp/dataset /tmp/run
+uv run export-laws /tmp/dataset --out /tmp/export
 ```
 
 ## Whole-archive run
@@ -121,18 +122,20 @@ nice -n 10 uv run records-pass --no-second-reading                      # withou
 
 No reading under `candidates` changes, and no page other than a page just read is routed again. A PDF that cannot be fetched or fails its hash, or a reader that dies, is logged and charged as an attempt (three per start; `--retry` forgets them); the record is not touched. A page that fails keeps the other pages' readings and is the only work left for the next attempt. A lost archive.org connection stops the run as in `archive_run`, and the rerun resumes. Scratch reservation, shard size and the 5 GB free-space floor are those of `archive_run`.
 
-Writes are ordered so that a kill at any point leaves each record whole: the bundle first, then the records, one atomic replace each, then the ledger and `tier3_queue.json` of the directory. `runner.sqlite` lists the records whose ledger is not known to be current (`unsynced`); the next start brings them up to date before it plans, and it removes the `pass-shard-*` scratch a killed run left. `tests/test_records_pass_faults.py` kills the real driver at each of these steps, in a local run and in a lane, and fills the disk, the scratch quota and the network. The run refuses to start while another pass, `archive_run` or the Colab driver holds its lock. Afterwards rerun `export-laws` and `search-laws build` for the directories whose records changed.
+Writes are ordered so that a kill at any point leaves each record whole: the bundle first, then the records, one atomic replace each, then the ledger and `tier3_queue.json` of the directory. `runner.sqlite` lists the records whose ledger is not known to be current (`unsynced`); the next start brings them up to date before it plans, and it removes the `pass-shard-*` scratch a killed run left. `tests/test_records_pass_faults.py` kills the real driver at each of these steps, in a local run and in a lane, and fills the disk, the scratch quota and the network. The run refuses to start while another pass, `archive_run` or the Colab driver holds its lock. Afterwards rerun `build-dataset`, `export-laws` and `search-laws build` for the directories whose records changed.
 
 With `--lanes N` the lanes of `colab_run` send a session the plan and the saved readings of table pages, not the records or mapping files. The session fetches, reads and returns readings, facts, renders and failures, which the driver checks (names, sizes, reading shape, PNG signature, only pages that were asked for) and applies exactly as the local run does. A regulation that would return more than 1 GiB is left for a local run. With nothing to send, the driver opens no session and stops one a killed driver left behind. Run it with `--source-cache DIR` to keep downloads in a directory you give.
 
 ## Export
 
-- `records.jsonl` contains `clause` chunks (one per Pasal, else per reading), `table_row` chunks and `figure` chunks. Each has a breadcrumb, `text`, `search_text`, quality fields and `sources` with the original URL, plus `#page=N` for PDFs.
-- `text` is the selected reading with layout markup removed, never spelling-corrected. For documents before 1973, `search_text` also carries modern spellings (`jang` and `yang` both match).
-- `table_row` chunks carry `fields: [{label, value}]`. A headerless continuation inherits labels through `table_links` and cites both pages.
-- `figure` chunks mark charts and pages with no text as `visual_crop_required`. Indra marks no pictures, so a chart is found from the page facts of `records-pass`: a page whose ink outside every text box is 0.7% of its area or more (`judge/page.drawn_visual`). A page without facts is flagged only by a picture label from the layout model. The earlier printed-title rule is gone. On 228 pages of 11 PDFs the title matched 24 pages in stored records: 14 charts and 10 that are not (7 of them a text section headed `Struktur Organisasi`). Facts computed for those pages put 13 of the 14 charts above 0.7% and all 9 measured non-charts below 0.2%. The title missed at least 7 untitled chart pages that were checked by eye. The ink rule also flags a cover with a crest. The threshold was tuned on those 228 pages, and ruled tariff tables were not measured.
-- `export_manifest.json` holds counts and anything unresolved. `html/` holds a filterable index and one page per regulation.
-- `--skip-html` writes only the JSONL files and the manifest. Records are written one regulation at a time, so memory stays flat.
+`export-laws DATASET --out OUT` reads the `regulations/<type>.jsonl.gz` that `build-dataset` wrote and cuts each regulation at its own `structure`. It finds no structure itself, so a hit cites the same article, annex or table that the dataset shows. `archive_run` builds the dataset, the chunks and the index of every finished batch in that order.
+
+- `records.jsonl.gz` contains `clause` chunks, `table_row` chunks and `figure` chunks. A Pasal is one chunk, to the next heading or article, across pages. The text between headings (the preamble, a Bab title, an annex) is cut at the page. Each chunk has a breadcrumb of the headings above it, `text`, `search_text`, `part_role` (`body`, `explanation` or `annex`, by the division it stands in), `quality_status`, `reader` and `sources` with the file, its SHA-256, the page and the URL (`#page=N` for PDFs). An id is `bpk_id:` and the id of the structure node.
+- `text` is a slice of the published text, never spelling-corrected. For documents before 1973, `search_text` also carries modern spellings (`jang` and `yang` both match).
+- `quality_status` is the worst page under the chunk in the dataset's own words: `no_problem_found`, `doubtful` or `unread`.
+- `table_row` chunks carry `fields: [{label, value}]` from the published `tables`. A headerless continuation inherits labels through `continues` and cites both pages. A layout kept as printed (`rows` null) has no rows; its text is in the chunks of the text.
+- `figure` chunks mark a page the dataset calls a likely picture, and a page with no reading.
+- `export_manifest.json` holds counts and the pages no chunk stands on. Chunks are written one regulation at a time, so memory stays flat. There is no HTML: the dataset text is Markdown.
 
 ## Dataset
 
@@ -159,7 +162,7 @@ uv run search-laws build /tmp/export/records.jsonl.gz --out /tmp/export/corpus.s
 uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda --max-year 2000 --json
 ```
 
-`build` streams `records.jsonl` or `records.jsonl.gz` into an FTS5 index over `search_text` and `breadcrumb`, then replaces `--out` in one step. A bad or empty input leaves the old index alone. `query` ranks by BM25 and returns the verbatim `text`, `fields`, `bbox`, quality, engine and `sources`. Words and `"quoted phrases"` are matched literally, so `tera 5.000` finds `tera` next to `5 000` and no punctuation reaches the FTS5 parser. `--raw-fts` passes FTS5 syntax through. Filters are `--jenis` (repeatable, a jenis or its regional base), `--tahun`, `--min-year`, `--max-year`, `--kind`, `--bpk-id` and `--min-quality`. The pilot's 952 chunks index to 2.2 MB in under a second (one run).
+`build` streams `records.jsonl.gz` (or a plain `records.jsonl`) into an FTS5 index over `search_text` and `breadcrumb`, then replaces `--out` in one step. A bad or empty input leaves the old index alone. `query` ranks by BM25 and returns the verbatim `text`, `fields`, `caption`, quality, reader and `sources`. Words and `"quoted phrases"` are matched literally, so `tera 5.000` finds `tera` next to `5 000` and no punctuation reaches the FTS5 parser. `--raw-fts` passes FTS5 syntax through. Filters are `--jenis` (repeatable, a jenis or its regional base), `--tahun`, `--min-year`, `--max-year`, `--kind`, `--bpk-id` and `--min-quality`. The pilot's 952 chunks index to 2.2 MB in under a second (one run).
 
 ## Corpus size
 
@@ -167,7 +170,7 @@ The archive maps 76,410 files, 75,152 of them PDFs, about 2.0 million pages by a
 
 ## Speed
 
-Measured on the 12-regulation pilot below (204 pages, 149 read by Indra) from cached originals, with no network, on an idle 8-core machine. Every run produced the same 204 pages, the same 88-page Tier 3 queue, and the same `records.jsonl`, manifest and HTML as the pre-change run.
+Measured on the 12-regulation pilot below (204 pages, 149 read by Indra) from cached originals, with no network, on an idle 8-core machine. Every run produced the same 204 pages, the same 88-page Tier 3 queue, and the same `records.jsonl`, manifest and HTML as the pre-change run (that export has since been replaced; see Export).
 
 | `tiered-laws local` | Before | After, `--workers 2` |
 | --- | ---: | ---: |
@@ -180,13 +183,18 @@ Measured on the 12-regulation pilot below (204 pages, 149 read by Indra) from ca
 
 `--workers 1` took 130.3 s and `--workers 4` took 47.7 s (one run each). At 4 workers the machine is saturated at 7.1 busy cores, so Indra inference is the remaining limit.
 
-| `export-laws`, 500 synthetic regulations | Before | After |
+| Tier 3 queue build | Before | After |
 | --- | ---: | ---: |
-| Peak memory | 318 MiB (86 at 100, 172 at 250) | 28.6 MiB (28.4 at 100, 28.3 at 250) |
-| Wall time | 6.9 s | 6.5 s, 5.9 s with `--skip-html` |
-| Tier 3 queue build | 545 MiB | 41 MiB |
+| Peak memory | 545 MiB | 41 MiB |
 
-Export time splits across chunking (33%), gzip (22%), HTML (15%) and JSON parsing (15%), so no part is worth a rewrite. These rows are single runs. Still held in memory at 76,410 regulations: the mapping index, the queue entries and, with HTML, one small row per regulation for the index page.
+| 300 random national laws, one thread | CPU time before | CPU time after |
+| --- | ---: | ---: |
+| `build-dataset` | 85.7 s | 68.8 s |
+| `export-laws` | 11.0 s (and HTML) | 3.5 s |
+| `search-laws build` | 2.0 s | 1.4 s |
+| Together | 98.7 s | 73.7 s |
+
+Before, `export-laws` read the records and found the structure a second time; now it reads the published regulations and cuts them where `structure` says. The rows are single runs at `nice -n 19`.
 
 ## Pilot, 26 December 2026
 

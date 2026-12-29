@@ -1,4 +1,4 @@
-"""Full-text search over ``export-laws`` records, with source-page citations.
+"""Full-text search over ``export-laws`` chunks, with source-page citations.
 
 ``search-laws build`` loads ``records.jsonl`` or ``records.jsonl.gz`` into a SQLite FTS5 index
 and ``search-laws query`` ranks chunks with BM25. The index covers ``search_text``, the only place
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from ..record import base_jenis
 
-QUALITY_RANKS = {"failed": 0, "visual_crop_required": 1, "tier3_queued": 2, "needs_review": 3, "auto_accepted": 4}
+QUALITY_RANKS = {"unread": 0, "doubtful": 1, "no_problem_found": 2}   # the words of the dataset
 KINDS = ("clause", "table_row", "figure")
 BATCH = 2000
 SNIPPET = 240
@@ -30,9 +30,8 @@ CREATE TABLE chunks(
     rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, bpk_id INTEGER NOT NULL,
     regulation_id TEXT NOT NULL, jenis TEXT NOT NULL, base_jenis TEXT NOT NULL, nomor TEXT NOT NULL,
     tahun INTEGER NOT NULL, part_role TEXT NOT NULL, breadcrumb TEXT NOT NULL, breadcrumb_json TEXT NOT NULL,
-    text TEXT NOT NULL, search_text TEXT NOT NULL, fields_json TEXT, bbox_json TEXT, caption TEXT,
-    quality_status TEXT NOT NULL, quality_rank INTEGER NOT NULL, tier INTEGER NOT NULL, selected_engine TEXT,
-    vlm_guard_status TEXT, review_flags_json TEXT NOT NULL, sources_json TEXT NOT NULL);
+    text TEXT NOT NULL, search_text TEXT NOT NULL, fields_json TEXT, caption TEXT,
+    quality_status TEXT NOT NULL, quality_rank INTEGER NOT NULL, reader TEXT, sources_json TEXT NOT NULL);
 CREATE VIRTUAL TABLE chunks_fts USING fts5(
     search_text, breadcrumb, content='chunks', content_rowid='rowid', tokenize='unicode61 remove_diacritics 2');
 CREATE INDEX chunks_jenis ON chunks(base_jenis, jenis);
@@ -67,9 +66,8 @@ def row_of(record: dict) -> tuple:
     return (record["id"], record["kind"], record["bpk_id"], record["regulation_id"], record["jenis"],
             base_jenis(record["jenis"]), str(record["nomor"]), record["tahun"], record["part_role"],
             " > ".join(record["breadcrumb"]), dump(record["breadcrumb"]), record["text"], record["search_text"],
-            dump(record.get("fields")), dump(record.get("bbox")), record.get("caption"), status,
-            QUALITY_RANKS[status], record["tier"], record.get("selected_engine"), record.get("vlm_guard_status"),
-            dump(record["review_flags"]), dump(record["sources"]))
+            dump(record.get("fields")), record.get("caption"), status, QUALITY_RANKS[status], record.get("reader"),
+            dump(record["sources"]))
 
 
 def build(records: Path, out: Path) -> dict:
@@ -84,7 +82,7 @@ def build(records: Path, out: Path) -> dict:
             db.execute("PRAGMA synchronous=OFF")
             db.executescript(SCHEMA)
             batch, total = [], 0
-            insert = "INSERT INTO chunks VALUES(NULL" + ",?" * 23 + ")"
+            insert = "INSERT INTO chunks VALUES(NULL" + ",?" * 19 + ")"
             for number, record in iter_lines(records):
                 try:
                     batch.append(row_of(record))
@@ -154,26 +152,20 @@ def search(db: sqlite3.Connection, match: str, args: argparse.Namespace) -> list
         hit = {key: data[key] for key in ("id", "kind", "bpk_id", "regulation_id", "jenis", "nomor", "tahun",
                                           "part_role")}
         hit.update(breadcrumb=json.loads(data["breadcrumb_json"]), text=data["text"])
-        for key, column in (("fields", "fields_json"), ("bbox", "bbox_json")):
-            if data[column] is not None:
-                hit[key] = json.loads(data[column])
+        if data["fields_json"] is not None:
+            hit["fields"] = json.loads(data["fields_json"])
         if data["caption"] is not None:
             hit["caption"] = data["caption"]
-        hit.update({key: data[key] for key in ("quality_status", "tier", "selected_engine", "vlm_guard_status")},
-                   review_flags=json.loads(data["review_flags_json"]), sources=json.loads(data["sources_json"]),
-                   score=data["score"])
+        hit.update(quality_status=data["quality_status"], reader=data["reader"],
+                   sources=json.loads(data["sources_json"]), score=data["score"])
         hits.append(hit)
     return hits
 
 
 def show(hits: list[dict], terms: list[str]) -> None:
     for number, hit in enumerate(hits, 1):
-        badges = [hit["kind"], hit["quality_status"], f"tier {hit['tier']}", hit["selected_engine"] or "no engine"]
-        if hit["vlm_guard_status"]:
-            badges.append(f"guard {hit['vlm_guard_status']}")
+        badges = [hit["kind"], hit["quality_status"], hit["reader"] or "no reader"]
         print(f"{number}. {' > '.join(hit['breadcrumb'])}  [{', '.join(badges)}]")
-        if hit["review_flags"]:
-            print(f"   flags: {', '.join(hit['review_flags'])}")
         print(f"   {snippet(hit['text'], terms)}")
         for source in hit["sources"]:
             print(f"   {source['url']}")

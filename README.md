@@ -119,11 +119,12 @@ curl -sL .../releases/latest/download/mapping.jsonl.gz | zcat | jq -r 'select(.v
 
 ## Converting laws
 
-`tiered-laws` reads born-digital pages with Poppler, scanned pages with Indra tiny, and queues the hard ones for a vision-language model whose reading is cross-checked before use. `export-laws` turns the result into search/RAG JSONL and static HTML.
+`tiered-laws` reads born-digital pages with Poppler, scanned pages with Indra tiny, and queues the hard ones for a vision-language model whose reading is cross-checked before use. `build-dataset` publishes it as the open dataset, `export-laws` cuts the published regulations into search/RAG JSONL and `search-laws` indexes them.
 
 ```bash
 uv run tiered-laws local --mapping-list mappings.txt --local-dir originals --fetch --resume --out /tmp/run
-uv run export-laws /tmp/run/regulations --out /tmp/export --gzip
+uv run build-dataset /tmp/dataset /tmp/run
+uv run export-laws /tmp/dataset --out /tmp/export
 uv run tiered-laws status /tmp/run
 uv run search-laws build /tmp/export/records.jsonl.gz --out /tmp/export/corpus.sqlite
 uv run search-laws query /tmp/export/corpus.sqlite "pensiun yang" --jenis perda --max-year 2000
@@ -166,7 +167,7 @@ print(law["text"][clause["start"]:clause["end"]])
 # a. sampah rumah tangga; ...
 ```
 
-`pages/` also lists, for each page, `possible_missed_headings`: lines that a small learned model takes for a heading (Pasal, Bab, Bagian, Paragraf, Lampiran or Penjelasan) and that the exact parser did not, for example a misread `Pasa1 12.` or `Bagian Kcdua`. Each has `kind`, `score`, the `block_id` and `line`, the line `text` as read, and `number_implied_by_sequence`, the number between the two neighbouring exact headings of its kind (null when they imply none). The lines are a hint. They are not in `structure`, they do not change `text`, and they do not make a page doubtful. On 95 laws that the model was not built on, 235 of 255 such lines (92.2%, 95% interval 87.4–96.0% over laws) were headings of the kind named; it is not a verified heading list. The 180 whose number continues an exact heading of the same kind next to it (it follows the previous one, precedes the next one or fills the gap between them) were right 174 times (96.7%), the other 75 (no neighbour agrees, or a Lampiran or Penjelasan) 61 times (81.3%); that split was chosen after the result was seen. In two draws of 120 laws (about 5,400 pages each) they add about 2 seconds and 4–5 KB gzipped to `pages/` per 1,000 pages (under 1%), and the build takes 8–9 seconds per 1,000 pages without them. Use `--headings-in-outline` to also put them into `structure` as nodes that need review, and `--heading-model FILE` to use another model file.
+`pages/` also lists, for each page, `possible_missed_headings`: lines that a small learned model takes for a heading (Pasal, Bab, Bagian, Paragraf, Lampiran or Penjelasan) and that the exact parser did not, for example a misread `Pasa1 12.` or `Bagian Kcdua`. Each has `kind`, `score`, the `block_id` and `line`, the line `text` as read, and `number_implied_by_sequence`, the number between the two neighbouring exact headings of its kind (null when they imply none). The lines are a hint. They are not in `structure`, they do not change `text`, and they do not make a page doubtful. On 95 laws that the model was not built on, measured when an earlier exact parser defined "exact" (the dataset parser now does, so fewer lines are left over), 235 of 255 such lines (92.2%, 95% interval 87.4–96.0% over laws) were headings of the kind named; it is not a verified heading list. The 180 whose number continues an exact heading of the same kind next to it (it follows the previous one, precedes the next one or fills the gap between them) were right 174 times (96.7%), the other 75 (no neighbour agrees, or a Lampiran or Penjelasan) 61 times (81.3%); that split was chosen after the result was seen. In two draws of 120 laws (about 5,400 pages each) they add about 2 seconds and 4–5 KB gzipped to `pages/` per 1,000 pages (under 1%), and the build takes 8–9 seconds per 1,000 pages without them. Use `--headings-in-structure` to also put them into `structure` as nodes that need review, and `--heading-model FILE` to use another model file.
 
 Before you rely on it:
 

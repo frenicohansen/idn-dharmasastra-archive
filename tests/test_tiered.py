@@ -12,7 +12,7 @@ from idn_dharmasastra_archive.ocr.convert import convert_file, summarize
 from idn_dharmasastra_archive.ocr.run.state import export_bundle, queue_entries, write_queue
 from idn_dharmasastra_archive.ocr.structure.view import vlm_blocks
 from idn_dharmasastra_archive.ocr import convert as converter
-from idn_dharmasastra_archive.ocr.publish import export as exporter
+from idn_dharmasastra_archive.ocr.publish import dataset, export as exporter
 from idn_dharmasastra_archive.ocr.run import state as ledger
 from idn_dharmasastra_archive.ocr.run import tiered as pipeline
 from idn_dharmasastra_archive.ocr.judge import ocr_router
@@ -75,7 +75,6 @@ class TieredPipelineTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual([(p["tier"], p["selected_engine"], p["status"]) for p in file["pages"]],
                          [(1, "poppler", "auto_accepted")] * 2)
-        self.assertEqual([node["label"] for node in file["outline"]], ["Pasal 1", "Pasal 1"])
 
     def test_a_text_layer_with_split_words_is_read_by_indra_though_no_scan_covers_the_page(self):
         file, calls = self.convert([NATIVE, FRAGMENTED], [0.0, 0.0], {2: SCAN_TEXT})
@@ -212,7 +211,9 @@ class TieredPipelineTests(unittest.TestCase):
         self.assertEqual(page["selected_engine"], "lightonocr_2_1b")
         table = next(b["table"] for b in page["blocks"] if "table" in b)
         self.assertEqual(table["rows"][1][0]["text"], "Sewa kios")
-        rows = [i for i in exporter.regulation_records(record) if i["kind"] == "table_row"]
+        file = {**record["files"][0], "bpk_filename": "n", "bpk_detail_url": "d"}
+        regulation, _ = dataset.build({**record, "files": [file]}, None)
+        rows = [i for i in exporter.regulation_chunks(regulation) if i["kind"] == "table_row"]
         self.assertEqual([[f["value"] for f in row["fields"]] for row in rows],
                          [["Sewa kios", "Rp. 100"], ["Sewa kios", "Rp. 200"], ["Jumlah", "Jumlah"]])
         self.assertFalse(any("<br" in row["text"] for row in rows))
