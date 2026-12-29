@@ -1124,8 +1124,7 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
         pages.append({"file": row["file"], "page": row["page"], "start": start, "end": end,
                       **{key: row[key] for key in ("reader", "picture", "caption", "scripts", "quality", "url", "language")}})
         row["regulation"] = first
-    for block in writer.blocks:
-        block["language"] = identifier.passage(writer.text[block["start"]:block["end"]])
+    language.label_blocks(writer.text, pages, writer.blocks)
     count = Counter(row["quality"] for row in evidence)
     return {
         "id": first, "bpk_id": record["bpk_id"], "type": kind, "region": region, "number": number,

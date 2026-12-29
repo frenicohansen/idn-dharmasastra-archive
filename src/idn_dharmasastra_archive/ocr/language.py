@@ -100,48 +100,89 @@ class Identifier:
         runner_up, best = self.np.argpartition(scores, -2)[-2:]
         return self.labels[best], float(self.np.exp(scores[best])), float(self.np.exp(scores[runner_up]))
 
-    def classify(self, words: list[str], *, passage: bool = False) -> str:
+    def score(self, words: list[str]) -> tuple[str, float, float]:
         # Broadly spaced evidence for oversized tables and long passages.
         step = max(1, (len(words) + 191) // 192)
+        label, best, second = self.predict(tuple(words[::step]))
+        return ALIASES.get(label, label) or UNDETERMINED, best, best - second
+
+    def classify(self, words: list[str], *, passage: bool = False) -> str:
         if len(set(words)) < 4 or sum(map(len, words)) < 20:
             return UNDETERMINED
-        label, best, second = self.predict(tuple(words[::step]))
-        confidence = .35 if label == "id" else .62 if label == "ms" else .52
+        label, best, margin = self.score(words)
+        confidence = .35 if label == "id" else .82 if label == "ms" else .52
         if passage and len(words) < 10 and label != "id":
-            confidence += .12
-        if best < confidence or best - second < .13:
+            confidence = .88 if label == "ms" else confidence + .12
+        if best < confidence or margin < .13:
             return UNDETERMINED
-        return ALIASES.get(label, label) or UNDETERMINED
+        return label
 
     def passage(self, text: str) -> str:
-        if "```" in text:
-            return self.page(text, mixed=UNDETERMINED)
-        return self.classify(tokens(text), passage=True)
+        return self.contextual_passage(text, UNDETERMINED)[0]
 
-    def page(self, text: str, *, mixed: str = MIXED) -> str:
+    def direct(self, words: list[str]) -> str:
+        label = self.classify(words, passage=True)
+        if label == UNDETERMINED and 1 <= len(words) < 10 and sum(map(len, words)) >= 10:
+            short, best, margin = self.score(words)
+            if best >= (.88 if short == "ms" else .80) and margin >= .45:
+                return short
+        return label
+
+    def witness(self, text: str) -> str:
+        """Only substantial prose can establish a second language."""
+        if len(text) < 86 or text.lstrip().startswith("|") or text.isupper():
+            return UNDETERMINED
         words = tokens(text)
-        for part in text.split("```")[1::2]:
-            sides = columns(part)
-            # Each column must have enough continuous text to be a language witness.
-            seen = {self.classify(side) for side in map(tokens, sides) if sum(map(len, side)) >= 120}
-            if len(seen - {UNDETERMINED}) > 1:
-                return mixed
+        if (len(words) < 14 or len(set(words)) < 10 or sum(map(len, words)) < 72
+                or sum(c.isdigit() for c in text) > len(words) / 3):
+            return UNDETERMINED
+        label, best, margin = self.score(words)
+        confidence = .42 if label == "id" else .82 if label == "ms" else .65
+        return label if best >= confidence and margin >= .20 else UNDETERMINED
 
-        whole = self.classify(words)
-        if len(words) >= 55:
-            # Separate languages that occupy different areas without an explicit layout split.
-            step = max(25, (len(words) + 2) // 3)
-            votes = {}
-            for start in range(0, len(words), step):
-                window = words[start:start + step]
-                if len(window) >= 23:
-                    label = self.classify(window, passage=True)
-                    votes[label] = votes.get(label, 0) + len(window)
-            seen = {label for label, count in votes.items()
-                    if label != UNDETERMINED and count >= max(23, .19 * len(words))}
-            if len(seen) > 1:
-                return mixed
-        return whole
+    def witnesses(self, text: str) -> set[str]:
+        sections = text.split("```")
+        for layout in sections[1::2]:
+            labels = {self.witness(side) for side in columns(layout)} - {UNDETERMINED}
+            if len(labels) >= 2:
+                return labels
+        labels = set()
+        for prose in sections[::2]:
+            for block in prose.split("\n\n"):
+                label = self.witness(block)
+                if label != UNDETERMINED:
+                    labels.add(label)
+                    if len(labels) >= 2:
+                        return labels
+        return labels
+
+    def page(self, text: str) -> str:
+        labels = self.witnesses(text)
+        if len(labels) >= 2:
+            return MIXED
+        whole = self.classify(tokens(text))
+        return next(iter(labels), UNDETERMINED) if whole == UNDETERMINED else whole
+
+    def contextual_passage(self, text: str, page_language: str) -> tuple[str, str | None]:
+        if "```" in text and len(self.witnesses(text)) >= 2:
+            return UNDETERMINED, None
+        words = tokens(text)
+        direct = self.direct(words)
+        if direct != UNDETERMINED:
+            return direct, "text"
+        if page_language not in (UNDETERMINED, MIXED) and len(words) < 12 and sum(map(len, words)) >= 4:
+            return page_language, "page"
+        return UNDETERMINED, None
+
+
+def label_blocks(text: str, pages: list[dict], blocks: list[dict]) -> None:
+    identifier = packaged()
+    by_page = {(page["file"], page["page"]): page for page in pages}
+    for block in blocks:
+        page = by_page[block["file"], block["page"]]
+        start, end = block["start"], block["end"]
+        context = page["language"] if page["end"] is not None and end <= page["end"] else UNDETERMINED
+        block["language"], block["language_from"] = identifier.contextual_passage(text[start:end], context)
 
 
 @lru_cache(maxsize=1)
