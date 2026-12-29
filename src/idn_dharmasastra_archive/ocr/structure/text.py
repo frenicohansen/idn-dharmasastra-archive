@@ -29,6 +29,8 @@ REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*(?:\.|:.*)?", "penjelasan": r"(?:\s*[.
         "bagian": r"\s+(\w+(?:\s\w+)?)\s*\.?", "paragraf": rf"\s+{NUMBER}\s*\.?", "pasal": rf"\s+{NUMBER}\s*\.?"}
 # also printed with a quotation mark before it in an amending law, and letter-spaced: "Pasal 11, B A B II
 HEAD = {kind: re.compile(r"[\"'“”„]?" + r"\s?".join(kind) + rest, re.I) for kind, rest in REST.items()}
+ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
+ROMAN_NUMBER = re.compile(r"m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
 MISSED = 3   # headings in a row that may all be misread
 LEVEL = {"lampiran": 1, "penjelasan": 1, "bab": 2, "bagian": 3, "paragraf": 4, "pasal": 5}
 MARK = re.compile(r"(\(\s*(?:\d{1,3}[a-z]?|[a-z])\s*\)|[a-z]\.(?=\s)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,3}\))\s*(?=\S)")
@@ -979,16 +981,86 @@ def place_item(stack: list[dict], node: dict) -> list[dict]:
     return stack
 
 
+def roman_article(node: dict) -> bool:
+    """An article numbered I, II, ...: the articles of a law that amends others."""
+    return node["type"] == "pasal" and bool(node.get("number")) and not node["number"][:1].isdigit()
+
+
+def numeral(number: str) -> int | None:
+    """The value of a number in digits or Roman numerals: "IV" is 4, "12" 12; None for a word ("Kedua") or "3a"."""
+    value = number.casefold()
+    if value.isdecimal() and len(value) <= 5:
+        return int(value)
+    if not value or not ROMAN_NUMBER.fullmatch(value):
+        return None
+    digits = [ROMAN[c] for c in value]
+    return digits[-1] + sum(a if a >= b else -a for a, b in zip(digits, digits[1:]))
+
+
+def amended(stack: list[dict], node: dict) -> list[dict] | None:
+    """The open nodes ``node`` stands in when a Roman article is open, or None when none is.
+
+    Everything up to the next Roman article belongs to the open one ("Pasal I"); only an annex or an explanation,
+    or a heading that goes on from one of the law's own before it ("BAB II" after "BAB I"), ends it. Its first list
+    item is a point, and a point holds what it changes or inserts: the headings, articles and items printed after
+    it nest under it in the usual way, until the next point. The next point is the next number of its list; when a
+    list inside the inserted text could go on with the same number, the nearer column decides. A mark at the
+    point's own column, or of a kind no list inside has, is the next point too when it is a few numbers on or the
+    same number printed twice ("2." twice, then "4."); a first number ("1.") starts a list inside, unless it stands
+    at the point's column on the point's page."""
+    at = next((at for at in range(len(stack) - 1, -1, -1) if stack[at].get("amends")), None)
+    if at is None:
+        return None
+    level, kind = node["level"], node["type"]
+    value = numeral(node.get("number", "")) if level < 6 else None
+    if node.get("amends") or roman_article(node) or level == 1 or value and any(
+            s["type"] == kind and numeral(s.get("number", "")) == value - 1 for s in stack[:at]):
+        return None
+    point = at + 1 if len(stack) > at + 1 and stack[at + 1]["level"] == 6 else None
+    anchor = at if point is None else point
+    inside = stack[anchor + 1:]
+    if level < 6:
+        keep = 0
+        while keep < len(inside) and inside[keep]["level"] < level:
+            keep += 1
+        return stack[:anchor + 1] + inside[:keep]
+    if point is not None and stack[point]["type"] == kind:
+        last, number = stack[point], node["number"]
+        rival = next((s for s in reversed(inside) if s["type"] == kind and follows(s["number"], number)), None)
+        apart = {k: abs(node["x"] - s["x"]) for k, s in (("point", last), ("rival", rival))
+                 if s and None not in (node.get("x"), s.get("x"))}
+        if follows(last["number"], number) and (rival is None or apart.get("point", 1) < apart.get("rival", 0)) \
+                or rival is None and (apart.get("point", node.get("column", 0) + 1) <= node["column"] or all(
+                    s["type"] != kind for s in inside)) and 0 <= place(number) - place(last["number"]) <= 3 \
+                and place(number) > 1:
+            return stack[:point]
+        if place(number) == 1 and not (last["page"] == node["page"] and apart.get("point", node["column"] + 1)
+                                       <= node["column"]):
+            return stack[:point + 1] + place_item(inside, node)
+    return stack[:at + 1] + place_item(stack[at + 1:], node)
+
+
 def tree(nodes: list[dict], end: int) -> list[dict]:
     """Give every node a parent, an end and an id shaped like a citation.
 
     A block of the opening ends at its ``until`` when the next paragraph does not belong to it, and so do its items."""
     stack, used = [], Counter()
+    part = []   # the Roman articles of one file before an annex or an explanation
+    for node in [*nodes, None]:
+        if node is None or node["level"] <= 1 or node["type"] == "file":
+            values = {numeral(n["number"]) for n in part}
+            for n in part:   # "Pasal I" with a "Pasal II" beside it; a lone one is an "1" misread
+                n["amends"] = numeral(n["number"]) + 1 in values or numeral(n["number"]) - 1 in values
+            part = []
+        elif roman_article(node) and numeral(node["number"]):
+            part.append(node)
     for node in nodes:
         level, kind = node["level"], node["type"]
         if (ended := next((at for at, s in enumerate(stack) if s.get("until", end) <= node["start"]), None)) is not None:
             stack = stack[:ended]   # a block of the opening that the paragraphs before have closed
-        if level == 6:
+        if (inside := amended(stack, node)) is not None:
+            stack = inside
+        elif level == 6:
             stack = place_item(stack, node)
         elif kind == "pasal":
             roman = not node["number"][:1].isdigit()

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..record import FURNITURE, INDRA
-from .text import heading
+from .text import heading, numeral as plain_numeral
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -20,8 +20,6 @@ KINDS = ("pasal", "bab", "bagian", "paragraf", "lampiran", "penjelasan")
 NUMBERED = KINDS[:4]
 ORDINALS = ("pertama", "kedua", "ketiga", "keempat", "kelima", "keenam", "ketujuh", "kedelapan",
             "kesembilan", "kesepuluh", "kesebelas", "keduabelas")
-ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
-ROMAN_NUMBER = re.compile(r"m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
 DIGITS = re.compile(r"\d")
 TOKENS = re.compile(r"[^\W_]+")
 NUMBER_PREFIXES = {kind: re.compile(r"\s*".join(kind) + r"(?=\s|\d|$)", re.IGNORECASE) for kind in NUMBERED}
@@ -33,16 +31,11 @@ def clean(text: str) -> str:
 
 def numeral(text: str) -> int | None:
     value = text.casefold().replace(" ", "")
-    if value.isdecimal() and len(value) <= 5:
-        return int(value)
     if value in ORDINALS:
         return ORDINALS.index(value) + 1
     if value == "kesatu":
         return 1
-    if value and ROMAN_NUMBER.fullmatch(value):
-        digits = [ROMAN[c] for c in value]
-        return digits[-1] + sum(a if a >= b else -a for a, b in zip(digits, digits[1:]))
-    return None
+    return plain_numeral(value)
 
 
 def number_as_read(text: str) -> str:

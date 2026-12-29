@@ -671,6 +671,67 @@ class ListItems(unittest.TestCase):
         self.assertEqual("f/pasal-I", text.tree(nodes, 6)[-1]["parent"])
 
 
+class AmendingLaw(unittest.TestCase):
+    H = " " * 20   # a centred heading
+
+    def parents(self, *pages):
+        regulation, _ = build(*pages)
+        return {node["id"].removeprefix("pp_7_2001/"): node.get("parent", "").removeprefix("pp_7_2001")
+                for node in regulation["structure"][1:]}
+
+    def test_a_point_holds_the_chapter_and_article_it_quotes_until_the_next_point(self):
+        H = self.H
+        parents = self.parents(digital(1, (
+            f"{H}Pasal I\n\nBeberapa ketentuan dalam Peraturan itu diubah sebagai berikut:\n"
+            "1. Ketentuan Pasal 5 diubah sehingga berbunyi sebagai berikut:\n\n"
+            f"{H}Pasal 5\n\n(1) Barang itu disimpan.\n(2) Barang itu adalah:\n    1. barang satu;\n    2. barang dua.\n"
+            "2. Ketentuan BAB III diubah sehingga berbunyi sebagai berikut:\n\n"
+            f"{H}BAB III\n{H}PENYIMPANAN\n\n{H}Pasal 7A\n\nBarang itu dijaga.\n\n"
+            f"3. Pasal 8 dihapus.\n\n{H}Pasal II\n\nPeraturan ini mulai berlaku pada tanggal diundangkan.")))
+        self.assertEqual("/pasal-I/angka-1", parents["pasal-I/angka-1/pasal-5"])
+        self.assertEqual("/pasal-I/angka-1/pasal-5/ayat-2", parents["pasal-I/angka-1/pasal-5/ayat-2/angka-2"])
+        self.assertEqual("/pasal-I", parents["pasal-I/angka-2"])   # the "2." of the list inside is not a point
+        self.assertEqual("/pasal-I/angka-2", parents["pasal-I/angka-2/bab-III"])
+        self.assertEqual("/pasal-I/angka-2/bab-III", parents["pasal-I/angka-2/pasal-7A"])
+        self.assertEqual("/pasal-I", parents["pasal-I/angka-3"])
+        self.assertEqual("", parents["pasal-II"])
+
+    def test_each_roman_article_has_its_own_points(self):
+        H = self.H
+        parents = self.parents(digital(1, (
+            f"{H}Pasal I\n\nPeraturan A diubah sebagai berikut:\n1. Pasal 2 dihapus.\n2. Pasal 3 dihapus.\n\n"
+            f"{H}Pasal II\n\nPeraturan B diubah sebagai berikut:\n1. Di antara Bagian Kesatu dan Pasal 9 disisipkan:\n\n"
+            f"{H}Bagian Kedua\n{H}Umum\n\n{H}Pasal 8A\n\nIsi.\n2. Pasal 10 dihapus.\n\n{H}Pasal III\n\nBerlaku.")))
+        self.assertEqual("/pasal-I", parents["pasal-I/angka-2"])
+        self.assertEqual("/pasal-II", parents["pasal-II/angka-1"])
+        self.assertEqual("/pasal-II/angka-1", parents["pasal-II/angka-1/bagian-Kedua"])
+        self.assertEqual("/pasal-II/angka-1/bagian-Kedua", parents["pasal-II/angka-1/pasal-8A"])
+        self.assertEqual("/pasal-II", parents["pasal-II/angka-2"])
+        self.assertEqual("", parents["pasal-III"])
+
+    def test_a_list_inside_a_point_that_starts_again_on_the_next_page_stays_in_the_point(self):
+        H = self.H
+        parents = self.parents(
+            digital(1, f"{H}Pasal I\n\nPeraturan A diubah sebagai berikut:\n1. Pasal 2 dihapus.\n"
+                       f"2. Pasal 3 diubah sehingga berbunyi:\n\n{H}Pasal 3\n\n(1) Dana terdiri atas:\n"
+                       "    a. dana A yang terdiri atas:"),
+            digital(2, f"          1. dana satu; dan\n          2. dana dua.\n    b. dana B.\n3. Pasal 4 dihapus.\n\n"
+                       f"{H}Pasal II\n\nBerlaku."))
+        self.assertEqual("/pasal-I/angka-2/pasal-3/ayat-1/huruf-a", parents["pasal-I/angka-2/pasal-3/ayat-1/huruf-a/angka-1"])
+        self.assertEqual("/pasal-I/angka-2/pasal-3/ayat-1", parents["pasal-I/angka-2/pasal-3/ayat-1/huruf-b"])
+        self.assertEqual("/pasal-I", parents["pasal-I/angka-3"])
+
+    def test_a_law_without_two_roman_articles_is_built_as_without_the_rule(self):
+        H = self.H
+        laws = [f"{H}BAB I\n{H}UMUM\n\n{H}Pasal 1\n\nIsi:\n1. satu;\n2. dua.\n\n{H}Bagian Kesatu\n{H}Umum\n\n{H}Pasal 2\n\nIsi.",
+                f"{H}Pasal I\n\nIsi:\n1. Pasal 2 diubah:\n\n{H}Bagian Kesatu\n{H}Umum\n\n{H}Pasal 2\n\nIsi.\n2. dua."]
+        for law in laws:   # the second "Pasal I" stands alone: a misread "Pasal 1"
+            with self.subTest(law=law[:30]):
+                with_rule = self.parents(digital(1, law))
+                with patch.object(text, "amended", lambda stack, node: None):
+                    self.assertEqual(self.parents(digital(1, law)), with_rule)
+
+
 class NoLostCharacters(unittest.TestCase):
     def test_a_dropped_line_stops_the_build(self):
         whole = text.page_lines
