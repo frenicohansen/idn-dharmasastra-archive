@@ -18,11 +18,6 @@ files, marked ``left_out``. A file that cannot be told stays in the text with it
 A labelled block of a law's opening ("Menimbang :", "Mengingat :", "Menetapkan :") is a ``pembuka`` node of
 ``structure`` whose ``label`` is the label as printed; the items of the block are its children.
 
-Each page also lists ``possible_missed_headings``: lines the packaged heading model takes for a heading that
-the exact parser did not. They are a hint only. They stay out of ``structure`` and ``text`` and do not make a
-page doubtful; ``--headings-in-structure`` also adds them to ``structure`` as nodes that need review (and marks
-their pages doubtful), and ``--heading-model FILE`` replaces the packaged model.
-
 One regulation is built and saved at a time, so a stopped run goes on where it was. A regulation is
 built again when its record, its facts, the laws of ``data/mapping`` that its files compete with, or this code changed. One that fails, for example because a
 character of its reading would be lost, stays out of the files, is printed, and makes the exit status 1.
@@ -49,9 +44,9 @@ from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine, sound_scan
 from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
-from ..structure.heading_model import NUMBERED, HeadingModel, packaged, printed_number
 from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, block_text, column,
-                             item, letters, likely_picture, opening, page_lines, paragraphs, scripts, solid, squash,
+                             item, letters, likely_picture, missing_chapters, opening, page_lines, paragraphs, recovered_headings,
+                             scripts, solid, squash,
                              strip_furniture, tree)
 from ..structure.view import annotate
 
@@ -73,7 +68,6 @@ class Writer:
 
     def __init__(self):
         self.text, self.nodes, self.tables, self.spans = "", [], [], {}
-        self.model_nodes = []
         self.blocks = []
         self.block = None   # the open block of the opening
 
@@ -104,9 +98,12 @@ class Writer:
             else:
                 self.item(rest[0], pages[row], file, rows[row] + offset, rest[1])
 
-    def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str], guesses: dict) -> None:
+    def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str],
+              recovered: dict[tuple[int, int], tuple[str, str, str]]) -> None:
         title_of, before = None, None
         held = opening(found)
+        first_node = len(self.nodes)
+        recovered_nodes = []
         for at, (kind, segments, line) in enumerate(found):
             n = segments[0][0]
             self.text += "" if not self.text else "\n" if kind == before == "centred" else "\n\n"
@@ -148,17 +145,10 @@ class Writer:
                     self.add(file, n, "#" * LEVEL[kind[1]] + " ")
                 elif mark and at not in held:   # the opening placed its own
                     self.item(mark[1], n, file, start, line)
-                for index, (page, text) in enumerate(segments):
-                    if not (isinstance(kind, tuple) and index == 0) and (guess := guesses.get((page, text.strip()))):
-                        self.model_nodes.append({"id": f"{guess['block_id']}:l{guess['line']}", "type": guess["kind"],
-                                                 "label": guess["text"], "file": file, "page": page,
-                                                 "start": len(self.text), "end": len(self.text) + len(text.rstrip()),
-                                                 "status": "needs_review",
-                                                 "review": {"reason": "heading_found_by_model", "score": guess["score"],
-                                                            "number_implied_by_sequence":
-                                                                guess["number_implied_by_sequence"]},
-                                                 **({"number_as_read": printed_number(guess["text"], guess["kind"])}
-                                                    if guess["kind"] in NUMBERED else {})})
+                for row, (page, text) in enumerate(segments):
+                    if match := recovered.get((at, row)):
+                        name, number, label = match
+                        recovered_nodes.append((name, label, number, LEVEL[name], page, file, len(self.text)))
                     self.add(file, page, text)
                 if title_of and kind in ("centred", "p") and not mark:   # a title can run over centred lines
                     title_of["title"] = squash(title_of.get("title", "") + " " + self.text[start:])
@@ -167,23 +157,10 @@ class Writer:
             title_of = self.nodes[-1] if isinstance(kind, tuple) and kind[1] in ("bab", "bagian", "paragraf") else None
             if kind not in ("picture", "unread"):
                 self.blocks.append({"file": file, "page": n, "start": start, "end": len(self.text)})
-
-    def structure(self) -> list[dict]:
-        nodes = tree(self.nodes, len(self.text))
-        if not self.model_nodes:
-            return nodes
-        ordered = sorted([*nodes, *self.model_nodes], key=lambda node: node["start"])
-        levels = {"file": 0, **LEVEL}
-        anchors = []
-        for node in ordered:
-            while anchors and anchors[-1]["end"] <= node["start"]:
-                anchors.pop()
-            level = levels.get(node["type"], 6)
-            if node.get("status") == "needs_review":
-                node["parent"] = next((a["id"] for a in reversed(anchors) if levels.get(a["type"], 6) < level), None)
-            else:
-                anchors.append(node)
-        return ordered
+        if recovered_nodes:
+            for node in recovered_nodes:
+                self.node(*node)
+            self.nodes[first_node:] = sorted(self.nodes[first_node:], key=lambda node: node["start"])
 
 
 def hyphen_bits(token: str) -> float:
@@ -192,7 +169,7 @@ def hyphen_bits(token: str) -> float:
     return total_bits(model, token)
 
 
-def read_file(file: dict, writer: Writer, links: list[dict], in_structure: bool = False) -> list[dict]:
+def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
     """Write one PDF or Office file of the regulation; returns its page evidence."""
     doubts = {page["page"]: [] for page in file["pages"]}
     pages = {page["page"]: page_lines(page, doubts[page["page"]]) for page in file["pages"]}
@@ -211,19 +188,11 @@ def read_file(file: dict, writer: Writer, links: list[dict], in_structure: bool 
         if not lines and not removed[n]:
             starts.setdefault(n, []).append(["unread", [(n, "")], None])
     kept = {n: Counter(solid("".join(l.raw for l in lines))) for n, lines in pages.items()}
-    guesses = {}
-    for page in file["pages"] if in_structure else ():
-        once = Counter(line.text for line in pages[page["page"]])
-        for guess in page.get("possible_missed_headings", []):
-            if once[title := squash(guess["text"])] == 1:
-                guesses[page["page"], title] = guess
     first_node = len(writer.nodes)
-    first_model_node = len(writer.model_nodes)
     writer.node("file", file["id"], "", 0, 1, file["id"])
-    writer.write(file["id"], paragraphs(pages, starts, joiner), urls,
-                 {link["to"]: link["from"] for link in links}, guesses)
-    for n in {node["page"] for node in writer.model_nodes[first_model_node:]}:
-        doubts[n].append("heading_found_by_model")
+    found, centred_lines = paragraphs(pages, starts, joiner)
+    writer.write(file["id"], found, urls, {link["to"]: link["from"] for link in links},
+                 recovered_headings(found, centred_lines))
     nodes = writer.nodes[first_node:]
     tree(nodes, len(writer.text))   # the checks need the parents; the final tree is made over all files
     skipped = article_gaps(nodes), clause_gaps(nodes, writer.text, KIND.values())
@@ -256,7 +225,6 @@ def read_file(file: dict, writer: Writer, links: list[dict], in_structure: bool 
             "disputed_digits": disputed,
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
                                "disagreements": differing} if second else None,
-            "possible_missed_headings": page.get("possible_missed_headings", []),
             "removed": [{"text": l.text, "why": reason} for l, reason in removed[n]],
             "line_end_hyphens": [{k: v for k, v in entry.items() if k != "page"}
                                  for entry in joiner.log if entry["page"] == n]})
@@ -292,15 +260,6 @@ def bpk_facts(facts: dict | None) -> dict:
             "read_at": (facts or {}).get("read_at")}
 
 
-AMENDS = "Mengubah"   # how BPK's page names the regulations a regulation changes
-
-
-def amends(facts: dict | None) -> bool | None:
-    """Whether BPK lists regulations this one changes. Unknown stays None: the numbering decides then."""
-    relations = (facts or {}).get("relations")
-    return None if relations is None else AMENDS in relations
-
-
 def scope(record: dict) -> tuple[str, str | None]:
     """The type of a regulation and its region: ("perda", "kab-kudus"), or ("uu", None)."""
     jenis = jenis_of(record["files"][0]["id"])
@@ -308,13 +267,8 @@ def scope(record: dict) -> tuple[str, str | None]:
     return kind, jenis[len(kind) + 1:] or None
 
 
-def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None,
-          in_structure: bool = False) -> tuple[dict, list[dict]]:
-    """The published regulation and the evidence of its pages.
-
-    The ``model`` proposes lines the exact parser missed. They go to the page evidence as
-    ``possible_missed_headings``; with ``in_structure`` they are also nodes of ``structure`` that need review.
-    """
+def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
+    """The published regulation and the evidence of its pages."""
     files = [file for file in record["files"] if file["pages"]]
     if not files:
         raise ValueError("no page was read")
@@ -323,8 +277,8 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
     writer, evidence = Writer(), []
     for file in files:
-        links = annotate(file, model=model, amends=amends(facts), shown=shown_engine)
-        evidence += read_file(file, writer, links, in_structure)
+        links = annotate(file, shown=shown_engine)
+        evidence += read_file(file, writer, links)
     pages = []
     identifier = language.packaged()
     for row in evidence:
@@ -336,6 +290,7 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
         row["regulation"] = first
     language.label_blocks(writer.text, pages, writer.blocks)
     count = Counter(row["quality"] for row in evidence)
+    structure = tree(writer.nodes, len(writer.text))
     return {
         "id": first, "bpk_id": record["bpk_id"], "type": kind, "region": region, "number": number,
         "year": int(year), "bpk": bpk_facts(facts),
@@ -345,7 +300,8 @@ def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None
         "files": [{"id": file["id"], "name": file["bpk_filename"], "archive_url": file["archive_url"],
                    "bpk_url": file["bpk_detail_url"], "sha256": file["sha256"], "pages": len(file["pages"])}
                   for file in files],
-        "text": writer.text, "structure": writer.structure(), "tables": writer.tables,
+        "text": writer.text, "structure": structure, "missing_chapters": missing_chapters(structure),
+        "tables": writer.tables,
         "blocks": writer.blocks, "pages": pages}, evidence
 
 
@@ -397,11 +353,11 @@ def split_files(record: dict, verdicts: list[dict | None]) -> tuple[list[dict], 
 def without_text(regulation: dict) -> dict:
     """The regulation as built from files that are not its own: no file, no text, no page."""
     quality = {name: 0 if name.startswith("pages") else value for name, value in regulation["quality"].items()}
-    return {**regulation, "files": [], "text": "", "structure": [], "tables": [], "blocks": [], "pages": [], "quality": quality}
+    return {**regulation, "files": [], "text": "", "structure": [], "missing_chapters": [],
+            "tables": [], "blocks": [], "pages": [], "quality": quality}
 
 
-def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known | None = None, *,
-              model: HeadingModel | None = None, in_structure: bool = False) -> tuple | None:
+def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known | None = None) -> tuple | None:
     """The new row of one regulation, or None when the saved one still holds."""
     content = path.read_bytes()
     record = json.loads(content)
@@ -416,11 +372,9 @@ def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known
     try:
         other = left_pages = None
         if left:
-            other, left_pages = build({**record, "files": [file for file, _ in left]}, facts,
-                                                   model=model, in_structure=in_structure)
+            other, left_pages = build({**record, "files": [file for file, _ in left]}, facts)
         if any(file["pages"] for file in stay) or not left:
-            regulation, evidence = build({**record, "files": stay}, facts,
-                                                      model=model, in_structure=in_structure)
+            regulation, evidence = build({**record, "files": stay}, facts)
         else:   # every file is another law's: the regulation is its listing, without text
             regulation, evidence = without_text(other), []
         if left:
@@ -470,14 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", type=Path)
     parser.add_argument("record_dir", type=Path, nargs="+")
-    parser.add_argument("--heading-model", type=Path, help="use this heading model file instead of the packaged one")
-    parser.add_argument("--headings-in-structure", action="store_true",
-                        help="also put the lines the model proposes into structure, as nodes that need review")
     args = parser.parse_args(argv)
-    try:
-        model = HeadingModel(args.heading_model) if args.heading_model else packaged()
-    except (OSError, ValueError, KeyError) as error:
-        parser.error(str(error))
     records = find_records(args.record_dir)
     if not records:
         raise SystemExit("no regulations/*.json under the record directories")
@@ -489,10 +436,8 @@ def main(argv: list[str] | None = None) -> int:
         db.executemany("DELETE FROM regulation WHERE bpk_id = ?", [(old,) for old in saved.keys() - records.keys()])
     owners = file_owner.Known.load(MAPPING) if MAPPING.is_dir() else None
     code, built = code_version(), 0
-    code += model.sha256 + str(args.headings_in_structure)
     for bpk_id, path in records.items():
-        if row := build_one(path, code, saved.get(bpk_id), owners, model=model,
-                            in_structure=args.headings_in_structure):
+        if row := build_one(path, code, saved.get(bpk_id), owners):
             with db:
                 db.execute("INSERT OR REPLACE INTO regulation VALUES (?, ?, ?, ?, ?, ?, ?)", row)
             built += 1

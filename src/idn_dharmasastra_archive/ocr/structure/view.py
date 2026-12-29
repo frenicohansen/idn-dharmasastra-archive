@@ -9,7 +9,6 @@ from collections.abc import Callable
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
 from ..record import INDRA, MIXED, SCRIPT_READER, VLM
-from .heading_model import mark_possible_missed_headings
 from .reading_order import restore_order
 from .tables import attach_tables, parse_table
 from .text import heading
@@ -96,16 +95,11 @@ def set_view(file_id: str, page: dict, engine: str | None = None) -> None:
                       for number, block in enumerate(page["blocks"], 1)]
 
 
-def annotate(file: dict, *, model=None, amends: bool | None = None,
-             shown: Callable[[dict], str] | None = None) -> list[dict]:
+def annotate(file: dict, *, shown: Callable[[dict], str] | None = None) -> list[dict]:
     """Rebuild the reading views from the candidates and return the table links; neither is stored in a record.
 
     ``shown`` names the engine whose reading a page shows; without it that is the page's selected engine.
-
-    A ``model`` lists the lines it proposes on their pages."""
+    """
     for page in file["pages"]:
         set_view(file["id"], page, shown(page) if shown else None)
-        page.pop("possible_missed_headings", None)   # a view of the last run, never part of a stored record
-    if model is not None:
-        mark_possible_missed_headings(file["pages"], model, amends)
     return attach_tables(file["pages"])

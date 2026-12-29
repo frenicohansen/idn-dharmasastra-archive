@@ -11,7 +11,6 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr.publish import dataset
 from idn_dharmasastra_archive.ocr.structure import text
-from idn_dharmasastra_archive.ocr.structure.heading_model import HeadingModel
 
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
 FILL = "yang diatur menurut ketentuan peraturan ini di seluruh wilayah daerah"   # makes a printed line full
@@ -81,56 +80,6 @@ class TextLayer(unittest.TestCase):
         after, evidence = build(page)
         self.assertEqual("no_problem_found", evidence[0]["quality"])
         self.assertEqual(before["text"], after["text"])
-
-    def test_learned_heading_adds_review_evidence_without_editing_text(self):
-        class FixtureModel(HeadingModel):
-            thresholds = {"bagian": 0.9}
-
-            def __init__(self):
-                pass
-
-            def score(self, row):
-                return ("bagian", 0.99) if row.text == "Haginn Keduq" else ("none", 1.0)
-
-        source = scanned(1, [plain([("Bagian Kesatu", 240, 100, 430)], "Section-Header"),
-                             plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
-                             plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
-        before, _ = build(source)
-        after, evidence = dataset.build(record(source), None, model=FixtureModel(), in_structure=True)
-        self.assertEqual(after["text"], before["text"])
-        [added] = [node for node in after["structure"] if node.get("status") == "needs_review"]
-        self.assertEqual(after["text"][added["start"]:added["end"]], "Haginn Keduq")
-        self.assertEqual(added["number_as_read"], "Keduq")
-        self.assertEqual(added["review"]["number_implied_by_sequence"], 2)
-        self.assertIn("heading_found_by_model", evidence[0]["doubts"])
-        self.assertEqual([hint["text"] for hint in evidence[0]["possible_missed_headings"]], ["Haginn Keduq"])
-
-    def test_learned_heading_is_by_default_only_a_hint_on_its_page(self):
-        class FixtureModel(HeadingModel):
-            thresholds = {"bagian": 0.9}
-
-            def __init__(self):
-                pass
-
-            def score(self, row):
-                return ("bagian", 0.99) if row.text == "Haginn Keduq" else ("none", 1.0)
-
-        source = scanned(1, [plain([("Bagian Kesatu", 240, 100, 430)], "Section-Header"),
-                             plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
-                             plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
-        before, before_evidence = build(source)
-        after, evidence = dataset.build(record(source), None, model=FixtureModel())
-        self.assertEqual(after, before)
-        self.assertEqual(before_evidence[0]["possible_missed_headings"], [])
-        self.assertEqual(evidence[0]["doubts"], before_evidence[0]["doubts"])
-        self.assertEqual(evidence[0]["quality"], before_evidence[0]["quality"])
-        [hint] = evidence[0]["possible_missed_headings"]
-        self.assertEqual((hint["kind"], hint["score"], hint["text"], hint["number_implied_by_sequence"]),
-                         ("bagian", 0.99, "Haginn Keduq", 2))
-        self.assertEqual(hint["line"], 1)
-        self.assertTrue(hint["block_id"].endswith(":b2"))
-        self.assertEqual({key: value for key, value in evidence[0].items() if key != "possible_missed_headings"},
-                         {key: value for key, value in before_evidence[0].items() if key != "possible_missed_headings"})
 
     def test_wide_word_gaps_of_justified_lines_are_not_a_table(self):
         body = "\n".join((
@@ -235,7 +184,49 @@ class TextLayer(unittest.TestCase):
             ("Angka 2 yang", 2, 3, False),
         ):
             with self.subTest(line=line):
-                self.assertEqual(found, text.misread_article(line, expected, next_article) is not None)
+                self.assertEqual(found, text.misread_numbered(line, "pasal", expected, next_article) is not None)
+
+    def test_centred_misreads_fill_chapter_and_article_gaps_in_structure(self):
+        article = "                                {}\n\n" + FILL + ".\n\n"
+        source = "".join(article.format(label) for label in (
+            "BAB I", "Pasal 1", "BAB I!", "P'asal 2", "BAB III", "Pasal 3",
+        ))
+        regulation, evidence = build(digital(1, source))
+        self.assertEqual([("bab", "I"), ("pasal", "1"), ("bab", "II"), ("pasal", "2"),
+                          ("bab", "III"), ("pasal", "3")], kinds(regulation))
+        self.assertEqual([], regulation["missing_chapters"])
+        for label in ("BAB I!", "P'asal 2"):
+            node = next(n for n in regulation["structure"] if n["label"] == label)
+            self.assertTrue(regulation["text"][node["start"]:node["end"]].startswith(label + "\n"))
+        self.assertEqual([[]], doubts(evidence))
+
+    def test_a_chapter_gap_with_two_possible_headings_stays_open(self):
+        title = "                                {}\n\n" + FILL + ".\n\n"
+        source = "".join(title.format(label) for label in ("BAB I", "BAB I!", "BAS II", "BAB III"))
+        regulation, evidence = build(digital(1, source))
+        self.assertEqual([("bab", "I"), ("bab", "III")], kinds(regulation))
+        self.assertEqual([{"number": 2, "file": "pp_7_2001", "from_page": 1, "to_page": 1}],
+                         regulation["missing_chapters"])
+        self.assertEqual([[]], doubts(evidence))
+
+    def test_missing_chapters_report_inclusive_pages_and_keep_printed_numbers(self):
+        chapter = "                           BAB {}\n\n" + FILL + ".\n\n"
+        regulation, evidence = build(digital(1, chapter.format("I")), digital(2, chapter.format("I")),
+                                     digital(3, FILL + "."), digital(4, chapter.format("IV")))
+        self.assertEqual([("bab", "I"), ("bab", "I"), ("bab", "IV")], kinds(regulation))
+        self.assertEqual([
+            {"number": 2, "file": "pp_7_2001", "from_page": 2, "to_page": 4},
+            {"number": 3, "file": "pp_7_2001", "from_page": 2, "to_page": 4},
+        ], regulation["missing_chapters"])
+        self.assertEqual([[], [], [], []], doubts(evidence))
+
+    def test_a_chapter_number_in_a_second_division_starts_a_new_sequence(self):
+        title = "                           {}\n\n" + FILL + ".\n\n"
+        regulation, _ = build(digital(1, title.format("BAB I") + title.format("LAMPIRAN") +
+                                      title.format("BAB II")))
+        self.assertEqual([("bab", "I"), ("lampiran", ""), ("bab", "II")], kinds(regulation))
+        self.assertEqual([{"number": 1, "file": "pp_7_2001", "from_page": 1, "to_page": 1}],
+                         regulation["missing_chapters"])
 
     def test_letter_l_read_as_a_one_makes_the_page_doubtful(self):
         items = "\n".join(f"{mark}. barang {mark}{mark};" for mark in "abcdefghijk1")
@@ -335,14 +326,6 @@ class TextLayer(unittest.TestCase):
         regulation, _ = build(digital(1, "Kalimat pertama."), digital(2, "Kalimat kedua."))
         self.assertEqual(["Kalimat pertama.", "Kalimat kedua."],
                          [regulation["text"][page["start"]:page["end"]].strip() for page in regulation["pages"]])
-
-
-class Amends(unittest.TestCase):
-    def test_bpk_relations_say_it_and_unknown_stays_unknown(self):
-        self.assertIs(dataset.amends({"relations": {"Mengubah": [{"bpk_id": 1}], "Mencabut": []}}), True)
-        self.assertIs(dataset.amends({"relations": {"Mencabut": [{"bpk_id": 1}]}}), False)
-        self.assertIsNone(dataset.amends({"relations": None}))
-        self.assertIsNone(dataset.amends(None))
 
 
 class Scan(unittest.TestCase):
@@ -880,21 +863,6 @@ class Command(unittest.TestCase):
         Path("data/facts/pp.jsonl").write_text(json.dumps({"bpk_id": 8, "meta": {"Judul": "Baru"}}) + "\n")
         self.assertIn("1 built now, 1 unchanged", self.run_command()[1])
         self.assertEqual("Baru", self.lines("regulations/pp.jsonl.gz")[1]["bpk"]["title"])
-
-    def test_packaged_heading_model_is_on_and_its_mode_is_part_of_what_is_built(self):
-        self.assertEqual(0, self.run_command()[0])
-        self.assertEqual([[], []], [row["possible_missed_headings"] for row in self.lines("pages/pp.jsonl.gz")])
-        seen = []
-        real = dataset.build
-
-        def watching(content, facts, **options):
-            seen.append((type(options["model"]).__name__, options["in_structure"]))
-            return real(content, facts, **options)
-
-        with patch.object(dataset, "build", watching), contextlib.redirect_stdout(io.StringIO()) as out:
-            dataset.main(["out", "run", "--headings-in-structure"])
-        self.assertEqual([("HeadingModel", True)] * 2, seen)
-        self.assertIn("2 built now", out.getvalue())
 
     def test_failed_regulation_is_left_out_and_reported(self):
         self.save(8, record(bpk_id=8, file_id="pp_8_2001"))   # a file without pages

@@ -35,8 +35,8 @@ ROMAN_NUMBER = re.compile(r"m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v
 MISSED = 3   # headings in a row that may all be misread
 LEVEL = {"lampiran": 1, "penjelasan": 1, "bab": 2, "bagian": 3, "paragraf": 4, "pasal": 5}
 MARK = re.compile(r"(\(\s*(?:\d{1,3}[a-z]?|[a-z])\s*\)|[a-z]\.(?=\s)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,3}\))\s*(?=\S)")
-# "7/Pd/?4", "Pasal é huruf d": a number the reader could not read
-UNREADABLE = re.compile(r"\d\?\d|[/.-]\?\d|\d\?[/-]|[©®]|\b[Pp]asal (?![ivxlcdmIVXLCDM]\b)[^\W\d_](?=[\s,])")
+# "7/Pd/?4": a number the reader could not read
+UNREADABLE = re.compile(r"\d\?\d|[/.-]\?\d|\d\?[/-]|[©®]")
 AMOUNTS = re.compile(r"(?:(?<!\S)\d{1,3}(?:\.\d{3})+(?:,\d+)?(?:\s+|$)){2}")   # two amounts side by side: a table row
 DOTTED = re.compile(r"(?:…|\s\.|\.\s?\.)\s*$")   # "Pasal 5 ...", the way a catchword ends
 SMALL = re.compile(r"\W*\w{0,3}\W*")   # a list mark, a colon, a stray sign: not a column of its own
@@ -97,17 +97,32 @@ def heading(text: str) -> tuple[str, str] | None:
     return None
 
 
-def misread_article(text: str, expected: int, next_article: int | None) -> tuple[str, str] | None:
-    """One word and the number of the article that must come next ("Paeal 29" after article 28).
+def misread_numbered(text: str, kind: str, expected: int, next_number: int | None, *,
+                     printed: str | None = None) -> tuple[str, str] | None:
+    """Match the expected heading against a line, with the next clean number as a witness.
 
-    The word is not judged. The number has to be the expected one and the next article heading that reads
-    cleanly has to be the one after it (or a few later, when the following heading is misread too), so
-    "Gambar 1." or "Ayat (3)" stay as they are. A line whose word is the fixed heading with stray marks
-    ("Pasal 33…", "Pasal 9,") needs no second witness. The text stays as it was read."""
-    match = re.fullmatch(r"([^\W\d_]+)[\s.:]{0,3}(\d{1,3})[^\w()\[\]]{0,3}", text)
-    if match and int(match[2]) == expected and (
-            letters(match[1]) == "pasal" or next_article is not None and expected < next_article <= expected + MISSED):
-        return "pasal", match[2]
+    The printed form is supplied for a new structure node on an isolated, centred line.
+    Without it, preserve the article matches that already determine paragraph breaks.
+    """
+    witnessed = next_number is not None and expected < next_number <= expected + MISSED
+    if printed is None:
+        match = re.fullmatch(r"([^\W\d_]+)[\s.:]{0,3}(\d{1,3})[^\w()\[\]]{0,3}", text)
+        if match and int(match[2]) == expected and (letters(match[1]) == kind or witnessed):
+            return kind, match[2]
+    elif witnessed:
+        # Allow one missing, extra or changed character, including a digit or a Roman numeral.
+        label = solid(text.casefold()).strip(".,:…")
+        target = kind + printed.casefold()
+        shorter, longer = sorted((label, target), key=len)
+        if len(shorter) == len(longer):
+            close = sum(a != b for a, b in zip(shorter, longer)) <= 1
+        elif len(longer) == len(shorter) + 1:
+            first = next((i for i, (a, b) in enumerate(zip(shorter, longer)) if a != b), len(shorter))
+            close = longer[first + 1:] == shorter[first:]
+        else:
+            close = False
+        if close:
+            return kind, printed
     return None
 
 
@@ -675,11 +690,15 @@ def is_reference(l: Line, p: Line, clause: int) -> bool:
     return not after or after[0].islower() or int(mark[1]) <= clause
 
 
-def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Joiner) -> list[list]:
+def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list],
+               joiner: Joiner) -> tuple[list[list], dict[int, list[tuple[int, Line]]]]:
     """[kind, [(page, text)], line]: kind is "p", "centred", "table", "pre", or ("h", heading, number).
 
-    ``starts`` holds paragraphs to put before a page (a picture hint, an unread page)."""
+    ``starts`` holds paragraphs to put before a page (a picture hint, an unread page). Also
+    return the positions of centred lines even when the prose layout joins them to other lines.
+    """
     out, previous, clause = [], None, 0
+    centred_lines = defaultdict(list)
     bodies = [[l for l in lines if not l.table and not l.pre] for lines in pages.values()]
     margins = defaultdict(list)   # a text layer is measured in characters, a scan in pixels
     for body in bodies:
@@ -721,9 +740,10 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
                 continue
             by_characters = l.height == 1
             beside = [o for o in lines[max(0, at - 1):at + 2] if o is not l and not o.table]
-            centred = not MARK.match(l.text) and is_centred(l, left, right) and not any(
+            on_centre = not MARK.match(l.text) and is_centred(l, left, right)
+            centred = on_centre and not any(
                 abs(o.x0 - l.x0) <= (1 if by_characters else l.height * 0.6) for o in beside)
-            found = strict[id(l)] or misread_article(l.text, article + 1, next_article[id(l)])
+            found = strict[id(l)] or misread_numbered(l.text, "pasal", article + 1, next_article[id(l)])
             if found and found[0] == "penjelasan" and letters(l.text) == "penjelasan":   # as a title only: the word also heads table columns
                 under = [abs(o.x0 + o.x1 - l.x0 - l.x1) <= 4 * l.height for o in lines[at + 1:at + 4]]
                 if not (centred or at <= 5 and any(under[:1]) or len(under) == 3 and all(under)):
@@ -765,6 +785,8 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
                 out.append([("h", *found) if found else "centred" if centred else "p", [(n, l.text)], l])
                 mark = CLAUSE.match(l.text)
                 clause = 0 if found else int(mark[1]) if mark else clause
+            if on_centre and not found and not DOTTED.search(l.text):
+                centred_lines[len(out) - 1].append((len(out[-1][1]) - 1, l))
             letter = (l.x1 - l.x0) / max(1, len(l.raw.strip()))
             following = lines[at + 1].text.split() if at + 1 < len(lines) else []
             need = len(following[0]) + 1 if following else 8
@@ -772,7 +794,72 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list], joiner: Jo
             entry = re.search(r"\.{4,}\s*\d[\d.,]{4,}$", l.text)   # "Penerimaan ....... 1.573.069.000,00" is complete
             previous = None if found or entry else (l, full, centred)
             fresh = False
-    return out
+    return out, centred_lines
+
+
+def recovered_headings(
+    paragraphs: list[list], centred_lines: dict[int, list[tuple[int, Line]]],
+) -> dict[tuple[int, int], tuple[str, str, str]]:
+    """Find a single missing heading between clean numbers in the same division.
+
+    Only isolated, centred lines can supply a new node. Paragraph layout has already been
+    decided, so the new headings have no effect on the published text.
+    """
+    found = {}
+    anchors = {"bab": [], "pasal": []}
+    boundary = -1
+
+    def recover(kind, headings):
+        # The second and third headings can also witness the first one.
+        if len(headings) >= 2 and [number for _, number, _, clean in headings[:2] if clean] == [2, 3]:
+            headings = [(boundary, 0, headings[0][2], True), *headings]
+        for (start, before, _, left), (stop, after, style, right) in zip(headings, headings[1:]):
+            if not (left and right and after == before + 2):
+                continue
+            value = before + 1
+            expected = str(value) if style.isdecimal() else roman(value)
+            matches = []
+            for at in range(start + 1, stop):
+                for row, line in centred_lines.get(at, ()):
+                    if match := misread_numbered(line.text, kind, value, after, printed=expected):
+                        matches.append(((at, row), (*match, line.text)))
+            if len(matches) == 1:
+                position, match = matches[0]
+                found[position] = match
+
+    for at, (layout, _, line) in enumerate(paragraphs):
+        if not isinstance(layout, tuple):
+            continue
+        _, kind, number = layout
+        if kind == "pasal" and number and not number[0].isdigit():
+            return found   # amendments can quote several unrelated sequences
+        if kind in ("lampiran", "penjelasan"):
+            for name, headings in anchors.items():
+                recover(name, headings)
+                headings.clear()
+            boundary = at
+        elif kind in anchors:
+            value = numeral(number)
+            if value is not None and (kind == "bab" or number.isdecimal()):
+                anchors[kind].append((at, value, number, heading(line.text) == (kind, number)))
+    for kind, headings in anchors.items():
+        recover(kind, headings)
+    return found
+
+
+def roman(value: int) -> str:
+    """Write a positive Roman numeral using the same notation accepted by numeral()."""
+    thousands, value = divmod(value, 1000)
+    digits = ["m" * thousands]
+    for one, five, ten in ("cdm", "xlc", "ivx"):
+        digit, value = divmod(value, ROMAN[one])
+        if digit == 9:
+            digits.append(one + ten)
+        elif digit == 4:
+            digits.append(one + five)
+        else:
+            digits.append((five if digit >= 5 else "") + one * (digit % 5))
+    return "".join(digits).upper()
 
 
 # --- structure ---------------------------------------------------------------------------------------------------
@@ -1139,6 +1226,29 @@ def tree(nodes: list[dict], end: int) -> list[dict]:
         ends[node["id"]] = node["end"]
     keys = ("id", "parent", "type", "label", "number", "title", "file", "page", "start", "end")
     return [{k: node[k] for k in keys if node.get(k) not in (None, "")} for node in nodes]
+
+
+def missing_chapters(nodes: list[dict]) -> list[dict]:
+    """The numbers absent from each division's chapter sequence, with inclusive page bounds."""
+    starts, chapters = {}, defaultdict(list)
+    for node in nodes:
+        if node["type"] in ("file", "lampiran", "penjelasan"):
+            starts[node["id"]] = node["page"]
+        elif node["type"] == "bab" and node.get("parent") in starts:
+            if value := numeral(node["number"]):
+                chapters[node["parent"]].append((value, node))
+    missing = []
+    for parent, headings in chapters.items():
+        seen = {value for value, _ in headings}
+        before, first_page = 0, starts[parent]
+        for value, node in headings:
+            for number in range(before + 1, value):
+                if number not in seen:
+                    missing.append({"number": number, "file": node["file"],
+                                    "from_page": first_page, "to_page": node["page"]})
+                    seen.add(number)
+            before, first_page = value, node["page"]
+    return missing
 
 
 # --- pictures ----------------------------------------------------------------------------------------------------

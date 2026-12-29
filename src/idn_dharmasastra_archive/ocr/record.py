@@ -108,7 +108,6 @@ class Page(TypedDict):
     second_reading: NotRequired[dict]
     ruled_tables: NotRequired[dict]
     vlm_guard: NotRequired[VlmGuard]              # judge
-    possible_missed_headings: NotRequired[list]   # structure; transient, never stored
 
 
 class File(TypedDict):
