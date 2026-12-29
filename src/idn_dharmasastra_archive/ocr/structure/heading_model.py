@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..record import INDRA
+
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import cache
@@ -142,7 +144,7 @@ def rows(pages: list[dict], exact) -> list[Row]:
                 centre = abs(box[0] + box[2] - left - right) / (2 * span) if box else 0.5
                 kind, number = confirmed.get((index, i), (None, None))
                 data.append(Row(n, index, i, title, block["label"], box, match.get("conf") if match else None,
-                                position, width, centre, page.get("selected_engine") == "indra_tiny",
+                                position, width, centre, page.get("selected_engine") == INDRA,
                                 kind, number, {}, {}))
     for backwards in (False, True):
         anchor = {}

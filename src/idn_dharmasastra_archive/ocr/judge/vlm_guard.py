@@ -16,7 +16,7 @@ from difflib import SequenceMatcher
 from html import unescape
 import re
 
-from ..record import VLM
+from ..record import INDRA, VLM
 from .ocr_router import DualCharLM, load_packaged_router
 
 REJECT = {"vlm_repetition_loop", "vlm_meta_commentary_or_placeholder", "vlm_length_divergence"}
@@ -227,5 +227,5 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stop
 
 def selection(guard: dict) -> tuple[str, str]:
     """The engine a page's reading view comes from and the page's status, given the guard's verdict."""
-    engine = "indra_tiny" if guard["status"] == "reject_fallback_to_ocr" else VLM
+    engine = INDRA if guard["status"] == "reject_fallback_to_ocr" else VLM
     return engine, "auto_accepted" if guard["status"] == "agree" else "needs_review"

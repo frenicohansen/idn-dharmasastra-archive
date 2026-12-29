@@ -45,7 +45,7 @@ from ..judge import file_owner
 from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import article_gaps, clause_gaps, page_doubts
 from ..read.second_reader import disagreements
-from ..record import base_jenis, jenis_of
+from ..record import INDRA, POPPLER, base_jenis, jenis_of
 from ..structure.heading_model import HeadingModel, packaged
 from ..structure.text import (KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, letters, likely_picture,
                              page_lines, paragraphs, scripts, solid, squash, strip_furniture, tree)
@@ -61,7 +61,7 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS regulation(
 
 
 QUALITY = {"auto_accepted": "no_problem_found", "needs_review": "doubtful", "tier3_queued": "doubtful"}
-READER = {"poppler": "text_layer"}   # the published name; the other engines keep theirs
+READER = {POPPLER: "text_layer"}   # the published name; the other engines keep theirs
 
 
 class Writer:
@@ -206,9 +206,9 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
             raise LostCharacters(f"{file['id']} page {n}: {source[n] - kept[n] - taken} {kept[n] + taken - source[n]}")
         used = scripts(kept[n])
         second = page.get("second_reading") or {}
-        indra = page["candidates"].get("indra_tiny") or {}   # its line indexes are those of the raw reading
+        indra = page["candidates"].get(INDRA) or {}   # its line indexes are those of the raw reading
         differing = (disagreements(indra["lines"], second["lines"])
-                     if second and page["selected_engine"] == "indra_tiny" and indra.get("lines") else [])
+                     if second and page["selected_engine"] == INDRA and indra.get("lines") else [])
         why += page_doubts(page, picture=n in pictures, scripts=used,
                            skipped=[(file["id"], n) in found for found in skipped],
                            unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing)
@@ -231,8 +231,8 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
 
 def reading_characters(page: dict) -> Counter:
     """Every non-space character of the chosen reading, taken from the reader's own output."""
-    if page["selected_engine"] == "poppler":
-        return Counter(solid(page["candidates"]["poppler"]["text"]))
+    if page["selected_engine"] == POPPLER:
+        return Counter(solid(page["candidates"][POPPLER]["text"]))
     candidate = page["candidates"].get(page["selected_engine"]) or {}
     return Counter(solid("".join(block["text"] for block in candidate.get("blocks", page["blocks"]))))
 

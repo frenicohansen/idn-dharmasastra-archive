@@ -18,7 +18,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from ..judge.page import drawn_visual
-from ..record import FURNITURE
+from ..record import FURNITURE, INDRA, POPPLER, VLM
 from ..structure.tables import AMOUNT
 from ..structure.view import annotate
 
@@ -27,8 +27,8 @@ DIALECT = re.compile("oe|dj|tj|nj|sj|ch|j")
 HISTORICAL = {"oe": "u", "dj": "j", "tj": "c", "nj": "ny", "sj": "sy", "ch": "kh", "j": "y"}
 STATUS_RANK = ("auto_accepted", "needs_review", "tier3_queued", "failed")
 GUARD_RANK = ("agree", "needs_review", "reject_fallback_to_ocr")
-ENGINE_NAMES = {"poppler": "Poppler text layer", "indra_tiny": "Indra tiny OCR",
-                "lightonocr_2_1b": "LightOnOCR-2-1B", "libreoffice": "LibreOffice structured text",
+ENGINE_NAMES = {POPPLER: "Poppler text layer", INDRA: "Indra tiny OCR",
+                VLM: "LightOnOCR-2-1B", "libreoffice": "LibreOffice structured text",
                 "onlyoffice_x2t": "OnlyOffice structured text"}
 
 
@@ -317,12 +317,12 @@ def render_crosscheck(page: dict) -> str:
     guard = page.get("vlm_guard")
     if not guard or guard["status"] == "agree":
         return ""
-    ocr = "\n".join(line["text"] for line in page["candidates"]["indra_tiny"]["lines"])
+    ocr = "\n".join(line["text"] for line in page["candidates"][INDRA]["lines"])
     shown = ENGINE_NAMES[page["selected_engine"]]
     return (f'<details><summary>Cross-check {esc(guard["status"].replace("_", " "))}: '
             f'{esc(", ".join(guard["flags"]))}. Shown above: {esc(shown)}.</summary><div class="diff">'
             f'<div><h4>CPU OCR (Indra tiny)</h4><pre>{esc(ocr)}</pre></div>'
-            f'<div><h4>VLM (LightOnOCR-2-1B)</h4><pre>{esc(page["candidates"]["lightonocr_2_1b"]["text"])}</pre></div>'
+            f'<div><h4>VLM (LightOnOCR-2-1B)</h4><pre>{esc(page["candidates"][VLM]["text"])}</pre></div>'
             f'</div><h4>Differences</h4><pre>{esc(json.dumps(guard["diffs"], ensure_ascii=False, indent=1))}</pre>'
             "</details>")
 

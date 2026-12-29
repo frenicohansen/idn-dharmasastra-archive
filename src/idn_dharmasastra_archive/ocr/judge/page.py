@@ -7,7 +7,7 @@ from collections import Counter
 
 from ..read import office
 from ..read.page_facts import KEY
-from ..record import VLM, year_of
+from ..record import INDRA, POPPLER, VLM, year_of
 from .native import RASTER_THRESHOLD, native_quality
 from .ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
 
@@ -34,7 +34,7 @@ def unverified_image_body(page: dict) -> bool:
         return False
     if raster >= UNVERIFIED_RASTER:
         return True
-    layer = page["candidates"]["poppler"]["text"]
+    layer = page["candidates"][POPPLER]["text"]
     return sum(bool(line.strip()) for line in layer.splitlines()) <= SPARSE_LINES
 
 
@@ -57,8 +57,8 @@ def native_page(page: dict, year: int) -> dict | None:
 
     A page whose PDF facts say the text layer leaves much of the ink unread is not accepted."""
     candidates = page["candidates"]
-    if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD and not image_body(page):
-        quality = native_quality(candidates["poppler"]["text"], year, page["raster_axis_coverage"])
+    if POPPLER in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD and not image_body(page):
+        quality = native_quality(candidates[POPPLER]["text"], year, page["raster_axis_coverage"])
         if quality["route"] == "accept_native":
             return quality
     return None
@@ -67,7 +67,7 @@ def native_page(page: dict, year: int) -> dict | None:
 def needs_indra(page: dict, year: int) -> bool:
     """A page ``reroute`` counts as ``needs_ocr_pages``: no engine can take it until Indra has read it."""
     candidates = page["candidates"]
-    return (page["status"] != "failed" and "indra_tiny" not in candidates and VLM not in candidates
+    return (page["status"] != "failed" and INDRA not in candidates and VLM not in candidates
             and not any(engine in candidates for engine in office.ENGINES) and native_page(page, year) is None)
 
 
@@ -75,9 +75,9 @@ def reroute_page(page: dict, year: int, model: tuple[DualCharLM, Router], furnit
     """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
     quality = native_page(page, year)
     if quality is not None:
-        page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
+        page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=quality)
         return True
-    if "indra_tiny" not in page["candidates"]:
+    if INDRA not in page["candidates"]:
         return False
     route_ocr(page, year, model, furniture)
     return True
@@ -160,12 +160,12 @@ def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[
     why = []
     if picture:
         why.append("likely_picture")
-    if page["selected_engine"] == "poppler":
+    if page["selected_engine"] == POPPLER:
         if image_body(page):
             why.append("image_body_unread")
         elif unverified_image_body(page):
             why.append("image_body_unverified")
-    elif page["selected_engine"] == "indra_tiny" and image_body_remaining(page):
+    elif page["selected_engine"] == INDRA and image_body_remaining(page):
         why.append("image_body_partly_unread")
     if scripts and scripts[0] != "LATIN":
         why.append("other_script")

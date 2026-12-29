@@ -6,7 +6,7 @@ from collections import defaultdict
 import re
 from statistics import median
 
-from ..record import FURNITURE
+from ..record import FURNITURE, INDRA
 from . import heading_model
 
 PASAL, BAB, BAGIAN, PARAGRAF, LAMPIRAN, PENJELASAN = heading_model.KINDS   # the six fixed words
@@ -285,7 +285,7 @@ def is_catchword(row: heading_model.Row, kind: str, body: dict[int, list[heading
 def model_headings(pages: list[dict], model: heading_model.HeadingModel, amends: bool | None = None) -> dict:
     """Headings only the model sees. ``amends`` is what the regulation's facts say; unknown reads the title."""
     found = {}
-    if not any(page.get("selected_engine") == "indra_tiny" for page in pages):
+    if not any(page.get("selected_engine") == INDRA for page in pages):
         return found
     if amends is None:
         title = " ".join(block["text"] for block in pages[0].get("blocks", []))

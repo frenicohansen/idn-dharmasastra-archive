@@ -48,16 +48,16 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from . import colab_run
-from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
-                          write_atomic)
 from ..convert import apply_outcome, page_jobs, plan_record, read_spec
 from ..judge.ocr_router import load_packaged_router
 from ..read import second_reader
 from ..read.indra_worker import verify_lm_file
-from ..read.page_jobs import (INDRA, JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
+from ..read.page_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
                              remaining)
-from ..record import INDRA_VERSION, jenis_of, write_record, year_of
+from ..record import INDRA, INDRA_VERSION, POPPLER, jenis_of, write_record, year_of
+from . import colab_run
+from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
+                          write_atomic)
 from .state import StateStore, queue_entry, write_queue
 
 GPU_PAGE_BYTES = 600_000   # one 300 DPI PNG, to size shards and to keep a lane's result under its limit
@@ -189,7 +189,7 @@ class Pass(Run):
                     if page["page"] in tables:
                         pages[str(page["page"])]["saved"] = {"markdown": reading["markdown"],
                                                              "lines": reading.get("lines", [])}
-                elif page["selected_engine"] == "poppler" and page["status"] != "failed":
+                elif page["selected_engine"] == POPPLER and page["status"] != "failed":
                     pages[str(page["page"])] = {"flag": True}
         return info
 

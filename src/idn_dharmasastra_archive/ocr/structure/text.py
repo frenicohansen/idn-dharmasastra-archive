@@ -20,7 +20,7 @@ from functools import lru_cache
 from itertools import groupby
 from statistics import median
 
-from ..record import FURNITURE
+from ..record import FURNITURE, POPPLER
 
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"
@@ -323,7 +323,7 @@ def merged(row: list[Line]) -> Line:
 
 def text_layer_lines(page: dict) -> list[Line]:
     lines = []
-    for y, raw in enumerate(page["candidates"]["poppler"]["text"].replace("\f", "\n").split("\n")):
+    for y, raw in enumerate(page["candidates"][POPPLER]["text"].replace("\f", "\n").split("\n")):
         if raw.strip():
             raw = raw.expandtabs().rstrip()
             lines.append(Line(raw, len(raw) - len(raw.lstrip()), y, len(raw), y + 1, page["page"]))
@@ -427,7 +427,7 @@ def grow_tables(lines: list[Line]) -> None:
 
 def page_lines(page: dict, doubts: list[str]) -> list[Line]:
     """The printed lines and tables of the chosen reading, in reading order."""
-    if page["selected_engine"] == "poppler":
+    if page["selected_engine"] == POPPLER:
         out = text_layer_lines(page)
     else:
         out = []
@@ -798,7 +798,7 @@ def likely_picture(page: dict) -> bool:
              else (candidate.get("text") or "").split("\n"))
     if any(heading(text) for text in texts if text.strip()):
         return False
-    if page["selected_engine"] == "poppler":
+    if page["selected_engine"] == POPPLER:
         return (page["raster_axis_coverage"] or 0) >= 0.4
     lines = [l["box"] for l in candidate.get("lines", ()) if l["text"].strip() and l["box"][2] > l["box"][0]]
     blocks = [b for b in candidate.get("blocks", ()) if b.get("bbox")]

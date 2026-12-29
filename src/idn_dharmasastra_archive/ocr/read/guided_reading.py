@@ -12,6 +12,7 @@ import copy
 import re
 from collections import Counter
 
+from ..record import INDRA, POPPLER
 from .indra_worker import ALPHA_TOKEN_RE, GUIDED_ENGINE, split_token_edges
 
 SLUG_SPLIT_RE = re.compile(r"[^A-Za-zÀ-ÖØ-öø-ÿ]+")
@@ -37,10 +38,10 @@ def law_words(pages: list[dict]) -> set[str]:
     seen: Counter[str] = Counter()
     for page in pages:
         candidates = page.get("candidates") or {}
-        layer = candidates.get("poppler")
+        layer = candidates.get(POPPLER)
         if page.get("tier") == 1 and page.get("status") == "auto_accepted" and isinstance(layer, dict):
             trusted.update(ALPHA_TOKEN_RE.findall(layer.get("text", "").lower()))
-        reading = candidates.get("indra_tiny")
+        reading = candidates.get(INDRA)
         for line in (reading.get("lines") or ()) if isinstance(reading, dict) else ():
             if float(line.get("conf", 0.0)) >= CLEAR_LINE:
                 seen.update(set(ALPHA_TOKEN_RE.findall(line.get("text", "").lower())))
@@ -123,7 +124,7 @@ def attach(pages: list[dict], edits: dict[int, list], model_sha256: str, file_id
     protected = bpk_protected_tokens(file_id, bpk_detail_url) | law_words(pages)
     by_number, problems = {page["page"]: page for page in pages}, []
     for number, found in edits.items():
-        greedy = by_number[number]["candidates"].get("indra_tiny")
+        greedy = by_number[number]["candidates"].get(INDRA)
         if greedy is None:
             continue
         candidate = apply_edits(greedy, found, model_sha256, protected)

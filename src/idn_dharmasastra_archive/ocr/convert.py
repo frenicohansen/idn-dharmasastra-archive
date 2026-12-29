@@ -20,11 +20,11 @@ from .judge.vlm_guard import check_page, selection
 from .read import guided_reading, office, orientation, page_facts, second_reader
 from .read.indra import invalid_page, run_indra
 from .read.indra_worker import gray_like_png, read_page
-from .read.page_jobs import (INDRA, JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, pdf_frame_boxes,
+from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, pdf_frame_boxes,
                              reading_strength, render_gray, ruled_strip, second_engine, turn_upright)
 from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
-from .record import OFFICE_FORMATS, VLM, matching_record, reusable_file, write_record, year_of
+from .record import INDRA, OFFICE_FORMATS, POPPLER, VLM, matching_record, reusable_file, write_record, year_of
 from .sources import source_file
 from .structure.outline import attach_legal_structure, possible_unmapped_annex
 from .structure.tables import attach_tables
@@ -71,11 +71,11 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
         page = {
             "page": number, "source_url": f"{file['archive_url']}#page={number}",
             "raster_axis_coverage": round(rasters[number], 3),
-            "candidates": {"poppler": {"text": text}},
+            "candidates": {POPPLER: {"text": text}},
         }
         quality = native_quality(text, year, page["raster_axis_coverage"])
         if rasters[number] < RASTER_THRESHOLD and quality["route"] == "accept_native":
-            page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
+            page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=quality)
         else:
             ocr.append(number)
         pages.append(page)
@@ -83,13 +83,13 @@ def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
     edits: dict[int, list] = {}
     readings, errors = run_indra(path, ocr, args, edits if lm_sha256 else None) if ocr else ({}, [])
     for number, reading in readings.items():
-        pages[number - 1]["candidates"]["indra_tiny"] = reading
+        pages[number - 1]["candidates"][INDRA] = reading
     if lm_sha256:
         errors += guided_reading.attach(pages, edits, lm_sha256, file.get("id"), file.get("bpk_detail_url"))
     furniture = ocr_furniture(pages, model)
     for page in pages:
         if page["page"] in ocr:
-            if "indra_tiny" not in page["candidates"]:
+            if INDRA not in page["candidates"]:
                 page.update(tier=2, selected_engine=None, status="failed", quality=None)
                 continue
             route_ocr(page, year, model, furniture)
@@ -137,7 +137,7 @@ def convert_group(header: dict, entries: list[dict], args: argparse.Namespace,
 
 
 def merge_page(page: dict, text: str, token_cap_reached: bool, loop_stopped: bool = False) -> None:
-    guard = check_page(text, cpu_text(page["candidates"]["indra_tiny"]), token_cap_reached=token_cap_reached,
+    guard = check_page(text, cpu_text(page["candidates"][INDRA]), token_cap_reached=token_cap_reached,
                        loop_stopped=loop_stopped)
     page["candidates"][VLM] = {"text": text, "token_cap_reached": token_cap_reached, "loop_stopped": loop_stopped}
     page["vlm_guard"] = guard

@@ -12,7 +12,6 @@ from .indra import invalid_page
 from .indra_worker import GuidedLM
 from .poppler import capture
 
-INDRA = "indra_tiny"
 KEY = page_facts.KEY
 PNG = b"\x89PNG\r\n\x1a\n"
 JOBS = ("facts", "indra", "tables", "gpu", "second")

@@ -13,7 +13,7 @@ from importlib.resources import files
 from importlib.resources.abc import Traversable
 from statistics import mean
 
-from ..record import FURNITURE
+from ..record import FURNITURE, INDRA
 
 START = "\x02"
 UNKNOWN = "\x03"
@@ -95,7 +95,7 @@ class DualCharLM:
 
 
 def indra_reading(page: dict) -> dict:
-    return (page.get("candidates") or {}).get("indra_tiny") or {}
+    return (page.get("candidates") or {}).get(INDRA) or {}
 
 
 def contains_line(block: dict, line: dict) -> bool:
@@ -292,7 +292,7 @@ def assess_ocr_page(
 
 
 def ocr_furniture(pages: list[dict], model: tuple[DualCharLM, Router]) -> dict[int, set[int]]:
-    scanned = [page for page in pages if "indra_tiny" in page["candidates"]]
+    scanned = [page for page in pages if INDRA in page["candidates"]]
     return {page["page"]: lines for page, lines in zip(scanned, furniture_line_indices(scanned), strict=True)}
 
 
@@ -300,5 +300,5 @@ def route_ocr(page: dict, year: int, model: tuple[DualCharLM, Router], furniture
     lm, router = model
     quality = assess_ocr_page(page, lm=lm, router=router, furniture_lines=furniture[page["page"]], year=year)
     queued = quality["route"] != "accept_local_ocr"
-    page.update(tier=3 if queued else 2, selected_engine="indra_tiny", quality=quality,
+    page.update(tier=3 if queued else 2, selected_engine=INDRA, quality=quality,
                 status="tier3_queued" if queued else "auto_accepted")
