@@ -7,7 +7,7 @@ import re
 
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
-from ..record import INDRA, VLM
+from ..record import INDRA, SCRIPT_READER, VLM
 from .outline import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
                       attach_legal_structure, mark_possible_missed_headings)
 from .reading_order import restore_order
@@ -86,6 +86,9 @@ def set_view(file_id: str, page: dict) -> None:
         for block in page["blocks"]:
             if block["label"] == "Text" and is_heading(block["text"].strip()):
                 block["label"] = "Section-Header"
+    elif page["selected_engine"] == SCRIPT_READER:
+        page.update(markdown=candidate["text"], lines=copy.deepcopy(candidate.get("lines", [])),
+                    blocks=text_blocks(candidate["text"]))
     else:
         build = vlm_blocks if page["selected_engine"] == VLM else text_blocks
         page.update(markdown=candidate["text"], lines=[], blocks=build(candidate["text"]))

@@ -16,7 +16,9 @@ import re
 import unicodedata
 from collections import Counter
 
+from ..read import script_reader
 from ..record import INDRA, POPPLER, SCRIPT_READER
+from .ocr_router import DualCharLM
 
 RASTER_THRESHOLD = 0.72
 MIN_NONSPACE = 80
@@ -35,6 +37,12 @@ MIN_C3_REC = 0.95
 MIN_DIG_COUNT = 5
 MIN_DIG_REC = 0.92
 MAX_ORDER_EXCESS = 0.035
+
+# Text-level pre-gate before running the visual script classifier (other-alphabets study).
+SCRIPT_GATE_MIN_LINES = 3
+SCRIPT_GATE_MAX_CONF = 0.89
+SCRIPT_GATE_MIN_BPC = 4.2
+SCRIPT_GATE_MAX_DIGIT_FRAC = 0.35
 
 TAG_RE = re.compile(r"<[^>]+>")
 MD_HDR_RE = re.compile(r"(?m)^\s*#+\s*")
@@ -243,3 +251,88 @@ def cross_source_quality(page: dict, *, image_body: bool = False) -> dict | None
                 "metrics": {"verified_by": engine, **metrics},
             }
     return None
+
+
+def wants_script_gate_from_reading(
+    reading: dict | None,
+    lm: DualCharLM,
+    *,
+    poppler_text: str = "",
+) -> tuple[bool, float]:
+    """Whether an Indra reading (or rejected digital text layer) should enter the visual script classifier."""
+    lines = (reading or {}).get("lines") or []
+    confs = [line["conf"] for line in lines if line.get("conf") is not None]
+    mean_conf = (sum(confs) / len(confs)) if confs else 0.0
+    if nonlatin_alpha_count(poppler_text) >= MIN_NL_ALPHA_CHECK:
+        return True, round(mean_conf, 4)
+    if len(lines) < SCRIPT_GATE_MIN_LINES or mean_conf >= SCRIPT_GATE_MAX_CONF:
+        return False, round(mean_conf, 4)
+    body = "\n".join(line["text"].strip() for line in lines)
+    chars = "".join(body.split())
+    if not chars:
+        return False, round(mean_conf, 4)
+    digit_frac = sum(char.isdigit() for char in chars) / len(chars)
+    if digit_frac > SCRIPT_GATE_MAX_DIGIT_FRAC:
+        return False, round(mean_conf, 4)
+    if lm.bits_per_char(body)["min_bpc"] < SCRIPT_GATE_MIN_BPC:
+        return False, round(mean_conf, 4)
+    return True, round(mean_conf, 4)
+
+
+def wants_script_gate(page: dict, lm: DualCharLM, *, needs_indra: bool = False) -> tuple[bool, float]:
+    """Whether a stored page needs the visual script classifier during ``records-pass``."""
+    candidates = page.get("candidates") or {}
+    if page.get("status") == "failed" or SCRIPT_READER in candidates:
+        return False, 0.0
+    if (page.get("script_gate") or {}).get("model_sha256") == script_reader.CLASSIFIER_SHA256:
+        return False, 0.0
+    if page.get("selected_engine") == POPPLER and not needs_indra:
+        return False, 0.0
+    poppler_text = (candidates.get(POPPLER) or {}).get("text") or ""
+    return wants_script_gate_from_reading(candidates.get(INDRA), lm, poppler_text=poppler_text)
+
+
+def apply_script_verdict(page: dict, *, image_body: bool = False) -> bool:
+    """Select the text layer if proved by ``script_reader``, else publish ``script_reader`` or mark unread.
+
+    Indra's reading stays under ``candidates`` and is never selected for a script-read page.
+    """
+    candidate = (page.get("candidates") or {}).get(SCRIPT_READER)
+    if candidate is None:
+        return False
+    if (proved := cross_source_quality(page, image_body=image_body)) is not None:
+        page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=proved)
+        return True
+    metrics = {
+        "script": candidate.get("script"),
+        "reader": candidate.get("reader"),
+        "conf": candidate.get("conf"),
+    }
+    if script_reader.is_readable(candidate):
+        page.update(
+            tier=2,
+            selected_engine=SCRIPT_READER,
+            status="needs_review",
+            quality={"router": "script_reader", "route": "accept_script_reader",
+                     "reasons": ["non_latin_script_ocr"], "metrics": metrics},
+        )
+    else:
+        page.update(
+            tier=2,
+            selected_engine=None,
+            status="needs_review",
+            quality={"router": "script_reader", "route": "unread_script",
+                     "reasons": ["non_latin_script_unread"], "metrics": metrics},
+        )
+    return True
+
+
+def script_doubts(page: dict) -> list[str]:
+    """Doubt reasons contributed by a ``script_reader`` verdict on a published page."""
+    if SCRIPT_READER not in (page.get("candidates") or {}):
+        return []
+    if page.get("selected_engine") == SCRIPT_READER:
+        return ["non_latin_script_ocr"]
+    if page.get("selected_engine") is None:
+        return ["non_latin_script_unread"]
+    return []

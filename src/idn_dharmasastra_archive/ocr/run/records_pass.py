@@ -50,7 +50,7 @@ from pathlib import Path
 
 from ..convert import apply_outcome, page_jobs, plan_record, read_spec
 from ..judge.ocr_router import load_packaged_router
-from ..read import second_reader
+from ..read import script_reader, second_reader
 from ..read.indra_worker import verify_lm_file
 from ..read.page_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
                              remaining)
@@ -76,14 +76,17 @@ uv run python -u -m {__spec__.name} --remote {colab_run.REMOTE_REPO}/unit.json -
 _planning: dict = {}
 
 
-def start_planning(gpu: set[str], examined: set[tuple[str, str, int]], second: str | None = None) -> None:
-    _planning.update(gpu=gpu, examined=examined, second=second)
+def start_planning(gpu: set[str], examined: set[tuple[str, str, int]], second: str | None = None,
+                   script: bool = False) -> None:
+    lm = load_packaged_router()[0] if script else None
+    _planning.update(gpu=gpu, examined=examined, second=second, script=script, lm=lm)
 
 
 def plan_path(path: str) -> tuple[int, str, dict | None]:
     """``plan_record`` of one record file, with what the regulation needs besides its work."""
     record = json.loads(Path(path).read_text(encoding="utf-8"))
-    work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"])
+    work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"],
+                       script=_planning.get("script", False), lm=_planning.get("lm"))
     return record["bpk_id"], record["files"][0]["id"] if record["files"] else "", work
 
 
@@ -101,10 +104,10 @@ class Pass(Run):
 
     def __init__(self, repo: Path, root: Path, work: Path, scan: Path, *, gpu: set[str] = frozenset(),
                  source_cache: Path | None = None, second_model: Path | None = None, lm_model: Path | None = None,
-                 lm_sha256: str | None = None, **options):
+                 lm_sha256: str | None = None, script_models: Path | None = None, **options):
         super().__init__(repo, root, work, scan, **options)
         self.gpu, self.source_cache, self.second_model = gpu, source_cache, second_model
-        self.lm_model, self.lm_sha256 = lm_model, lm_sha256
+        self.lm_model, self.lm_sha256, self.script_models = lm_model, lm_sha256, script_models
         self.works: dict[int, dict] = {}
         self.finished: set[int] = set()
         self.directories: dict[str, Path] = {}
@@ -126,7 +129,8 @@ class Pass(Run):
         second = second_reader.verify_model(self.second_model) if self.second_model else None
         with concurrent.futures.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2), mp_context=context,
                                                     initializer=start_planning,
-                                                    initargs=(self.gpu, self.examined(), second)) as pool:
+                                                    initargs=(self.gpu, self.examined(), second,
+                                                              bool(self.script_models))) as pool:
             for directory in sorted(record_directories(self.scan)):
                 paths = sorted((directory / "regulations").glob("*.json"), key=lambda p: int(p.stem))
                 members = []
@@ -169,7 +173,8 @@ class Pass(Run):
             if item is None:
                 continue
             tables, second, gpu = set(item["tables"]), set(item["second"]), set(item["gpu"])
-            wanted = set(item["facts"]) | tables | second | gpu
+            scripts = set(item.get("script", ()))
+            wanted = set(item["facts"]) | tables | second | gpu | scripts
             rendered = tables | second | gpu   # these pages are rendered at 300 DPI, so their turn can be derived
             pages = info[file["id"]] = {}
             for page in file["pages"]:
@@ -180,6 +185,9 @@ class Pass(Run):
                     pages[str(page["page"])] = {"boxes": line_boxes(reading)}
                     if "orientation" in page:
                         pages[str(page["page"])]["orientation"] = page["orientation"]
+                    if page["page"] in scripts:
+                        confs = [line["conf"] for line in reading.get("lines", ()) if line.get("conf") is not None]
+                        pages[str(page["page"])]["indra_mc"] = round(sum(confs) / len(confs), 4) if confs else 0.0
                     if page["page"] in rendered:
                         pages[str(page["page"])]["lines"] = [
                             {"text": line["text"], "conf": line.get("conf", 0.0), "box": line["box"]}
@@ -219,7 +227,8 @@ class Pass(Run):
             self.fetched += fetched
             spec = {"workers": self.workers, "out": str(out), "regulations": {},
                     "second_model": None if self.second_model is None else str(self.second_model),
-                    "lm_model": None if self.lm_model is None else str(self.lm_model), "lm_sha256": self.lm_sha256}
+                    "lm_model": None if self.lm_model is None else str(self.lm_model), "lm_sha256": self.lm_sha256,
+                    "script_models": None if self.script_models is None else str(self.script_models)}
             for reg in members:
                 info = self.page_info(reg, groups[reg.bpk_id])
                 spec["regulations"][reg.bpk_id] = {
@@ -510,7 +519,7 @@ class PassLane(colab_run.Lane):
             if bpk_id not in {item["bpk_id"] for item in failures}:
                 driver.fail(by_id[bpk_id], error)
         return (counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
-                + counts["second_pages"])
+                + counts["second_pages"] + counts["script_pages"])
 
 
 def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None = None) -> int:
@@ -534,10 +543,21 @@ def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None =
         except (OSError, ValueError) as exc:
             log(f"the language model is missing or wrong in this session: {exc}")
             return EXIT_MODEL
+    script_models = unit_file.parent / "models" / "script"   # sent with the code, see main
+    script_planned = any(work.get("script") for item in items for work in item["work"].values())
+    if script_planned or script_models.exists():
+        try:
+            script_reader.verify_models(script_models)
+        except (OSError, ValueError, RuntimeError) as exc:
+            log(f"the script-reading models or tesseract are missing or wrong in this session: {exc}")
+            return EXIT_MODEL
+    else:
+        script_models = None
     shutil.rmtree(scratch, ignore_errors=True)
     runner = UnitPass(unit_file.parent, scratch / "out", scratch / "work", scratch / "out",
                       units={item["reg"]["bpk_id"]: item for item in items}, workers=colab_run.REMOTE_WORKERS,
-                      shard=colab_run.UNIT_REGULATIONS, second_model=second_model, lm_model=lm_model, lm_sha256=lm_sha256)
+                      shard=colab_run.UNIT_REGULATIONS, second_model=second_model, lm_model=lm_model,
+                      lm_sha256=lm_sha256, script_models=script_models)
     runner.works = {item["reg"]["bpk_id"]: item["work"] for item in items}
     try:
         runner.convert_batch(scratch / "out", members)
@@ -582,10 +602,11 @@ def describe(run: Pass, members: list[Regulation]) -> str:
     for reg in members:
         for item in run.works[reg.bpk_id].values():
             counts["files"] += 1
-            counts.update({key: len(item[key]) for key in JOBS})
-    return (f"{len(members)} regulations, {counts['files']} PDFs, {counts['facts']} pages for facts, "
+            counts.update({key: len(item.get(key, ())) for key in JOBS})
+    base = (f"{len(members)} regulations, {counts['files']} PDFs, {counts['facts']} pages for facts, "
             f"{counts['indra']} Indra pages, {counts['tables']} table pages, {counts['second']} second readings, "
             f"{counts['gpu']} GPU renders")
+    return f"{base}, {counts['script']} script pages" if counts["script"] else base
 
 
 def lock(path: Path, message: str):
@@ -614,6 +635,10 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
                                                       "indra_tiny_lm candidate. Needs --lm-sha256")
     parser.add_argument("--lm-sha256", help="the pinned SHA-256 of --lm-model, also sent to the Colab sessions")
     parser.add_argument("--no-second-reading", action="store_true", help="leave the second reading of numbers out")
+    parser.add_argument("--script-models", type=Path,
+                        help="directory holding pinned non-Latin ONNX and tessdata_best files, default <scan>/models/script if present")
+    parser.add_argument("--no-script-reading", action="store_true", help="leave non-Latin script reading out")
+    parser.add_argument("--workers", type=int, default=4, help="reader worker processes (default 4)")
     parser.add_argument("--read", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--remote", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--result", type=Path, help=argparse.SUPPRESS)
@@ -643,6 +668,16 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             verify_lm_file(args.lm_model, args.lm_sha256)
         except (OSError, ValueError) as exc:
             parser.exit(EXIT_MODEL, f"language model: {exc}\n")
+    script_models = None
+    if not args.no_script_reading:
+        candidate_dir = args.script_models.resolve() if args.script_models else (scan / "models" / "script").resolve()
+        if args.script_models or candidate_dir.exists():
+            try:
+                script_reader.verify_models(candidate_dir)
+            except (OSError, ValueError, RuntimeError) as exc:
+                parser.exit(EXIT_MODEL, f"script-reading models: {exc}\nPass --script-models DIR with the pinned files, "
+                                        f"or --no-script-reading.\n")
+            script_models = candidate_dir
     root = scan / "records-pass"
     work = args.work or Path("/tmp/dharmasastra-triage/records-pass")
     root.mkdir(parents=True, exist_ok=True)
@@ -655,9 +690,10 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             archive.mkdir(parents=True, exist_ok=True)
             stack.enter_context(lock(archive / ".writer.lock", "archive_run holds the writer lock"))
             stack.enter_context(lock(archive / ".colab.lock", "The Colab driver holds the lock"))
-        run = LocalPass(repo, root, work, scan, gpu=gpu, limit=args.limit, source_cache=args.source_cache, workers=4,
-                        second_model=second_model, lm_model=args.lm_model and args.lm_model.resolve(),
-                        lm_sha256=args.lm_sha256)
+        run = LocalPass(repo, root, work, scan, gpu=gpu, limit=args.limit, source_cache=args.source_cache,
+                        workers=args.workers, second_model=second_model,
+                        lm_model=args.lm_model and args.lm_model.resolve(),
+                        lm_sha256=args.lm_sha256, script_models=script_models)
         stack.callback(run.db.close)
         if args.retry:
             run.db.execute("DELETE FROM failures")
@@ -686,6 +722,9 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
                 extra = {f"models/{second_reader.MODEL_NAME}": second_model} if second_model else {}
                 if args.lm_model:
                     extra[f"models/{LM_NAME}"] = args.lm_model
+                if script_models:
+                    for name in script_reader.MODELS:
+                        extra[f"models/script/{name}"] = script_models / name
                 colab_run.build_code_bundle(repo, bundle, extra or None)
                 driver = colab_run.Driver(run, colab or colab_run.Colab(), bundle, args.lanes, lane=PassLane)
                 signal.signal(signal.SIGTERM, lambda *_: driver.request_stop())

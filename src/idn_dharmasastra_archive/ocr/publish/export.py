@@ -18,7 +18,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from ..judge.page import drawn_visual
-from ..record import FURNITURE, INDRA, POPPLER, VLM
+from ..record import FURNITURE, INDRA, POPPLER, SCRIPT_READER, VLM
 from ..structure.tables import AMOUNT
 from ..structure.view import annotate
 
@@ -28,6 +28,7 @@ HISTORICAL = {"oe": "u", "dj": "j", "tj": "c", "nj": "ny", "sj": "sy", "ch": "kh
 STATUS_RANK = ("auto_accepted", "needs_review", "tier3_queued", "failed")
 GUARD_RANK = ("agree", "needs_review", "reject_fallback_to_ocr")
 ENGINE_NAMES = {POPPLER: "Poppler text layer", INDRA: "Indra tiny OCR",
+                SCRIPT_READER: "Script reader OCR",
                 VLM: "LightOnOCR-2-1B", "libreoffice": "LibreOffice structured text",
                 "onlyoffice_x2t": "OnlyOffice structured text"}
 

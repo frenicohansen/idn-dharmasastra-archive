@@ -76,7 +76,7 @@ print("COLAB-EXIT", code.wait(), flush=True)
 '''
 SETUP = f"""
 set -e
-apt-get -qq update && apt-get -qq install -y poppler-utils
+apt-get -qq update && apt-get -qq install -y poppler-utils tesseract-ocr
 pip -q install uv
 rm -rf {REMOTE_REPO} && mkdir -p {REMOTE_REPO} && tar xzf /content/code.tgz -C {REMOTE_REPO}
 cd {REMOTE_REPO} && uv sync -q

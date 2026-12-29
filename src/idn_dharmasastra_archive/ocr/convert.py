@@ -13,19 +13,21 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .judge.digital_text import cross_source_quality
+from .judge.digital_text import (apply_script_verdict, cross_source_quality, wants_script_gate,
+                                 wants_script_gate_from_reading)
 from .judge.native import RASTER_THRESHOLD, native_quality
-from .judge.ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
+from .judge.ocr_router import DualCharLM, Router, load_packaged_router, ocr_furniture, route_ocr
 from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file
 from .judge.vlm_guard import check_page, selection
 from .read import guided_reading, office, orientation, page_facts, second_reader
 from .read.indra import invalid_page, run_indra
 from .read.indra_worker import gray_like_png, read_page
 from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, pdf_frame_boxes,
-                             reading_strength, render_gray, ruled_strip, second_engine, turn_upright)
+                             reading_strength, render_gray, ruled_strip, script_engine, second_engine, turn_upright)
 from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
-from .record import INDRA, OFFICE_FORMATS, POPPLER, VLM, matching_record, reusable_file, write_record, year_of
+from .record import (INDRA, OFFICE_FORMATS, POPPLER, SCRIPT_READER, VLM, matching_record, reusable_file,
+                     write_record, year_of)
 from .sources import source_file
 from .structure.outline import attach_legal_structure, possible_unmapped_annex
 from .structure.tables import attach_tables
@@ -201,14 +203,16 @@ def wants_second(page: dict, model_sha256: str) -> bool:
 
 
 def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]],
-                second: str | None = None) -> dict | None:
+                second: str | None = None, *, script: bool = False, lm: DualCharLM | None = None) -> dict | None:
     """Work by file id for the PDFs of ``record`` that need rereading, or None when nothing does.
 
     ``facts`` lists pages without ``pdf_facts``, ``indra`` pages with no engine to take them, ``tables`` pages with
-    a saved Table block, no ruled candidate and no note that the ruled reader looked, and ``gpu`` pages of the GPU
-    list that are queued, or will be once Indra has read them, and have no render yet. ``second``, the SHA-256 of the second
-    reader's model, lists pages whose Indra reading is their text and that lack a second reading by that model. ``examined`` holds
-    ``("gpu", sha256, page)`` for renders already bundled."""
+    a saved Table block, no ruled candidate and no note that the ruled reader looked, ``second`` pages whose Indra
+    reading lacks a second reading by the pinned model, ``script`` pages that pass the non-Latin script gate, and
+    ``gpu`` pages of the GPU list that are queued and have no render yet. ``examined`` holds ``("gpu", sha256, page)``
+    for renders already bundled."""
+    if script and lm is None:
+        lm = load_packaged_router()[0]
     work = {}
     for file in record["files"]:
         if file.get("format") != "pdf" or file.get("status") != "processed":
@@ -227,6 +231,8 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
                 lists["tables"].append(number)
             if second and wants_second(page, second):
                 lists["second"].append(number)
+            if script and VLM not in candidates and wants_script_gate(page, lm, needs_indra=wants_indra)[0]:
+                lists["script"].append(number)
             if (f"{file['id']}:p{number}" in gpu and ("gpu", sha, number) not in examined and VLM not in candidates
                     and page["status"] != "failed" and (wants_indra or page["status"] == "tier3_queued")):
                 lists["gpu"].append(number)
@@ -242,8 +248,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
     ``info`` is what the record knows of the pages: ``boxes`` (Indra line boxes) and ``saved`` (the reading, for a
     page that gets ruled tables) of a page with an Indra reading, ``lines`` (its lines, for a second reading and
     the turn), ``orient`` when the page has no ``orientation`` yet and ``orientation`` when it has, ``flag`` for a
-    Tier 1 page without a reading."""
-    lists = {job: set(item[job]) for job in JOBS}
+    Tier 1 page without a reading, ``indra_mc`` for the visual script classifier."""
+    lists = {job: set(item.get(job, ())) for job in JOBS}
     jobs = {}
     for number in sorted(set().union(*lists.values())):
         extra = info.get(str(number), {})
@@ -252,7 +258,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "gpu": number in lists["gpu"], "flag": bool(extra.get("flag")),
                              "boxes": extra.get("boxes"), "second": number in lists["second"],
                              "lines": extra.get("lines"), "orient": bool(extra.get("orient")),
-                             "orientation": extra.get("orientation")}
+                             "orientation": extra.get("orientation"), "script": number in lists["script"],
+                             "indra_mc": float(extra.get("indra_mc", 0.0))}
     return jobs
 
 
@@ -310,9 +317,24 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
+        for number, gate in got.get("script_gate", {}).items():
+            pages[number]["script_gate"] = gate
+            stats["script_gate_pages"] += 1
+        script_updated = []
+        for number, reading in got.get("script", {}).items():
+            page = pages[number]
+            if SCRIPT_READER not in page["candidates"]:
+                page["candidates"][SCRIPT_READER] = reading
+                apply_script_verdict(page, image_body=image_body(page))
+                set_view(file["id"], page)
+                script_updated.append(page)
+        if script_updated:
+            file["outline"] = attach_legal_structure(file["pages"])
+            file["table_links"] = attach_tables(file["pages"])
+            stats["script_pages"] += len(script_updated)
         queued += [(file, pages[number], got["turn"].get(number, 0)) for number in sorted(got["png"])
                    if pages[number]["status"] == "tier3_queued" and VLM not in pages[number]["candidates"]]
-    if stats["indra_pages"]:
+    if stats["indra_pages"] or stats["script_pages"]:
         summarize(record)
     return stats, queued
 
@@ -394,7 +416,7 @@ def read_chunk(task: dict) -> dict:
                     seconds["facts"] += cpu() - begun
                     return found
 
-                if job["indra"] or job["second"] or job["orient"] or reading is not None:
+                if job["indra"] or job["second"] or job["orient"] or job.get("script") or reading is not None:
                     gray300 = render300()
                 if job["indra"]:
                     reading, turn, edits = read_indra(gray300)
@@ -441,7 +463,22 @@ def read_chunk(task: dict) -> dict:
                                 if alternative_edits is not None:
                                     result["guided"] = alternative_edits
                     result["facts"] = facts
-                if "indra" in result:
+                if job.get("script") or ("indra" in result and task.get("script_models")):
+                    run_script, mc = bool(job.get("script")), float(job.get("indra_mc", 0.0))
+                    if "indra" in result and not run_script:
+                        run_script, mc = wants_script_gate_from_reading(result["indra"], load_packaged_router()[0])
+                    if run_script and task.get("script_models"):
+                        try:
+                            begun = cpu()
+                            cand, gate = script_engine(task["script_models"]).read_page(gray300, indra_mean_conf=mc)
+                            result["script_gate"] = gate
+                            if cand is not None:
+                                result["script"] = cand
+                            seconds["script"] += cpu() - begun
+                        except Exception as exc:
+                            result["errors"].append(f"{task['file_id']} page {number}: script reading failed: "
+                                                    f"{type(exc).__name__}: {exc}")
+                if "indra" in result and "script" not in result:
                     frame = np.ascontiguousarray(np.rot90(gray300, -turn["rotation"] // 90))
                     read_second(frame, reading["lines"])
                 if reading is not None and (job["saved"] is not None or has_table(reading)):
@@ -452,7 +489,7 @@ def read_chunk(task: dict) -> dict:
                                                        markdown_rows(reading["markdown"]), reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                for key in ("indra", "guided", "facts", "ruled", "second", "orientation"):
+                for key in ("indra", "guided", "facts", "ruled", "second", "orientation", "script", "script_gate"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             if job["gpu"]:
@@ -494,7 +531,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
                 chunk = numbers[start:start + CHUNK_PAGES]
                 tasks.append({"pdf": str(pdf), "file_id": file_id, "pages_dir": str(pages),
                               "second_model": spec.get("second_model"), "lm_model": spec.get("lm_model"),
-                              "lm_sha256": spec.get("lm_sha256"),
+                              "lm_sha256": spec.get("lm_sha256"), "script_models": spec.get("script_models"),
                               "pages": [{**item["pages"][str(n)], "page": n} for n in chunk],
                               "sizes": {str(n): sizes[n] for n in chunk if n in sizes}})
                 owners.append((bpk_id, file_id))
@@ -508,7 +545,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "guided", "ruled", "facts", "second", "orientation"):
+                for key in ("indra", "guided", "ruled", "facts", "second", "orientation", "script", "script_gate"):
                     if key in one:
                         got[key][number] = one[key]
                 if one.get("png"):
