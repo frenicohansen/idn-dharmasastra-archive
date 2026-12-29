@@ -1,0 +1,620 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/frenicohansen/idn-dharmasastra-archive/blob/main/docs/dataset/schema.json",
+  "title": "Indonesian Regulations Open Dataset Record",
+  "description": "JSON Schema for one line of regulations/<type>.jsonl.gz (#/$defs/regulation) or one line of pages/<type>.jsonl.gz (#/$defs/page) as produced by build-dataset (ocr/publish/dataset.py).",
+  "oneOf": [
+    { "$ref": "#/$defs/regulation" },
+    { "$ref": "#/$defs/page" }
+  ],
+  "$defs": {
+    "reader": {
+      "type": ["string", "null"],
+      "enum": [
+        "text_layer",
+        "indra_tiny",
+        "indra_tiny_lm",
+        "indra_mixed",
+        "lightonocr_2_1b",
+        "script_reader",
+        "libreoffice",
+        "onlyoffice_x2t",
+        null
+      ],
+      "description": "Published name of the engine that produced the text shown for a page. Poppler is published as text_layer; null means no reading was selected."
+    },
+    "page_quality": {
+      "type": "string",
+      "enum": ["no_problem_found", "doubtful", "unread"],
+      "description": "Machine-assigned page quality label. no_problem_found means no automatic check objected, not that a person verified the page."
+    },
+    "picture_hint": {
+      "type": ["string", "null"],
+      "enum": ["likely", null],
+      "description": "Hint that a page is mostly a map, chart, or drawing. Text read from the page is still kept."
+    },
+    "doubt_reason": {
+      "type": "string",
+      "enum": [
+        "likely_picture",
+        "image_body_unread",
+        "image_body_unverified",
+        "image_body_partly_unread",
+        "other_script",
+        "article_number_skipped",
+        "clause_number_skipped",
+        "unreadable_number",
+        "reader_check",
+        "ink_outside_the_text",
+        "two_readers_disagree_on_a_number",
+        "mixed_reader_disputes_digits",
+        "non_latin_script_ocr",
+        "non_latin_script_unread",
+        "reading_order",
+        "table_rows_disagree_with_page",
+        "table_without_reliable_cells",
+        "text_side_by_side",
+        "columns_or_sentences",
+        "figures_without_table"
+      ]
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bpk_id", "citation"],
+      "properties": {
+        "bpk_id": {
+          "type": ["integer", "null"],
+          "description": "BPK ID of the linked regulation, or null when BPK printed a citation without a link."
+        },
+        "citation": {
+          "type": "string",
+          "description": "Citation text as printed on BPK."
+        },
+        "tentang": {
+          "type": "string",
+          "description": "Subject title as printed on BPK, when present."
+        },
+        "note": {
+          "type": "string",
+          "description": "Additional note printed by BPK beside the relation, when present."
+        }
+      }
+    },
+    "court_ruling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["putusan", "url", "amar"],
+      "properties": {
+        "putusan": {
+          "type": "string",
+          "description": "Constitutional Court ruling citation as printed on BPK."
+        },
+        "url": {
+          "type": "string",
+          "description": "Relative BPK path or URL for the ruling."
+        },
+        "amar": {
+          "type": "string",
+          "description": "Operative text (amar) printed on BPK."
+        }
+      }
+    },
+    "bpk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "issuer",
+        "date_enacted",
+        "date_promulgated",
+        "date_effective",
+        "gazette",
+        "status",
+        "relations",
+        "court_rulings",
+        "read_at"
+      ],
+      "properties": {
+        "title": { "type": ["string", "null"] },
+        "issuer": { "type": ["string", "null"] },
+        "date_enacted": { "type": ["string", "null"] },
+        "date_promulgated": { "type": ["string", "null"] },
+        "date_effective": { "type": ["string", "null"] },
+        "gazette": { "type": ["string", "null"] },
+        "status": { "type": ["string", "null"] },
+        "relations": {
+          "type": ["object", "null"],
+          "additionalProperties": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/relation" }
+          }
+        },
+        "court_rulings": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/court_ruling" }
+        },
+        "read_at": { "type": ["string", "null"] }
+      }
+    },
+    "regulation_quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checked_by_person",
+        "pages",
+        "pages_no_problem_found",
+        "pages_doubtful",
+        "pages_unread",
+        "pages_likely_picture",
+        "files_of_other_laws",
+        "files_cannot_tell"
+      ],
+      "properties": {
+        "checked_by_person": { "type": "boolean" },
+        "pages": { "type": "integer", "minimum": 0 },
+        "pages_no_problem_found": { "type": "integer", "minimum": 0 },
+        "pages_doubtful": { "type": "integer", "minimum": 0 },
+        "pages_unread": { "type": "integer", "minimum": 0 },
+        "pages_likely_picture": { "type": "integer", "minimum": 0 },
+        "files_of_other_laws": { "type": "integer", "minimum": 0 },
+        "files_cannot_tell": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "printed_pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "year"],
+      "properties": {
+        "number": { "type": "string" },
+        "year": { "type": "string" }
+      }
+    },
+    "file_owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "belongs_to", "reason", "printed", "title_similarity"],
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "belongs_here",
+            "belongs_to_another_law",
+            "covers_several_laws",
+            "cannot_tell"
+          ]
+        },
+        "belongs_to": {
+          "type": ["integer", "null"],
+          "description": "BPK ID of the owning regulation when known, otherwise null."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Rule name that produced the outcome."
+        },
+        "printed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/printed_pair" },
+          "description": "Up to three (number, year) pairs read near the top of page 1."
+        },
+        "title_similarity": {
+          "type": ["number", "null"],
+          "description": "Character-block similarity (0.0 to 1.0) between BPK's title and the first pages, or null if no reading existed."
+        },
+        "also": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "description": "Other BPK IDs whose titles also appear in this file, present only when outcome is covers_several_laws."
+        }
+      }
+    },
+    "file_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "archive_url", "bpk_url", "sha256", "pages"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": ["string", "null"] },
+        "archive_url": { "type": "string" },
+        "bpk_url": { "type": ["string", "null"] },
+        "sha256": { "type": "string" },
+        "pages": { "type": "integer", "minimum": 1 },
+        "owner": { "$ref": "#/$defs/file_owner" }
+      }
+    },
+    "other_law_file_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "archive_url", "bpk_url", "sha256", "pages", "owner"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": ["string", "null"] },
+        "archive_url": { "type": "string" },
+        "bpk_url": { "type": ["string", "null"] },
+        "sha256": { "type": "string" },
+        "pages": { "type": "integer", "minimum": 1 },
+        "owner": { "$ref": "#/$defs/file_owner" }
+      }
+    },
+    "structure_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "label", "file", "page", "start", "end"],
+      "properties": {
+        "id": { "type": "string" },
+        "parent": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "file",
+            "pembuka",
+            "lampiran",
+            "penjelasan",
+            "bab",
+            "bagian",
+            "paragraf",
+            "pasal",
+            "ayat",
+            "huruf",
+            "angka",
+            "huruf-kurung",
+            "angka-kurung"
+          ]
+        },
+        "label": { "type": "string" },
+        "number": { "type": "string" },
+        "title": { "type": "string" },
+        "file": { "type": "string" },
+        "page": { "type": "integer", "minimum": 1 },
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "missing_chapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "file", "from_page", "to_page"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "file": { "type": "string" },
+        "from_page": { "type": "integer", "minimum": 1 },
+        "to_page": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "table_cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "column", "colspan", "rowspan", "header"],
+      "properties": {
+        "text": { "type": "string" },
+        "column": { "type": "integer", "minimum": 0 },
+        "colspan": { "type": "integer", "minimum": 1 },
+        "rowspan": { "type": "integer", "minimum": 1 },
+        "header": { "type": "boolean" }
+      }
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "file", "page", "start", "end", "columns", "continues", "rows"],
+      "properties": {
+        "id": { "type": "string" },
+        "file": { "type": "string" },
+        "page": { "type": "integer", "minimum": 1 },
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 },
+        "columns": { "type": ["integer", "null"], "minimum": 1 },
+        "continues": { "type": ["string", "null"] },
+        "rows": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/table_cell" }
+          }
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "page", "start", "end", "language", "language_from"],
+      "properties": {
+        "file": { "type": "string" },
+        "page": { "type": "integer", "minimum": 1 },
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 },
+        "language": { "type": "string" },
+        "language_from": {
+          "type": ["string", "null"],
+          "enum": ["text", "page", null]
+        }
+      }
+    },
+    "page_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "page",
+        "start",
+        "end",
+        "reader",
+        "picture",
+        "caption",
+        "scripts",
+        "quality",
+        "url",
+        "language"
+      ],
+      "properties": {
+        "file": { "type": "string" },
+        "page": { "type": "integer", "minimum": 1 },
+        "start": { "type": ["integer", "null"], "minimum": 0 },
+        "end": { "type": ["integer", "null"], "minimum": 0 },
+        "reader": { "$ref": "#/$defs/reader" },
+        "picture": { "$ref": "#/$defs/picture_hint" },
+        "caption": { "type": ["string", "null"] },
+        "scripts": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "quality": { "$ref": "#/$defs/page_quality" },
+        "url": { "type": "string" },
+        "language": { "type": "string" }
+      }
+    },
+    "bbox": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "changed_word": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "word", "box", "read", "published"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 0 },
+        "word": { "type": "integer", "minimum": 0 },
+        "box": { "$ref": "#/$defs/bbox" },
+        "read": { "type": "string" },
+        "published": { "type": "string" }
+      }
+    },
+    "disputed_digit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "box", "stock", "mixed", "words"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 0 },
+        "box": { "$ref": "#/$defs/bbox" },
+        "stock": { "type": "string" },
+        "mixed": { "type": "string" },
+        "words": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "second": { "type": ["string", "null"] },
+        "taken": { "type": "boolean" }
+      }
+    },
+    "second_reading_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "conf"],
+      "properties": {
+        "text": { "type": "string" },
+        "conf": { "type": "number" }
+      }
+    },
+    "second_reading_disagreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "indra", "second", "indra_numbers", "second_numbers"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 0 },
+        "indra": { "type": "string" },
+        "second": { "type": "string" },
+        "indra_numbers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "second_numbers": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "second_reading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "model_sha256", "lines", "disagreements"],
+      "properties": {
+        "engine": { "type": "string" },
+        "model_sha256": { "type": "string" },
+        "lines": {
+          "type": "object",
+          "patternProperties": {
+            "^\\d+$": { "$ref": "#/$defs/second_reading_line" }
+          },
+          "additionalProperties": false
+        },
+        "disagreements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/second_reading_disagreement" }
+        }
+      }
+    },
+    "removed_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "why"],
+      "properties": {
+        "text": { "type": "string" },
+        "why": {
+          "type": "string",
+          "enum": [
+            "page_number",
+            "repeated_on_other_pages",
+            "reader_label",
+            "catchword_of_next_page"
+          ]
+        }
+      }
+    },
+    "line_end_hyphen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["printed", "kept_hyphen", "evidence"],
+      "properties": {
+        "printed": { "type": "string" },
+        "kept_hyphen": { "type": "boolean" },
+        "evidence": {
+          "type": "string",
+          "enum": ["same_word_twice", "document", "character_model"]
+        }
+      }
+    },
+    "regulation": {
+      "title": "Regulation record (regulations/<type>.jsonl.gz)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "bpk_id",
+        "type",
+        "region",
+        "number",
+        "year",
+        "bpk",
+        "quality",
+        "files",
+        "text",
+        "structure",
+        "missing_chapters",
+        "tables",
+        "blocks",
+        "pages"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "bpk_id": { "type": "integer" },
+        "type": { "type": "string" },
+        "region": { "type": ["string", "null"] },
+        "number": { "type": "string" },
+        "year": { "type": "integer" },
+        "bpk": { "$ref": "#/$defs/bpk" },
+        "quality": { "$ref": "#/$defs/regulation_quality" },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/file_entry" }
+        },
+        "files_of_other_laws": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/other_law_file_entry" }
+        },
+        "text": { "type": "string" },
+        "structure": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/structure_node" }
+        },
+        "missing_chapters": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/missing_chapter" }
+        },
+        "tables": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/table" }
+        },
+        "blocks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/block" }
+        },
+        "pages": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/page_summary" }
+        }
+      }
+    },
+    "page": {
+      "title": "Page evidence record (pages/<type>.jsonl.gz)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "regulation",
+        "file",
+        "page",
+        "url",
+        "reader",
+        "picture",
+        "caption",
+        "scripts",
+        "language",
+        "quality",
+        "doubts",
+        "readings",
+        "changed_words",
+        "disputed_digits",
+        "second_reading",
+        "removed",
+        "line_end_hyphens"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "regulation": { "type": "string" },
+        "file": { "type": "string" },
+        "page": { "type": "integer", "minimum": 1 },
+        "url": { "type": "string" },
+        "reader": { "$ref": "#/$defs/reader" },
+        "picture": { "$ref": "#/$defs/picture_hint" },
+        "caption": { "type": ["string", "null"] },
+        "scripts": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "language": { "type": "string" },
+        "quality": { "$ref": "#/$defs/page_quality" },
+        "doubts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/doubt_reason" }
+        },
+        "readings": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "changed_words": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/changed_word" }
+        },
+        "disputed_digits": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/disputed_digit" }
+        },
+        "second_reading": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/second_reading" }
+          ]
+        },
+        "removed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/removed_line" }
+        },
+        "line_end_hyphens": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/line_end_hyphen" }
+        },
+        "left_out": {
+          "type": "string",
+          "enum": ["belongs_to_another_law"]
+        }
+      }
+    }
+  }
+}
