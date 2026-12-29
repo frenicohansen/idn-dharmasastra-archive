@@ -176,10 +176,11 @@ def clause_gaps(nodes: list[dict], text: str, marks) -> set[tuple[str, int]]:
 
 
 def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[bool], unreadable: bool,
-                differing: list) -> list[str]:
+                differing: list, disputed: list = ()) -> list[str]:
     """Why a published page is doubtful, from its stored fields and what the text builder found on it: whether it
     is probably a picture, the scripts it is printed in (the most used first), whether an article or a clause number
-    is skipped on it, whether a number is unreadable and where the two readers differ on a number."""
+    is skipped on it, whether a number is unreadable, where the two readers differ on a number and the lines where the
+    mixed reader read other digits than the reading that was kept."""
     why = []
     if picture:
         why.append("likely_picture")
@@ -201,4 +202,6 @@ def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[
         why.append("reader_check")
     if differing:   # two readers read other numbers on a line; neither reading is changed
         why.append("two_readers_disagree_on_a_number")
+    if disputed:
+        why.append("mixed_reader_disputes_digits")
     return why

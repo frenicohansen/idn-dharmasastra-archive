@@ -41,7 +41,7 @@ from pathlib import Path
 
 from idn_dharmasastra_archive import ocr
 from ... import facts as bpk
-from ..judge import file_owner, language
+from ..judge import file_owner, language, mixed
 from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine
 from ..read.second_reader import disagreements
@@ -208,13 +208,15 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
         if source[n] != kept[n] + taken:
             raise LostCharacters(f"{file['id']} page {n}: {source[n] - kept[n] - taken} {kept[n] + taken - source[n]}")
         used = scripts(kept[n])
+        disputed = mixed.disputed(page)
         second = page.get("second_reading") or {}
         indra = page["candidates"].get(INDRA) or {}   # its line indexes are those of the raw reading
         differing = (disagreements(indra["lines"], second["lines"])
                      if second and page["selected_engine"] == INDRA and indra.get("lines") else [])
         why += page_doubts(page, picture=n in pictures, scripts=used,
                            skipped=[(file["id"], n) in found for found in skipped],
-                           unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing)
+                           unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing,
+                           disputed=disputed)
         quality = QUALITY.get(page["status"]) if source[n] else None
         out.append({
             "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
@@ -224,6 +226,7 @@ def read_file(file: dict, writer: Writer) -> list[dict]:
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
                          for name, reading in page["candidates"].items()},
             "changed_words": changed_words(page),
+            "disputed_digits": disputed,
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
                                "disagreements": differing} if second else None,
             "possible_missed_headings": page.get("possible_missed_headings", []),

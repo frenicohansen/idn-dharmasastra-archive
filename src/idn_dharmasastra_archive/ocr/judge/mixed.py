@@ -29,6 +29,13 @@ def covered(page: dict, year: int) -> bool:
     return year < YEAR_BEFORE and page["selected_engine"] == INDRA and bool(reading and reading.get("lines"))
 
 
+def disputed(page: dict) -> list[dict]:
+    """The lines of a page that shows its Indra reading where the mixed reading read other digits and stock's stayed."""
+    if page["selected_engine"] != INDRA:
+        return []
+    return (page["candidates"].get(MIXED) or {}).get("disputed", [])
+
+
 def page_label(reading: dict) -> str:
     return language.packaged().page("\n".join(line["text"] for line in reading["lines"]))
 

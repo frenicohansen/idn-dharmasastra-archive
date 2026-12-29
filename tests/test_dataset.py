@@ -429,6 +429,30 @@ class GuidedReading(unittest.TestCase):
         self.assertEqual("indra_tiny", evidence[0]["reader"])
 
 
+    def test_the_mixed_reading_is_shown_in_the_place_of_the_guided_one_and_disputed_digits_make_the_page_doubtful(self):
+        from idn_dharmasastra_archive.ocr.judge import mixed
+        from idn_dharmasastra_archive.ocr.read import guided_reading
+        page = self.guided_page()
+        raw = page["candidates"]["indra_tiny"]
+        found = mixed.edits(raw["lines"], ["Setiap orang wajib membayar pajak sebesar 15 persen.", "Pasal 3 berlaku sejak 1 Januari 1999."])
+        dispute = {"line": 1, "box": raw["lines"][1]["box"], "stock": raw["lines"][1]["text"],
+                   "mixed": "Pasal 3 berlaku sejak 1 Januari 1989.", "words": [["1999.", "1989."]]}
+        page["candidates"]["indra_mixed"] = {**guided_reading.rewrite(raw, {0: found}, self.SHA),
+                                              "recognizer_sha256": mixed.RECOGNIZER_SHA256, "disputed": [dispute]}
+        regulation, evidence = build(page)
+        self.assertEqual("indra_mixed", evidence[0]["reader"])
+        self.assertIn("wajib membayar", regulation["text"])
+        self.assertIn("1999", regulation["text"])
+        self.assertEqual(["mixed_reader_disputes_digits"], evidence[0]["doubts"])
+        self.assertEqual("doubtful", evidence[0]["quality"])
+        self.assertEqual([dispute], evidence[0]["disputed_digits"])
+        self.assertEqual(["waji"], [word["read"] for word in evidence[0]["changed_words"]])
+        page["selected_engine"] = "lightonocr_2_1b"   # the GPU reader took the page: nothing of this applies
+        page["candidates"]["lightonocr_2_1b"] = {"text": "Setiap orang wajib membayar pajak."}
+        _, evidence = build(page)
+        self.assertEqual(([], []), (evidence[0]["disputed_digits"], evidence[0]["changed_words"]))
+
+
 class NoLostCharacters(unittest.TestCase):
     def test_a_dropped_line_stops_the_build(self):
         whole = text.page_lines

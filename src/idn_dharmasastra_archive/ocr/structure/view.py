@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
-from ..record import INDRA, VLM
+from ..record import INDRA, MIXED, VLM
 from .outline import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
                       attach_legal_structure, mark_possible_missed_headings)
 from .reading_order import restore_order
@@ -79,7 +79,7 @@ def set_view(file_id: str, page: dict, engine: str | None = None) -> None:
     if candidate is None:
         page.update(markdown="", lines=[], blocks=[])
         return
-    if engine in (INDRA, GUIDED_ENGINE):
+    if engine in (INDRA, GUIDED_ENGINE, MIXED):
         reading = restore_order(candidate)
         page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
                     blocks=copy.deepcopy(reading["blocks"]))
