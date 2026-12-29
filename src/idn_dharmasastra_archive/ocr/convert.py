@@ -390,7 +390,8 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
                 raise ValueError(f"{file['id']}: {problems[0]}")
             stats["guided_stored_pages"] += len(edits)
             stats["guided_unedited_pages"] += len(got["again"]) - len(edits)
-        stats["unlike_pages"] += len(got.get("unlike", ()))
+        if got.get("unlike"):
+            stats["unlike_pages"] += len(got["unlike"])
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
