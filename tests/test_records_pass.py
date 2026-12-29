@@ -308,6 +308,32 @@ class OutcomeTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 rp.check_outcome(self.work(), self.outcome(turn=bad))
 
+    def test_guided_edits_come_only_with_a_new_reading_and_round_trip(self):
+        edit = {"line": 0, "token": 0, "box": None, "old": "Pasal", "new": "Pasar", "min_p": 0.5, "support_p": 0.3}
+        rp.check_outcome(self.work(), self.outcome(guided={1: [edit]}))
+        for bad in ({9: []}, {1: "x"}, {2: []}):
+            with self.assertRaises(ValueError, msg=bad):
+                rp.check_outcome(self.work(), self.outcome(guided=bad))
+        outcome = self.outcome(guided={1: [edit]})
+        self.assertEqual(rp.outcome_from_json(json.loads(json.dumps(rp.outcome_to_json(outcome)))), outcome)
+
+    def test_guided_edits_become_a_candidate_beside_the_new_reading_only_with_a_pinned_model(self):
+        edit = {"line": 1, "token": 3, "box": None, "old": "urusan", "new": "urusen", "min_p": 0.5, "support_p": 0.3}
+        model = load_packaged_router()
+        for sha in (None, "b" * 64):
+            record = make_record(1, [native(1), stale(2)])
+            got = {"pp_1_2001": {**rp.empty_outcome(), "indra": {2: reading(SCAN)}, "guided": {2: [edit]}}}
+            rp.apply_outcome(record, got, model, sha)
+            candidates = record["files"][0]["pages"][1]["candidates"]
+            self.assertEqual(candidates["indra_tiny"], reading(SCAN))
+            if sha is None:
+                self.assertNotIn("indra_tiny_lm", candidates)
+            else:
+                self.assertEqual(candidates["indra_tiny_lm"]["model_sha256"], sha)
+                self.assertIn("urusen", candidates["indra_tiny_lm"]["lines"][1]["text"])
+                self.assertIn("urusen", candidates["indra_tiny_lm"]["markdown"])
+                self.assertEqual(candidates["indra_tiny_lm"]["edits"], [edit])
+
     def test_the_json_form_round_trips(self):
         outcome = self.outcome(errors=["x"], orientation={1: {"rotation": 90, "skew": None, "vertical": None,
                                                                 "by": "boxes"}}, turn={3: 90})
@@ -813,6 +839,20 @@ class SecondTests(Setup):
         with tarfile.open(self.base / "lane-result.tgz") as tar:
             outcome = json.loads(tar.extractfile("results/1.json").read())
         self.assertEqual(sorted(outcome["pp_1_2001"]["second"]), ["2", "3"])   # one read now, one read before
+
+
+class LanguageModelTests(unittest.TestCase):
+    def test_the_colab_command_names_the_pinned_model_only_when_there_is_one(self):
+        lane = rp.PassLane.__new__(rp.PassLane)
+        for sha, expected in ((None, rp.UNIT), ("c" * 64, rp.UNIT.rstrip("\n") + " --lm-sha256 " + "c" * 64 + "\n")):
+            lane.driver = type("Driver", (), {"run": type("Run", (), {"lm_sha256": sha})()})()
+            self.assertEqual(lane.command, expected)
+
+    def test_a_session_without_the_pinned_model_stops(self):
+        with tempfile.TemporaryDirectory() as temp:
+            unit = Path(temp) / "unit.json"
+            unit.write_text("[]")
+            self.assertEqual(rp.remote(unit, Path(temp) / "r.tgz", Path(temp) / "s", "c" * 64), rp.EXIT_MODEL)
 
 
 class CommandTests(Setup):
