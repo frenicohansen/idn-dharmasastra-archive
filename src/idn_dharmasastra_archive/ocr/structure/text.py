@@ -1,14 +1,13 @@
-"""Turn one finished record into the published regulation and its page evidence.
+"""The text of one regulation as geometry: lines, columns, furniture, paragraphs, hyphens and the tree.
 
-``build(record, facts)`` returns one regulation (whole text, structure, tables, page list) and one
-evidence row per page (every raw reading, what was taken out of the text and why, every line-end
-hyphen decision). Every non-space character of the chosen reading is in the text or in ``removed``;
-``build`` raises ``LostCharacters`` when one is in neither.
+``dataset.build`` puts these together into the published regulation and its page evidence. Every non-space
+character of the chosen reading is in the text or in ``removed``; ``dataset.read_file`` raises ``LostCharacters``
+when one is in neither.
 
 No word is interpreted. The only fixed words are the six headings in ``HEAD``. Everything else is
-geometry (where a line starts and ends), repetition between pages, the reader's layout labels, and
-the packaged character model for a hyphen the document itself cannot settle. What cannot be put
-right makes the page ``doubtful``, with the reason in ``doubts``.
+geometry (where a line starts and ends), repetition between pages, the reader's layout labels, and the
+character model for a hyphen the document itself cannot settle, which the caller passes to ``Joiner``.
+What cannot be put right makes the page ``doubtful``, with the reason in ``doubts``, which ``judge.page`` gives.
 """
 
 from __future__ import annotations
@@ -21,12 +20,6 @@ from functools import lru_cache
 from itertools import groupby
 from statistics import median
 
-from .judge.native import load_packaged_native, total_bits
-from .judge.page import image_body, image_body_remaining, unverified_image_body
-from .read.second_reader import disagreements
-from .record import base_jenis, jenis_of
-from .structure.heading_model import HeadingModel
-from .structure.view import annotate
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"
 REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*[.:]?", "penjelasan": r"\s*[.:]?", "bab": rf"\s*{NUMBER}\s*\.?",
@@ -43,8 +36,6 @@ DOTTED = re.compile(r"(?:…|\s\.|\.\s?\.)\s*$")   # "Pasal 5 ...", the way a ca
 SMALL = re.compile(r"\W*\w{0,3}\W*")   # a list mark, a colon, a stray sign: not a column of its own
 KIND = {".a": "huruf", ".1": "angka", ")a": "huruf-kurung", ")1": "angka-kurung"}
 WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
-READER = {"poppler": "text_layer"}   # the published name; the other engines keep theirs
-QUALITY = {"auto_accepted": "no_problem_found", "needs_review": "doubtful", "tier3_queued": "doubtful"}
 UNSPACED = {"CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC"}   # Unicode names of scripts without word spaces
 SAME_ROW = 0.5     # centres closer than this many line heights share a printed line
 
@@ -601,8 +592,9 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
 class Joiner:
     """Decides what a hyphen at a line end is, and logs every decision."""
 
-    def __init__(self, vocabulary: Counter):
-        self.vocabulary, self.log = vocabulary, []
+    def __init__(self, vocabulary: Counter, bits):
+        """``bits(token)``: what the character language model says ``token`` costs."""
+        self.vocabulary, self.bits, self.log = vocabulary, bits, []
 
     def join(self, a: str, b: str, page: int) -> str:
         """``a`` without its hyphen or with it: 'ke-' + 'lompok' or 'undang-' + 'undang'."""
@@ -618,8 +610,7 @@ class Joiner:
         elif whole != hyphened:
             keep, evidence = hyphened > whole, "document"
         else:
-            model, _ = load_packaged_native()
-            keep = total_bits(model, one + two) >= total_bits(model, one) + total_bits(model, two)
+            keep = self.bits(one + two) >= self.bits(one) + self.bits(two)
             evidence = "character_model"
         self.log.append({"page": page, "printed": f"{left[1]}-|{right[0]}", "kept_hyphen": keep, "evidence": evidence})
         return a if keep else a[:-1]
@@ -796,51 +787,6 @@ def tree(nodes: list[dict], end: int) -> list[dict]:
     return [{k: node[k] for k in keys if node.get(k) not in (None, "")} for node in nodes]
 
 
-def clause_gaps(nodes: list[dict], text: str) -> set[tuple[str, int]]:
-    """Pages where a mark inside an article does not follow the one before it: "k." and then "m.", or (1) and then (3)."""
-    found, last, article, at_k = set(), {}, set(), set()
-    for node in nodes:
-        parent, kind = node["parent"], node["type"]
-        if kind == "pasal" and node["number"][:1].isdigit():   # Pasal I of an amending law quotes single clauses
-            article.add(node["id"])
-        elif kind in ("ayat", *KIND.values()) and parent in article:
-            article.add(node["id"])
-            core = node["number"].casefold()
-            if core == "1" and kind == "angka" and parent in at_k and text[:node["start"]].rstrip()[-1:] in ";,":
-                found.add((node["file"], node["page"]))   # "k. ...;" and then "1.": the letter l read as a one
-            if core == "k":
-                at_k.add(node["id"])
-            place = ord(core) - 96 if core.isalpha() else int(re.match(r"\d+", core)[0])
-            before, page = last.get((parent, kind), (0 if kind == "ayat" else place, node["page"]))
-            if core in ("i", "v", "x") and place != before + 1:
-                continue   # a small Roman number under a point
-            repeated = place == before and core.isdigit() and (parent, kind) in last
-            # a far jump is the list of an annex without a title, not a clause the reader missed
-            if (repeated or place not in (before, before + 1, 1) and abs(place - before) <= 5) and node["page"] <= page + 2:
-                found |= {(node["file"], n) for n in range(page, node["page"] + 1)}
-            last[parent, kind] = place, node["page"]
-    return found
-
-
-def article_gaps(nodes: list[dict]) -> set[tuple[str, int]]:
-    """Pages where an article number is skipped: a heading was missed there, or the page before.
-
-    Only the plain run of a law is checked: numbers inside an amending article skip on purpose."""
-    found, previous, amending = set(), None, False
-    for node in nodes:
-        if node["type"] in ("file", "lampiran", "penjelasan"):
-            previous, amending = None, False
-        elif node["type"] == "pasal":
-            if not node["number"].isdigit():
-                amending = amending or not node["number"][:1].isdigit()
-                continue
-            number = int(node["number"])
-            if previous and not amending and previous[0] + 1 < number <= previous[0] + 30:
-                found |= {(node["file"], page) for page in range(previous[1], node["page"] + 1)}
-            previous = number, node["page"]
-    return found
-
-
 # --- pictures ----------------------------------------------------------------------------------------------------
 
 def likely_picture(page: dict) -> bool:
@@ -877,255 +823,3 @@ def likely_picture(page: dict) -> bool:
     ink = sum(map(size, lines)) / area
     loose = sum(not aligned(a) for a in lines) / len(lines)
     return ink <= 0.07 and loose >= 0.30 or ink <= 0.05 and loose >= 0.20
-
-
-# --- one regulation ----------------------------------------------------------------------------------------------
-
-class Writer:
-    """Collects the text of a regulation with its nodes, tables and page spans, all by character offset."""
-
-    def __init__(self):
-        self.text, self.nodes, self.tables, self.spans = "", [], [], {}
-        self.model_nodes = []
-
-    def add(self, file: str, page: int, text: str) -> None:
-        start = len(self.text)
-        self.text += text
-        first, _ = self.spans.get((file, page), (start, 0))
-        self.spans[file, page] = first, len(self.text)
-
-    def node(self, kind, label, number, level, page, file):
-        self.nodes.append({"type": kind, "label": label, "number": number, "level": level,
-                           "start": len(self.text), "page": page, "file": file})
-
-    def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str], guesses: dict) -> None:
-        title_of, before = None, None
-        for kind, segments, line in found:
-            n = segments[0][0]
-            self.text += "" if not self.text else "\n" if kind == before == "centred" else "\n\n"
-            before, start = kind, len(self.text)
-            if kind == "picture":
-                caption = f": {segments[0][1]}" if segments[0][1] else ""
-                self.add(file, n, f"[Kemungkinan gambar{caption} (halaman {n})]({urls[n]})")
-            elif kind == "unread":
-                self.add(file, n, f"[Halaman {n} tidak terbaca]({urls[n]})")
-            elif kind == "table":
-                table = line.table["table"]
-                grid = [[""] * table["column_count"] for _ in table["rows"]]
-                for r, row in enumerate(table["rows"]):
-                    for cell in row:
-                        grid[r][cell["column"]] = squash(cell["text"]).replace("|", "\\|")
-                rows = ["| " + " | ".join(row) + " |" for row in grid]
-                rows.insert(1, "|" + " --- |" * table["column_count"])
-                self.add(file, n, "\n".join(rows))
-                self.tables.append({
-                    "id": line.table["id"], "file": file, "page": n, "start": start, "end": len(self.text),
-                    "columns": table["column_count"], "continues": links.get(line.table["id"]),
-                    "rows": [[{k: cell[k] for k in ("text", "column", "colspan", "rowspan", "header")}
-                              for cell in row] for row in table["rows"]]})
-            elif kind == "pre":
-                cut = min(len(text) - len(text.lstrip()) for _, text in segments)
-                self.add(file, n, "```\n" + "\n".join(text[cut:] for _, text in segments) + "\n```")
-                self.tables.append({"id": f"{file}:p{n}:layout{len(self.tables)}", "file": file, "page": n,
-                                    "start": start, "end": len(self.text), "columns": None, "continues": None,
-                                    "rows": None})
-            else:
-                mark = MARK.match(segments[0][1]) if kind == "p" else None
-                if isinstance(kind, tuple):
-                    self.node(kind[1], segments[0][1], kind[2], LEVEL[kind[1]], n, file)
-                    self.add(file, n, "#" * LEVEL[kind[1]] + " ")
-                elif mark:
-                    label = solid(mark[1])
-                    core = label.strip("().")
-                    shape = label[-1] + ("1" if core.isdigit() else "a")
-                    self.node("ayat" if label[0] == "(" and core[0].isdigit() else KIND[shape], label, core, 6, n, file)
-                for index, (page, text) in enumerate(segments):
-                    if not (isinstance(kind, tuple) and index == 0) and (guess := guesses.get((page, text.strip()))):
-                        self.model_nodes.append({"id": guess["id"], "type": guess["heading_kind"],
-                                                 "label": guess["label"], "file": file, "page": page,
-                                                 "start": len(self.text), "end": len(self.text) + len(text.rstrip()),
-                                                 "status": guess["status"], "review": guess["review"],
-                                                 **({"number_as_read": guess["number_as_read"]}
-                                                    if guess.get("number_as_read") else {})})
-                    self.add(file, page, text)
-                if title_of and kind in ("centred", "p") and not mark:   # a title can run over centred lines
-                    title_of["title"] = squash(title_of.get("title", "") + " " + self.text[start:])
-                    if kind == "centred":
-                        continue
-            title_of = self.nodes[-1] if isinstance(kind, tuple) and kind[1] in ("bab", "bagian", "paragraf") else None
-
-    def structure(self) -> list[dict]:
-        nodes = tree(self.nodes, len(self.text))
-        if not self.model_nodes:
-            return nodes
-        ordered = sorted([*nodes, *self.model_nodes], key=lambda node: node["start"])
-        levels = {"file": 0, **LEVEL}
-        anchors = []
-        for node in ordered:
-            while anchors and anchors[-1]["end"] <= node["start"]:
-                anchors.pop()
-            level = levels.get(node["type"], 6)
-            if node.get("status") == "needs_review":
-                node["parent"] = next((a["id"] for a in reversed(anchors) if levels.get(a["type"], 6) < level), None)
-            else:
-                anchors.append(node)
-        return ordered
-
-
-def read_file(file: dict, writer: Writer) -> list[dict]:
-    """Write one PDF or Office file of the regulation; returns its page evidence."""
-    doubts = {page["page"]: [] for page in file["pages"]}
-    pages = {page["page"]: page_lines(page, doubts[page["page"]]) for page in file["pages"]}
-    source = {page["page"]: reading_characters(page) for page in file["pages"]}
-    joiner = Joiner(Counter(word for lines in pages.values() for l in lines
-                            for word in WORD.findall(l.text.casefold())[:-1]))
-    removed = strip_furniture(pages)
-    urls = {page["page"]: page["source_url"] for page in file["pages"]}
-    pictures = {page["page"] for page in file["pages"] if likely_picture(page)}
-    captions, starts = {}, {}
-    for n, lines in pages.items():
-        if n in pictures:
-            shown = sorted([*lines, *(l for l, why in removed[n] if why == "reader_label")], key=lambda l: l.y0)
-            captions[n] = next((l.text for l in shown if not l.table and len(letters(l.text)) >= 4), None)
-            starts[n] = [["picture", [(n, captions[n] or "")], None]]
-        if not lines and not removed[n]:
-            starts.setdefault(n, []).append(["unread", [(n, "")], None])
-    kept = {n: Counter(solid("".join(l.raw for l in lines))) for n, lines in pages.items()}
-    guesses = {}
-    unique = {n: Counter(line.text for line in lines) for n, lines in pages.items()} if any(
-        node.get("heading_kind") for node in file.get("outline", [])) else {}
-    for node in file.get("outline", []):
-        if node.get("heading_kind"):
-            n, title = node["page"], squash(node["label"])
-            if unique[n][title] == 1:
-                guesses[n, title] = node
-    first_node = len(writer.nodes)
-    first_model_node = len(writer.model_nodes)
-    writer.node("file", file["id"], "", 0, 1, file["id"])
-    writer.write(file["id"], paragraphs(pages, starts, joiner), urls,
-                 {link["to"]: link["from"] for link in file.get("table_links", [])}, guesses)
-    for n in {node["page"] for node in writer.model_nodes[first_model_node:]}:
-        doubts[n].append("heading_found_by_model")
-    nodes = writer.nodes[first_node:]
-    tree(nodes, len(writer.text))   # the checks need the parents; the final tree is made over all files
-    skipped = article_gaps(nodes), clause_gaps(nodes, writer.text)
-    out = []
-    for page in file["pages"]:
-        n, why = page["page"], doubts[page["page"]]
-        taken = Counter(solid("".join(l.raw for l, _ in removed[n])))
-        if source[n] != kept[n] + taken:
-            raise LostCharacters(f"{file['id']} page {n}: {source[n] - kept[n] - taken} {kept[n] + taken - source[n]}")
-        used = scripts(kept[n])
-        if n in pictures:
-            why.append("likely_picture")
-        if page["selected_engine"] == "poppler":
-            if image_body(page):
-                why.append("image_body_unread")
-            elif unverified_image_body(page):
-                why.append("image_body_unverified")
-        elif page["selected_engine"] == "indra_tiny" and image_body_remaining(page):
-            why.append("image_body_partly_unread")
-        if used and used[0] != "LATIN":
-            why.append("other_script")
-        for pages_of_gap, name in zip(skipped, ("article_number_skipped", "clause_number_skipped")):
-            if (file["id"], n) in pages_of_gap:
-                why.append(name)
-        if UNREADABLE.search(" ".join(l.text for l in pages[n])):
-            why.append("unreadable_number")
-        if page["status"] in ("needs_review", "tier3_queued"):
-            why.append("reader_check")
-        second = page.get("second_reading") or {}
-        indra = page["candidates"].get("indra_tiny") or {}   # its line indexes are those of the raw reading
-        differing = (disagreements(indra["lines"], second["lines"])
-                     if second and page["selected_engine"] == "indra_tiny" and indra.get("lines") else [])
-        if differing:   # two readers read other numbers on a line; neither reading is changed
-            why.append("two_readers_disagree_on_a_number")
-        quality = QUALITY.get(page["status"]) if source[n] else None
-        out.append({
-            "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
-            "reader": READER.get(page["selected_engine"], page["selected_engine"]),
-            "picture": "likely" if n in pictures else None, "caption": captions.get(n), "scripts": used,
-            "quality": "unread" if quality is None else "doubtful" if why else quality, "doubts": why,
-            "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
-                         for name, reading in page["candidates"].items()},
-            "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
-                               "disagreements": differing} if second else None,
-            "possible_missed_headings": page.get("possible_missed_headings", []),
-            "removed": [{"text": l.text, "why": reason} for l, reason in removed[n]],
-            "line_end_hyphens": [{k: v for k, v in entry.items() if k != "page"}
-                                 for entry in joiner.log if entry["page"] == n]})
-    return out
-
-
-def reading_characters(page: dict) -> Counter:
-    """Every non-space character of the chosen reading, taken from the reader's own output."""
-    if page["selected_engine"] == "poppler":
-        return Counter(solid(page["candidates"]["poppler"]["text"]))
-    candidate = page["candidates"].get(page["selected_engine"]) or {}
-    return Counter(solid("".join(block["text"] for block in candidate.get("blocks", page["blocks"]))))
-
-
-PUBLISHED_FACTS = {"title": "Judul", "issuer": "T.E.U.", "date_enacted": "Tanggal Penetapan",
-                   "date_promulgated": "Tanggal Pengundangan", "date_effective": "Tanggal Berlaku",
-                   "gazette": "Sumber", "status": "Status"}
-
-
-def bpk_facts(facts: dict | None) -> dict:
-    """What BPK's page says, as printed there. Unknown is null, never "none"."""
-    meta = (facts or {}).get("meta", {})
-    return {**{key: meta.get(label) or None for key, label in PUBLISHED_FACTS.items()},
-            "relations": (facts or {}).get("relations"), "court_rulings": (facts or {}).get("uji_materi"),
-            "read_at": (facts or {}).get("read_at")}
-
-
-AMENDS = "Mengubah"   # how BPK's page names the regulations a regulation changes
-
-
-def amends(facts: dict | None) -> bool | None:
-    """Whether BPK lists regulations this one changes. Unknown stays None: the numbering decides then."""
-    relations = (facts or {}).get("relations")
-    return None if relations is None else AMENDS in relations
-
-
-def scope(record: dict) -> tuple[str, str | None]:
-    """The type of a regulation and its region: ("perda", "kab-kudus"), or ("uu", None)."""
-    jenis = jenis_of(record["files"][0]["id"])
-    kind = base_jenis(jenis)
-    return kind, jenis[len(kind) + 1:] or None
-
-
-def build(record: dict, facts: dict | None, *, model: HeadingModel | None = None,
-          in_outline: bool = False) -> tuple[dict, list[dict]]:
-    """The published regulation and the evidence of its pages.
-
-    The ``model`` proposes lines the exact parser missed. They go to the page evidence as
-    ``possible_missed_headings``; with ``in_outline`` they are also nodes of ``structure`` that need review.
-    """
-    files = [file for file in record["files"] if file["pages"]]
-    if not files:
-        raise ValueError("no page was read")
-    first = files[0]["id"]
-    kind, region = scope(record)
-    number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
-    writer, evidence = Writer(), []
-    for file in files:
-        annotate(file, model=model, amends=amends(facts), in_outline=in_outline)
-        evidence += read_file(file, writer)
-    pages = []
-    for row in evidence:
-        start, end = writer.spans.get((row["file"], row["page"]), (None, None))
-        pages.append({"file": row["file"], "page": row["page"], "start": start, "end": end,
-                      **{key: row[key] for key in ("reader", "picture", "caption", "scripts", "quality", "url")}})
-        row["regulation"] = first
-    count = Counter(row["quality"] for row in evidence)
-    return {
-        "id": first, "bpk_id": record["bpk_id"], "type": kind, "region": region, "number": number,
-        "year": int(year), "bpk": bpk_facts(facts),
-        "quality": {"checked_by_person": False, "pages": len(evidence),
-                    **{f"pages_{name}": count[name] for name in ("no_problem_found", "doubtful", "unread")},
-                    "pages_likely_picture": sum(row["picture"] is not None for row in evidence)},
-        "files": [{"id": file["id"], "name": file["bpk_filename"], "archive_url": file["archive_url"],
-                   "bpk_url": file["bpk_detail_url"], "sha256": file["sha256"], "pages": len(file["pages"])}
-                  for file in files],
-        "text": writer.text, "structure": writer.structure(), "tables": writer.tables,
-        "pages": pages}, evidence

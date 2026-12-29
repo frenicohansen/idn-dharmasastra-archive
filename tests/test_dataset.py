@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import dataset
-from idn_dharmasastra_archive.ocr import dataset_text as text
+from idn_dharmasastra_archive.ocr.structure import text
 from idn_dharmasastra_archive.ocr.structure.heading_model import HeadingModel
 
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
@@ -48,7 +48,7 @@ def record(*pages, bpk_id=7, file_id="pp_7_2001"):
 
 
 def build(*pages, facts=None):
-    return text.build(record(*pages), facts)
+    return dataset.build(record(*pages), facts)
 
 
 def kinds(regulation):
@@ -96,7 +96,7 @@ class TextLayer(unittest.TestCase):
                              plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
                              plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
         before, _ = build(source)
-        after, evidence = text.build(record(source), None, model=FixtureModel(), in_outline=True)
+        after, evidence = dataset.build(record(source), None, model=FixtureModel(), in_outline=True)
         self.assertEqual(after["text"], before["text"])
         [added] = [node for node in after["structure"] if node.get("status") == "needs_review"]
         self.assertEqual(after["text"][added["start"]:added["end"]], "Haginn Keduq")
@@ -119,7 +119,7 @@ class TextLayer(unittest.TestCase):
                              plain([("Haginn Keduq", 240, 300, 410)], "Section-Header"),
                              plain([("Bagian Ketiga", 240, 500, 425)], "Section-Header")])
         before, before_evidence = build(source)
-        after, evidence = text.build(record(source), None, model=FixtureModel())
+        after, evidence = dataset.build(record(source), None, model=FixtureModel())
         self.assertEqual(after, before)
         self.assertEqual(before_evidence[0]["possible_missed_headings"], [])
         self.assertEqual(evidence[0]["doubts"], before_evidence[0]["doubts"])
@@ -312,10 +312,10 @@ class TextLayer(unittest.TestCase):
 
 class Amends(unittest.TestCase):
     def test_bpk_relations_say_it_and_unknown_stays_unknown(self):
-        self.assertIs(text.amends({"relations": {"Mengubah": [{"bpk_id": 1}], "Mencabut": []}}), True)
-        self.assertIs(text.amends({"relations": {"Mencabut": [{"bpk_id": 1}]}}), False)
-        self.assertIsNone(text.amends({"relations": None}))
-        self.assertIsNone(text.amends(None))
+        self.assertIs(dataset.amends({"relations": {"Mengubah": [{"bpk_id": 1}], "Mencabut": []}}), True)
+        self.assertIs(dataset.amends({"relations": {"Mencabut": [{"bpk_id": 1}]}}), False)
+        self.assertIsNone(dataset.amends({"relations": None}))
+        self.assertIsNone(dataset.amends(None))
 
 
 class Scan(unittest.TestCase):
@@ -375,7 +375,7 @@ class Scan(unittest.TestCase):
 class NoLostCharacters(unittest.TestCase):
     def test_a_dropped_line_stops_the_build(self):
         whole = text.page_lines
-        with patch.object(text, "page_lines", lambda page, doubts: whole(page, doubts)[1:]):
+        with patch.object(dataset, "page_lines", lambda page, doubts: whole(page, doubts)[1:]):
             with self.assertRaises(text.LostCharacters):
                 build(digital(1, "Kalimat pertama.\n\nKalimat kedua."))
 
@@ -463,14 +463,14 @@ class Command(unittest.TestCase):
         self.assertEqual(["belongs_to_another_law"], [row["left_out"] for row in self.lines("pages/pp.jsonl.gz") if row["regulation"] == "pp_7_2001"])
 
     def test_goes_on_where_it_stopped_and_builds_only_what_changed(self):
-        real = text.build
+        real = dataset.build
 
         def stopped(content, facts, **options):
             if content["bpk_id"] == 8:
                 raise KeyboardInterrupt
             return real(content, facts, **options)
 
-        with patch.object(text, "build", stopped), self.assertRaises(KeyboardInterrupt):
+        with patch.object(dataset, "build", stopped), self.assertRaises(KeyboardInterrupt):
             self.run_command()
         self.assertIn("1 built now, 1 unchanged", self.run_command()[1])
         self.assertIn("0 built now, 2 unchanged", self.run_command()[1])
@@ -483,13 +483,13 @@ class Command(unittest.TestCase):
         self.assertEqual(0, self.run_command()[0])
         self.assertEqual([[], []], [row["possible_missed_headings"] for row in self.lines("pages/pp.jsonl.gz")])
         seen = []
-        real = text.build
+        real = dataset.build
 
         def watching(content, facts, **options):
             seen.append((type(options["model"]).__name__, options["in_outline"]))
             return real(content, facts, **options)
 
-        with patch.object(text, "build", watching), contextlib.redirect_stdout(io.StringIO()) as out:
+        with patch.object(dataset, "build", watching), contextlib.redirect_stdout(io.StringIO()) as out:
             dataset.main(["out", "run", "--headings-in-outline"])
         self.assertEqual([("HeadingModel", True)] * 2, seen)
         self.assertIn("2 built now", out.getvalue())

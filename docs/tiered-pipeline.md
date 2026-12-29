@@ -121,7 +121,7 @@ With `--lanes N` the lanes of `colab_run` send a session the plan and the saved 
 
 - Every character of the chosen reading must be in the text or under `removed`. If one is missing, the regulation is left out, printed, and the exit status is 1.
 - `OUT/build.sqlite` keeps what is built. A regulation is built again when its record, its facts, the file labels or the code changed.
-- The checks in `ocr/dataset_text.py` can turn an accepted page into `doubtful`, never the other way round.
+- The checks in `ocr/judge/page.py` (`page_doubts`) can turn an accepted page into `doubtful`, never the other way round.
 
 ### Which law a file belongs to
 

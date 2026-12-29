@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 from ..read import office
@@ -104,3 +105,77 @@ def reroute_file(file: dict, model: tuple[DualCharLM, Router]) -> Counter:
             stats["dequeued_pages"] += was_queued and not is_queued
             stats["newly_queued_pages"] += is_queued and not was_queued
     return stats
+
+
+def article_gaps(nodes: list[dict]) -> set[tuple[str, int]]:
+    """Pages where an article number is skipped: a heading was missed there, or the page before.
+
+    Only the plain run of a law is checked: numbers inside an amending article skip on purpose."""
+    found, previous, amending = set(), None, False
+    for node in nodes:
+        if node["type"] in ("file", "lampiran", "penjelasan"):
+            previous, amending = None, False
+        elif node["type"] == "pasal":
+            if not node["number"].isdigit():
+                amending = amending or not node["number"][:1].isdigit()
+                continue
+            number = int(node["number"])
+            if previous and not amending and previous[0] + 1 < number <= previous[0] + 30:
+                found |= {(node["file"], page) for page in range(previous[1], node["page"] + 1)}
+            previous = number, node["page"]
+    return found
+
+
+def clause_gaps(nodes: list[dict], text: str, marks) -> set[tuple[str, int]]:
+    """Pages where a mark inside an article does not follow the one before it: "k." and then "m.", or (1) and then (3)."""
+    found, last, article, at_k = set(), {}, set(), set()
+    for node in nodes:
+        parent, kind = node["parent"], node["type"]
+        if kind == "pasal" and node["number"][:1].isdigit():   # Pasal I of an amending law quotes single clauses
+            article.add(node["id"])
+        elif kind in ("ayat", *marks) and parent in article:
+            article.add(node["id"])
+            core = node["number"].casefold()
+            if core == "1" and kind == "angka" and parent in at_k and text[:node["start"]].rstrip()[-1:] in ";,":
+                found.add((node["file"], node["page"]))   # "k. ...;" and then "1.": the letter l read as a one
+            if core == "k":
+                at_k.add(node["id"])
+            place = ord(core) - 96 if core.isalpha() else int(re.match(r"\d+", core)[0])
+            before, page = last.get((parent, kind), (0 if kind == "ayat" else place, node["page"]))
+            if core in ("i", "v", "x") and place != before + 1:
+                continue   # a small Roman number under a point
+            repeated = place == before and core.isdigit() and (parent, kind) in last
+            # a far jump is the list of an annex without a title, not a clause the reader missed
+            if (repeated or place not in (before, before + 1, 1) and abs(place - before) <= 5) and node["page"] <= page + 2:
+                found |= {(node["file"], n) for n in range(page, node["page"] + 1)}
+            last[parent, kind] = place, node["page"]
+    return found
+
+
+def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[bool], unreadable: bool,
+                differing: list) -> list[str]:
+    """Why a published page is doubtful, from its stored fields and what the text builder found on it: whether it
+    is probably a picture, the scripts it is printed in (the most used first), whether an article or a clause number
+    is skipped on it, whether a number is unreadable and where the two readers differ on a number."""
+    why = []
+    if picture:
+        why.append("likely_picture")
+    if page["selected_engine"] == "poppler":
+        if image_body(page):
+            why.append("image_body_unread")
+        elif unverified_image_body(page):
+            why.append("image_body_unverified")
+    elif page["selected_engine"] == "indra_tiny" and image_body_remaining(page):
+        why.append("image_body_partly_unread")
+    if scripts and scripts[0] != "LATIN":
+        why.append("other_script")
+    for found, name in zip(skipped, ("article_number_skipped", "clause_number_skipped")):
+        if found:
+            why.append(name)
+    if unreadable:
+        why.append("unreadable_number")
+    if page["status"] in ("needs_review", "tier3_queued"):
+        why.append("reader_check")
+    if differing:   # two readers read other numbers on a line; neither reading is changed
+        why.append("two_readers_disagree_on_a_number")
+    return why

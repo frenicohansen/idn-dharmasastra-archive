@@ -170,7 +170,7 @@ def record_paths(indexed, tags, former, amended):
 
 
 def classify(record, audit, sought):
-    from idn_dharmasastra_archive.ocr import dataset_text, export
+    from idn_dharmasastra_archive.ocr import export
     from idn_dharmasastra_archive.ocr.judge.page import image_body
     from idn_dharmasastra_archive.ocr.structure.reading_order import restore_order
 
@@ -235,7 +235,7 @@ def classify(record, audit, sought):
                     if export.search_text(text, year) != export.search_text(text, 1973):
                         tags.add("old_search_spelling")
                 if "other_script" in sought and not text.isascii():
-                    scripts = dataset_text.scripts(Counter(text))
+                    scripts = ocr_attr("scripts", "structure.text", "dataset_text")(Counter(text))
                     if scripts and scripts[0] != "LATIN":
                         tags.add("other_script")
     return tags, former, gpu
@@ -243,14 +243,14 @@ def classify(record, audit, sought):
 
 def published_evidence(path):
     """Measure dataset paths on the chosen record with the shipped heading model."""
-    from idn_dharmasastra_archive.ocr import dataset, dataset_text
+    from idn_dharmasastra_archive.ocr import dataset
     from idn_dharmasastra_archive.ocr.structure import heading_model
 
     record = load(path)
-    facts = dataset.facts_of(*dataset_text.scope(record)).get(record["bpk_id"])
+    facts = dataset.facts_of(*ocr_attr("scope", "dataset", "dataset_text")(record)).get(record["bpk_id"])
     try:
-        _, pages = dataset_text.build(record, facts, model=heading_model.packaged())
-    except dataset_text.LostCharacters:
+        _, pages = ocr_attr("build", "dataset", "dataset_text")(record, facts, model=heading_model.packaged())
+    except ocr_attr("LostCharacters", "structure.text", "dataset_text"):
         return {"lost_characters"}
     except ValueError:
         return set()
@@ -264,7 +264,7 @@ def select(archive, manifest, extra):
     indexed = locations(archive)
     labels, audited = trial_evidence(archive)
     from idn_dharmasastra_archive import facts
-    from idn_dharmasastra_archive.ocr.dataset_text import amends
+    amends = ocr_attr("amends", "dataset", "dataset_text")
 
     amended = {key for path in (ROOT / "data/facts").rglob("*.jsonl")
                for key, fact in facts.load(path).items() if amends(fact)}
@@ -372,7 +372,7 @@ def published_tags(path):
 
 def describe(path, bpk_id, audit):
     from idn_dharmasastra_archive import facts
-    from idn_dharmasastra_archive.ocr import dataset, dataset_text
+    from idn_dharmasastra_archive.ocr import dataset
 
     record = load(path)
     tags, former, queued = classify(record, audit, TARGETS)
@@ -386,9 +386,9 @@ def describe(path, bpk_id, audit):
                 tags.add(f"native:{route}")
     if any("indra_tiny_lm" in page["candidates"] for file in record["files"] for page in file["pages"]):
         tags.add("indra_tiny_lm")
-    known = dataset.facts_of(*dataset_text.scope(record)).get(record["bpk_id"])
+    known = dataset.facts_of(*ocr_attr("scope", "dataset", "dataset_text")(record)).get(record["bpk_id"])
     if known is not None:
-        tags.add({True: "amends_true", False: "amends_false", None: "amends_unknown"}[dataset_text.amends(known)])
+        tags.add({True: "amends_true", False: "amends_false", None: "amends_unknown"}[ocr_attr("amends", "dataset", "dataset_text")(known)])
     return tags | published_tags(path), former, queued
 
 
