@@ -716,7 +716,7 @@ def ocr_module(*names):
 def undo_apply(record, former, gpu):
     outcome = {}
     for file in record["files"]:
-        got = {"indra": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {},
+        got = {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {},
                "turn": {}, "poppler": None, "errors": []}
         if file_facts := file.pop(FACTS, None):
             got["poppler"] = file_facts["poppler"]
