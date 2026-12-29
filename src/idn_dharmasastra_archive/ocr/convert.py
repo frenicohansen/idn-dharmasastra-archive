@@ -292,7 +292,8 @@ def mixed_candidate(raw: dict, found: dict, lm_sha256: str, protected: set[str])
     return {**candidate, "recognizer_sha256": RECOGNIZER_SHA256, "disputed": disputed}
 
 
-def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = None) -> tuple[Counter, list[tuple[dict, dict]]]:
+def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = None,
+                  mixed_wanted: bool = False) -> tuple[Counter, list[tuple[dict, dict]]]:
     """Add what ``outcome`` delivered to ``record`` in place.
 
     Facts go under their own key on the page. Indra readings go to pages that had none and those pages are routed
@@ -301,7 +302,8 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
     run". An orientation goes beside the Indra reading it describes and is kept once. Returns the counts and the
     ``(file, page, turn)`` of every rendered page that is queued for Tier 3, ``turn`` being the degrees its image was
     turned upright (0 when it was not). With ``lm_sha256`` the guided edits of the new Indra readings become their
-    ``indra_tiny_lm`` candidates."""
+    ``indra_tiny_lm`` candidates. With ``mixed_wanted`` the new Indra pages that the mixed reader will take in the
+    next pass are counted as ``mixed_waiting``."""
     stats, queued = Counter(), []
     for file in record["files"]:
         got = outcome.get(file["id"])
@@ -369,6 +371,9 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
         if script_updated:
             attach_tables(file["pages"])
             stats["script_pages"] += len(script_updated)
+        if mixed_wanted and lm_sha256 and added:   # after the script verdicts: a page they took does not wait
+            year = year_of(file["id"])
+            stats["mixed_waiting"] += sum(mixed.wants(page, year, lm_sha256) for page in added)
         queued += [(file, pages[number], got["turn"].get(number, 0)) for number in sorted(got["png"])
                    if pages[number]["status"] == "tier3_queued" and VLM not in pages[number]["candidates"]]
     if stats["indra_pages"] or stats["script_pages"]:

@@ -116,6 +116,7 @@ class Pass(Run):
         self.gpu, self.source_cache, self.second_model = gpu, source_cache, second_model
         self.lm_model, self.lm_sha256, self.mixed = lm_model, lm_sha256, mixed
         self.script_models = script_models
+        self.mixed_waiting = 0   # pages Indra read in this pass that the mixed reader takes in the next one
         self.works: dict[int, dict] = {}
         self.finished: set[int] = set()
         self.directories: dict[str, Path] = {}
@@ -350,12 +351,13 @@ class LocalPass(Pass):
                 try:
                     check_outcome(self.works[reg.bpk_id], outcome)
                     record = json.loads((self.scan / reg.path).read_text(encoding="utf-8"))
-                    counts, queued = apply_outcome(record, outcome, self.model, self.lm_sha256)
+                    counts, queued = apply_outcome(record, outcome, self.model, self.lm_sha256, self.mixed)
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     failed[reg.bpk_id] = f"outcome not applied: {exc}"
                     outcomes.pop(reg.bpk_id)
                     continue
                 stats.update(counts)
+                self.mixed_waiting += counts["mixed_waiting"]
                 changed[reg.bpk_id] = (self.scan / reg.path, record)
                 bundled += [(record["bpk_id"], file, page, turn) for file, page, turn in queued]
             self.bundle(bundled, pages)
@@ -551,6 +553,12 @@ def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None =
             verify_lm_file(lm_model, lm_sha256)
         except (OSError, ValueError) as exc:
             log(f"the language model is missing or wrong in this session: {exc}")
+            return EXIT_MODEL
+    if any(work["mixed"] for item in items for work in item["work"].values()):
+        try:
+            mixed_reader.verify()   # the recognizer travels in the code bundle
+        except (OSError, ValueError) as exc:
+            log(f"the mixed recognizer is missing or wrong in this session: {exc}")
             return EXIT_MODEL
     script_models = unit_file.parent / "models" / "script"   # sent with the code, see main
     script_planned = any(work.get("script") for item in items for work in item["work"].values())
@@ -762,6 +770,8 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             log("Stopping: archive.org stayed unreachable. Nothing was changed for the affected regulations, rerun to resume.")
             return EXIT_NETWORK
         log(f"Fetched {run.fetched / 1e6:.0f} MB. {len(run.works)} regulations still have work.")
+        if args.mixed:
+            log(f"{run.mixed_waiting} pages that Indra read in this pass wait for their mixed reading: run the pass again.")
     return 0
 
 
