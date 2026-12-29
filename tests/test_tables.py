@@ -107,6 +107,8 @@ class TableStructureTests(unittest.TestCase):
 
         self.assertTrue(has_amount_unit_columns(table(("a", "1.000", "lembar"), ("b", "2.000", "Lembar"))))
         self.assertTrue(has_amount_unit_columns(table(("a", "1", "%"), ("b", "2", "kg"), ("c", "3", "%"))))
+        # an amount is a number after any short run of letters or none: the sign is no word the code knows
+        self.assertTrue(has_amount_unit_columns(table(("a", "Rp. 5.000", "m²"), ("b", "IDR 6.000", "m²"))))
         self.assertFalse(has_amount_unit_columns(table(("a", "1.000", "lembar"), ("b", "2.000", "paket"))))
         self.assertFalse(has_amount_unit_columns(table(("a", "1.000", "ya"), ("b", "2.000", "ya"), ("c", "3.000", "tidak"),
                                                        ("d", "4.000", "-"), ("e", "5.000", "-"))))

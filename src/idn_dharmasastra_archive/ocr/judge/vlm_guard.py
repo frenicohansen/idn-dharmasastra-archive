@@ -86,6 +86,25 @@ def date_difference(flag: str, vlm: Counter, ocr: Counter) -> dict | None:
     return {"type": flag, "vlm_only": sorted(added), "ocr_only": sorted(missing)} if added or missing else None
 
 
+def replaced_numbers(matcher: SequenceMatcher, ocr: list[str], vlm: list[str]) -> tuple[list[str], list[str]]:
+    """Numbers, with no thousands groups, that have a changed digit where the readings stand at the same place.
+
+    A word stands before the number in both readings and the number is the same length in each: a tariff
+    ``Rp. 100`` read as ``Rp. 900``. Which word it is does not matter. A year is left to ``YEAR``.
+    """
+    ocr_changed, vlm_changed = [], []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag != "replace" or not i1 or re.search(r"\d", ocr[i1 - 1]):
+            continue
+        kept, added = ocr[i1:i2], vlm[j1:j2]
+        if all(re.fullmatch(r"\d+", token) for token in kept + added) and kept != added \
+                and [len(token) for token in kept] == [len(token) for token in added] \
+                and not any(YEAR.fullmatch(token) for token in kept + added):
+            ocr_changed += kept
+            vlm_changed += added
+    return ocr_changed, vlm_changed
+
+
 def printed(unit: str, reference: str) -> int:
     """How often the words of ``unit`` occur in a space-joined word stream."""
     return len(re.findall(rf"(?<!\S){re.escape(unit)}(?!\S)", reference))
@@ -223,8 +242,12 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stop
     vlm_plain, ocr_plain = plain(vlm), plain(ocr)
     if diff := date_difference("vlm_date_or_month_mismatch", dates(vlm_plain), dates(ocr_plain)):
         diffs.append(diff)
-    amounts = lambda text, tokens: Counter(AMOUNT.findall(text) + re.findall(r"\bpasal \d+\b", " ".join(tokens)))
-    if diff := difference("vlm_numeric_or_currency_mismatch", amounts(vlm_plain, vlm_words), amounts(ocr_plain, ocr_words)):
+    matcher = SequenceMatcher(None, ocr_words, vlm_words, autojunk=False)
+    ocr_changed, vlm_changed = replaced_numbers(matcher, ocr_words, vlm_words)
+    amounts = lambda text, tokens, changed: Counter(
+        AMOUNT.findall(text) + re.findall(r"\bpasal \d+\b", " ".join(tokens)) + changed)
+    if diff := difference("vlm_numeric_or_currency_mismatch", amounts(vlm_plain, vlm_words, vlm_changed),
+                          amounts(ocr_plain, ocr_words, ocr_changed)):
         diffs.append(diff)
 
     if moved := displaced_headings(vlm_words, ocr_words):
@@ -238,7 +261,7 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stop
               else "needs_review" if flags else "agree")
     return {"status": status, "flags": flags, "diffs": diffs, "metrics": {
         "vlm_words": len(vlm_words), "ocr_words": len(ocr_words), "length_ratio": ratio,
-        "word_similarity": SequenceMatcher(None, ocr_words, vlm_words, autojunk=False).ratio()}}
+        "word_similarity": matcher.ratio()}}
 
 
 def selection(guard: dict) -> tuple[str, str]:

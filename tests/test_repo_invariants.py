@@ -90,7 +90,7 @@ ROMAN = {"iv", "ix", "xl", "xc", "cd", "cm"}
 ALLOWED_WORDS = HEADING_WORDS | MARKUP | LABELS | FILE_IDS | SPELLING | ROMAN
 # Left to the rewrite of structure/ (its worker owns these files): delete a line when its word is gone.
 UNCHECKED_FILES = {"structure/heading_model.py"}
-OWED_WORDS = {"structure/tables.py": {"rp"}, "structure/text.py": {"asal"}}
+OWED_WORDS = {"structure/text.py": {"asal"}}
 RE_PATTERN_CALLS = {"compile", "search", "match", "fullmatch", "split", "findall", "finditer", "sub", "subn"}
 WORD_RULE = ("The code may know only the six official heading words (Pasal, BAB, Bagian, Paragraf, Lampiran, "
              "Penjelasan) and markup such as HTML tags, pdfinfo and Colab labels or BPK file ids. Other "
