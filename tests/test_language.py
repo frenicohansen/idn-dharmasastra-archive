@@ -21,7 +21,7 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual("undetermined", classify("3.714 | 75% | 7/2026"))
         self.assertEqual("undetermined", classify("Siti Aminah"))
 
-    def test_page_with_parallel_columns(self):
+    def test_page_with_parallel_columns_does_not_pass_language_to_blocks(self):
         left = ("Kedua pihak sepakat untuk meningkatkan", "kerja sama antara kedua negara melalui",
                 "pertukaran informasi mengenai kebijakan", "yang berkaitan dengan pelaksanaan",
                 "ketentuan yang tercantum dalam perjanjian ini.")
@@ -29,9 +29,23 @@ class LanguageTests(unittest.TestCase):
                  "through the exchange of information on", "policies relating to the implementation",
                  "of the provisions contained in this agreement.")
         body = "\n".join(f"{a:48}    {b}" for a, b in zip(left, right))
-        text = f"```\n{body}\n```"
-        self.assertEqual("mixed", language.packaged().page(text))
-        self.assertEqual("undetermined", language.packaged().passage(text))
+        columns_block = f"```\n{body}\n```"
+        heading = "CHAPTER II – DEFINITIONS"
+        page_text = f"{INDONESIAN}\n\n{columns_block}\n\n{heading}"
+        identify = language.packaged()
+        page_language = identify.page(page_text)
+        self.assertEqual("undetermined", page_language)
+        self.assertEqual("undetermined", identify.passage(columns_block))
+        page = {"file": "treaty", "page": 1, "start": 0, "end": len(page_text), "language": page_language}
+        blocks = [
+            {"file": "treaty", "page": 1, "start": 0, "end": len(INDONESIAN)},
+            {"file": "treaty", "page": 1, "start": page_text.index("```"),
+             "end": page_text.index("```") + len(columns_block)},
+            {"file": "treaty", "page": 1, "start": page_text.index(heading), "end": len(page_text)},
+        ]
+        language.label_blocks(page_text, [page], blocks)
+        self.assertEqual([("id", "text"), ("undetermined", None), ("undetermined", None)],
+                         [(b["language"], b["language_from"]) for b in blocks])
 
     def test_builder_labels_existing_blocks_and_page_evidence(self):
         clause = "(1) " + INDONESIAN
@@ -51,11 +65,7 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(("id", "page"), identify.contextual_passage("RINCIAN HIBAH KEPADA DAERAH", "id"))
         self.assertEqual(("en", "text"), identify.contextual_passage(ENGLISH, "id"))
         self.assertEqual(("undetermined", None), identify.contextual_passage("3.714 | 75% | 7/2026", "en"))
-        self.assertEqual(("undetermined", None), identify.contextual_passage("Cukup jelas", "mixed"))
-
-    def test_table_does_not_establish_a_second_language(self):
-        body = f"{INDONESIAN}\n\n| {ENGLISH} |"
-        self.assertNotEqual("mixed", language.packaged().page(body))
+        self.assertEqual(("undetermined", None), identify.contextual_passage("Cukup jelas", "undetermined"))
 
     def test_cross_page_passage_has_no_page_provenance(self):
         passage = "CHAPTER II – DEFINITIONS"

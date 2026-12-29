@@ -7,7 +7,6 @@ import string
 import unicodedata
 
 UNDETERMINED = "undetermined"
-MIXED = "mixed"
 MODEL = Path(__file__).with_name("data") / "language-id"
 MODEL_FILES = ("config.json", "model.safetensors", "vocab.json")
 # The source model also has Wikipedia language identifiers.
@@ -128,9 +127,9 @@ class Identifier:
                 return short
         return label
 
-    def witness(self, text: str) -> str:
-        """Only substantial prose can establish a second language."""
-        if len(text) < 86 or text.lstrip().startswith("|") or text.isupper():
+    def column_language(self, text: str) -> str:
+        """Substantial prose in one aligned column."""
+        if len(text) < 86 or text.isupper():
             return UNDETERMINED
         words = tokens(text)
         if (len(words) < 14 or len(set(words)) < 10 or sum(map(len, words)) < 72
@@ -140,37 +139,28 @@ class Identifier:
         confidence = .42 if label == "id" else .82 if label == "ms" else .65
         return label if best >= confidence and margin >= .20 else UNDETERMINED
 
-    def witnesses(self, text: str) -> set[str]:
-        sections = text.split("```")
-        for layout in sections[1::2]:
-            labels = {self.witness(side) for side in columns(layout)} - {UNDETERMINED}
+    def bilingual_columns(self, text: str) -> bool:
+        if "```" not in text:
+            return False
+        for layout in text.split("```")[1::2]:
+            labels = {self.column_language(side) for side in columns(layout)} - {UNDETERMINED}
             if len(labels) >= 2:
-                return labels
-        labels = set()
-        for prose in sections[::2]:
-            for block in prose.split("\n\n"):
-                label = self.witness(block)
-                if label != UNDETERMINED:
-                    labels.add(label)
-                    if len(labels) >= 2:
-                        return labels
-        return labels
+                return True
+        return False
 
     def page(self, text: str) -> str:
-        labels = self.witnesses(text)
-        if len(labels) >= 2:
-            return MIXED
-        whole = self.classify(tokens(text))
-        return next(iter(labels), UNDETERMINED) if whole == UNDETERMINED else whole
+        if self.bilingual_columns(text):
+            return UNDETERMINED
+        return self.classify(tokens(text))
 
     def contextual_passage(self, text: str, page_language: str) -> tuple[str, str | None]:
-        if "```" in text and len(self.witnesses(text)) >= 2:
+        if self.bilingual_columns(text):
             return UNDETERMINED, None
         words = tokens(text)
         direct = self.direct(words)
         if direct != UNDETERMINED:
             return direct, "text"
-        if page_language not in (UNDETERMINED, MIXED) and len(words) < 12 and sum(map(len, words)) >= 4:
+        if page_language != UNDETERMINED and len(words) < 12 and sum(map(len, words)) >= 4:
             return page_language, "page"
         return UNDETERMINED, None
 
