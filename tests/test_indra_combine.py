@@ -73,6 +73,40 @@ class MergeTests(unittest.TestCase):
         self.assertEqual((t["unjudged"], len(pending)), (2, 2))
 
 
+@unittest.skipIf(PIL is None, "Pillow is not installed")
+class OldRuleTests(unittest.TestCase):
+    def setUp(self):
+        self.rule = load("old_rule")
+
+    def test_year_comes_from_the_file_id_the_way_the_archiver_reads_it(self):
+        self.assertEqual(self.rule.year_of("uu_5_1960"), 1960)
+        self.assertEqual(self.rule.year_of("keppres_12_1971_2"), 1971)
+        self.assertEqual(self.rule.YEAR_BOUNDARY, 1973)
+
+    def test_a_changed_digit_keeps_stock_and_is_disputed_but_the_other_words_are_taken(self):
+        text, disputed = self.rule.keep_stock_digits("tahun 1965 Dfamuai-1967 itu", "tahun 1985 Djamuari-1967 ini")
+        self.assertEqual(text, "tahun 1965 Djamuari-1967 ini")
+        self.assertEqual(disputed, [("1965", "1985")])
+
+    def test_only_an_indonesian_page_is_changed(self):
+        stock = page(("aku dan kamu", 0.5), ("tahun 1965 itu", 0.5))
+        mix = page(("aku dan kami", 0.9), ("tahun 1985 itu", 0.9))
+        for label in ("en", "undetermined", "nl"):
+            out, used, disputed = self.rule.apply_page(stock, mix, label)
+            self.assertFalse(used)
+            self.assertEqual([l["text"] for l in out["lines"]], ["aku dan kamu", "tahun 1965 itu"])
+        out, used, disputed = self.rule.apply_page(stock, mix, "id")
+        self.assertTrue(used)
+        self.assertEqual([l["text"] for l in out["lines"]], ["aku dan kami", "tahun 1965 itu"])
+        self.assertEqual(len(disputed), 1)
+
+    def test_the_gate_still_holds_inside_the_rule(self):
+        stock = page(("satu dua tiga", 0.9), ("", 0.0))
+        mix = page(("satu dua", 0.95), ("noise noise", 0.9))
+        out, used, disputed = self.rule.apply_page(stock, mix, "id")
+        self.assertEqual([l["text"] for l in out["lines"]], ["satu dua tiga", ""])
+
+
 @unittest.skipIf(np is None, "numpy is not installed")
 class MixTests(unittest.TestCase):
     def test_probability_average_of_two_recognizers(self):
