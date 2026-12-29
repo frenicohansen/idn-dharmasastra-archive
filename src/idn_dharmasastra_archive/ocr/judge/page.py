@@ -25,7 +25,7 @@ def shown_engine(page: dict) -> str:
 
     It is the engine the router selected, except that an Indra page which also holds a reading with edits shows it:
     the mixed reading (``judge/mixed.py``) before the guided one. A reading is used only while it keeps every digit of
-    the raw one, so the number checks hold. A page whose reading the GPU reader replaced has another selected engine
+    the raw one, so the number checks hold; only the lines the mixed reading disputes may print other digits. A page whose reading the GPU reader replaced has another selected engine
     and is left alone."""
     engine = page["selected_engine"]
     if engine != INDRA:
@@ -33,13 +33,17 @@ def shown_engine(page: dict) -> str:
     raw = page["candidates"].get(INDRA)
     for name in (MIXED, GUIDED_ENGINE):
         edited = page["candidates"].get(name)
-        if edited and edited.get("edits") and raw and digits(edited) == digits(raw):
+        if edited and edited.get("edits") and raw and keeps_digits(raw, edited):
             return name
     return engine
 
 
-def digits(reading: dict) -> str:
-    return "".join(char for line in reading["lines"] for char in line["text"] if char.isdigit())
+def keeps_digits(raw: dict, edited: dict) -> bool:
+    """Whether ``edited`` prints the digits of ``raw`` on every line, except the lines it lists as disputed."""
+    loose = {entry["line"] for entry in edited.get("disputed", ())}
+    return len(raw["lines"]) == len(edited["lines"]) and all(
+        [char for char in was["text"] if char.isdigit()] == [char for char in now["text"] if char.isdigit()]
+        for number, (was, now) in enumerate(zip(raw["lines"], edited["lines"])) if number not in loose)
 
 
 def image_body(page: dict) -> bool:

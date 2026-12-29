@@ -35,7 +35,20 @@ class Combine(unittest.TestCase):
         texts, disputed = mixed.combine(stock, other)
         self.assertEqual(["tahun 1965 Djamuari-1967 ini"], texts)
         self.assertEqual([{"line": 0, "box": [0, 0, 500, 50], "stock": "tahun 1965 Dfamuai-1967 itu",
-                           "mixed": "tahun 1985 Djamuari-1967 ini", "words": [["1965", "1985"]]}], disputed)
+                           "mixed": "tahun 1985 Djamuari-1967 ini", "words": [["1965", "1985"]], "second": None,
+                           "taken": False}], disputed)
+
+    def test_the_second_reader_settles_a_disputed_line_when_it_prints_the_same_ordered_numbers_as_the_mixed_reader(self):
+        stock, other = lines("tahun 1965 Dfamuai-1967 itu"), lines("tahun 1985 Djamuari-1967 ini", conf=0.9)
+        texts, disputed = mixed.combine(stock, other, {0: "tahun 1985 Januari-1967 ini"})
+        self.assertEqual(["tahun 1985 Djamuari-1967 ini"], texts)
+        self.assertEqual((True, "tahun 1985 Januari-1967 ini"), (disputed[0]["taken"], disputed[0]["second"]))
+        for read in ("tahun 1965 Januari-1967 ini", "1967 tahun 1985", "tahun Januari ini"):   # other numbers, order, none
+            texts, disputed = mixed.combine(stock, other, {0: read})
+            self.assertEqual(["tahun 1965 Djamuari-1967 ini"], texts, read)
+            self.assertFalse(disputed[0]["taken"])
+        self.assertEqual([0], mixed.disputed_lines(stock, other))
+        self.assertEqual([], mixed.disputed_lines(lines("aku dan kamu"), lines("aku dan kami", conf=0.9)))
 
     def test_lines_are_matched_by_their_boxes_not_their_order(self):
         stock, other = lines("aku dan kamu", "dia dan dika"), lines("dia dan dika", "aku dan kami", conf=0.9)
@@ -81,6 +94,10 @@ class Shown(unittest.TestCase):
         both = page(indra_mixed=self.reading("tahun 1965"), indra_tiny_lm=self.reading("tahun 1965"))
         self.assertEqual("indra_mixed", shown_engine(both))
         both["candidates"]["indra_mixed"]["lines"] = lines("Pasal 1", "tahun 1985")   # a digit changed: not shown
+        self.assertEqual("indra_tiny_lm", shown_engine(both))
+        both["candidates"]["indra_mixed"]["disputed"] = [{"line": 1}]   # unless the reading says the line is disputed
+        self.assertEqual("indra_mixed", shown_engine(both))
+        both["candidates"]["indra_mixed"]["disputed"] = [{"line": 0}]
         self.assertEqual("indra_tiny_lm", shown_engine(both))
         both["candidates"]["indra_tiny_lm"]["edits"] = []
         self.assertEqual("indra_tiny", shown_engine(both))
