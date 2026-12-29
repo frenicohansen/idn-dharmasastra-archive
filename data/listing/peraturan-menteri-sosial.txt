@@ -317,7 +317,7 @@
 /Details/130256/permensos-no-83huk2010-tahun-2010
 /Details/130280/permensos-no-57huk2010-tahun-2010
 /Details/130255/permensos-no-84huk2010-tahun-2010
-/Details/130261/permensos-no-79huk2010-tahun-2010 invalid-id
+/Details/130261/permensos-no-79huk2010-tahun-2010
 /Details/130596/permensos-no-16huk2009-tahun-2009
 /Details/130595/permensos-no-15huk2009-tahun-2009
 /Details/130579/permensos-no-107huk2009-tahun-2009
