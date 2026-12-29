@@ -22,7 +22,7 @@ The code under `src/idn_dharmasastra_archive/ocr/` is one stage per folder, in t
 | `record` | `record.py` | the record format, engine names, paths, reading and writing records |
 | `sources` | `sources.py` | finds and fetches the original files |
 | `read` | `poppler`, `indra`, `indra_worker`, `second_reader`, `guided_reading`, `ruled_tables`, `orientation`, `page_facts`, `page_jobs`, `office`, `office_odf` | one engine reads one page and stores its raw reading under `candidates` |
-| `judge` | `native`, `ocr_router`, `vlm_guard`, `file_owner`, `page` | decides whether a reading is accepted, doubtful or must be read again |
+| `judge` | `native`, `ocr_router`, `vlm_guard`, `file_owner`, `page`, `language` | decides whether a reading is accepted, doubtful or must be read again |
 | `structure` | `text`, `view`, `outline`, `tables`, `heading_model`, `reading_order` | builds text, outline, tables and views from the candidates |
 | `convert` | `convert.py` | turns one PDF into one record: the loop of read, judge, read again, and `apply_outcome` for pages read later |
 | `evaluate` | `evaluate.py` | scores readings against stored ones (`evaluate-ocr`) |

@@ -142,10 +142,12 @@ uv run build-dataset /tmp/dataset /tmp/run
 | File | One line is | Use it for |
 | --- | --- | --- |
 | `index.csv` | a regulation: id, type, region, number, year, title, status, pages per quality label | finding and counting |
-| `regulations/<type>.jsonl.gz` | a regulation: the whole `text`, its `structure`, `tables`, `pages` and the facts from BPK | reading, search, analysis |
+| `regulations/<type>.jsonl.gz` | a regulation: the whole `text`, its `structure`, `tables`, `blocks`, `pages` and the facts from BPK | reading, search, analysis |
 | `pages/<type>.jsonl.gz` | a page: every raw reading, what was left out of the text, and why the page is doubtful | checking us, training a reader |
 
 BPK sometimes attaches the file of another law. Each file of a regulation carries `owner`, whether the number and year it prints fit this law. A file that belongs to another law is not in `text`; it is under `files_of_other_laws` with its links, and its pages are in `pages/` with `left_out`.
+
+Each page and each existing text block carries a predicted `language`. Blocks have `file`, their starting `page`, and the same character offsets into `text` as `structure`. A block can continue onto another page. The page evidence includes the same page label. Labels use ISO 639 codes such as `id`, `en`, and `jv`, or `undetermined`. A page gets its main language or `undetermined`; blocks carry any second language on the page. A short block can inherit the language of the page that contains it. The block's `language_from` is `text` for direct evidence, `page` for inherited evidence, and null for `undetermined`. Filter for `text` to use only direct evidence. The classifier adds metadata and leaves the published reading and its offsets intact.
 
 `structure` lists each Bab, Bagian, Paragraf, Pasal, ayat, huruf, Lampiran and Penjelasan with an id shaped like a citation and its place in `text`. Pasal 2 ayat (1) of UU 18/2008:
 

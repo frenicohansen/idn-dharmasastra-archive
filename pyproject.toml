@@ -12,6 +12,7 @@ requires-python = ">=3.12"
 dependencies = [
     "internetarchive",
     "pyyaml",
+    "staticvectors>=0.2,<0.3",
 ]
 
 [project.optional-dependencies]
