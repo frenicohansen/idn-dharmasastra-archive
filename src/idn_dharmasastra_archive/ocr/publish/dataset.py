@@ -15,6 +15,9 @@ files, marked ``left_out``. A file that cannot be told stays in the text with it
     pages/<type>.jsonl.gz           one page per line: every raw reading, what was left out and why
     build.sqlite                    what is built so far
 
+A labelled block of a law's opening ("Menimbang :", "Mengingat :", "Menetapkan :") is a ``pembuka`` node of
+``structure`` whose ``label`` is the label as printed; the items of the block are its children.
+
 Each page also lists ``possible_missed_headings``: lines the packaged heading model takes for a heading that
 the exact parser did not. They are a hint only. They stay out of ``structure`` and ``text`` and do not make a
 page doubtful; ``--headings-in-structure`` also adds them to ``structure`` as nodes that need review (and marks
@@ -47,8 +50,9 @@ from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine, s
 from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
 from ..structure.heading_model import NUMBERED, HeadingModel, packaged, printed_number
-from ..structure.text import (KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, block_text, letters,
-                             likely_picture, page_lines, paragraphs, scripts, solid, squash, strip_furniture, tree)
+from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, block_text, column,
+                             item, letters, likely_picture, opening, page_lines, paragraphs, scripts, solid, squash,
+                             strip_furniture, tree)
 from ..structure.view import annotate
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
@@ -71,6 +75,7 @@ class Writer:
         self.text, self.nodes, self.tables, self.spans = "", [], [], {}
         self.model_nodes = []
         self.blocks = []
+        self.block = None   # the open block of the opening
 
     def add(self, file: str, page: int, text: str) -> None:
         start = len(self.text)
@@ -78,16 +83,37 @@ class Writer:
         first, _ = self.spans.get((file, page), (start, 0))
         self.spans[file, page] = first, len(self.text)
 
-    def node(self, kind, label, number, level, page, file):
+    def node(self, kind, label, number, level, page, file, start=None, **place) -> dict:
+        """``place``: the column of a list mark (``x``, and how far off a mark of the same column may stand)."""
         self.nodes.append({"type": kind, "label": label, "number": number, "level": level,
-                           "start": len(self.text), "page": page, "file": file})
+                           "start": len(self.text) if start is None else start, "page": page, "file": file, **place})
+        return self.nodes[-1]
+
+    def item(self, mark: str, page: int, file: str, start: int, line=None) -> None:
+        kind, number = item(mark)
+        place = {"x": line.x0, "column": column(line)} if line else {}
+        self.node(kind, solid(mark), number, 6, page, file, start, **place)
+
+    def opening(self, held: list[tuple], rows: list[int], pages: list[int], file: str) -> None:
+        """The blocks and items ``text.opening`` found in a paragraph whose rows start at ``rows``."""
+        for kind, row, offset, *rest in held:
+            if kind == "close":
+                self.block["until"] = rows[row] + offset
+            elif kind == "block":
+                self.block = self.node(BLOCK, rest[0], "", 1, pages[row], file, rows[row] + offset)
+            else:
+                self.item(rest[0], pages[row], file, rows[row] + offset, rest[1])
 
     def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str], guesses: dict) -> None:
         title_of, before = None, None
-        for kind, segments, line in found:
+        held = opening(found)
+        for at, (kind, segments, line) in enumerate(found):
             n = segments[0][0]
             self.text += "" if not self.text else "\n" if kind == before == "centred" else "\n\n"
             before, start = kind, len(self.text)
+            if at in held and kind != "pre":   # the rows of a paragraph are its printed lines, added one after another
+                rows = [start + sum(len(text) for _, text in segments[:k]) for k in range(len(segments))]
+                self.opening(held[at], rows, [page for page, _ in segments], file)
             if kind == "picture":
                 caption = f": {segments[0][1]}" if segments[0][1] else ""
                 self.add(file, n, f"[Kemungkinan gambar{caption} (halaman {n})]({urls[n]})")
@@ -110,6 +136,8 @@ class Writer:
             elif kind == "pre":
                 cut = min(len(text) - len(text.lstrip()) for _, text in segments)
                 self.add(file, n, "```\n" + "\n".join(text[cut:] for _, text in segments) + "\n```")
+                rows = [start + 4 + sum(len(text[cut:]) + 1 for _, text in segments[:k]) - cut for k in range(len(segments))]
+                self.opening(held.get(at, ()), rows, [page for page, _ in segments], file)
                 self.tables.append({"id": f"{file}:p{n}:layout{len(self.tables)}", "file": file, "page": n,
                                     "start": start, "end": len(self.text), "columns": None, "continues": None,
                                     "rows": None})
@@ -118,11 +146,8 @@ class Writer:
                 if isinstance(kind, tuple):
                     self.node(kind[1], segments[0][1], kind[2], LEVEL[kind[1]], n, file)
                     self.add(file, n, "#" * LEVEL[kind[1]] + " ")
-                elif mark:
-                    label = solid(mark[1])
-                    core = label.strip("().")
-                    shape = label[-1] + ("1" if core.isdigit() else "a")
-                    self.node("ayat" if label[0] == "(" and core[0].isdigit() else KIND[shape], label, core, 6, n, file)
+                elif mark and at not in held:   # the opening placed its own
+                    self.item(mark[1], n, file, start, line)
                 for index, (page, text) in enumerate(segments):
                     if not (isinstance(kind, tuple) and index == 0) and (guess := guesses.get((page, text.strip()))):
                         self.model_nodes.append({"id": f"{guess['block_id']}:l{guess['line']}", "type": guess["kind"],

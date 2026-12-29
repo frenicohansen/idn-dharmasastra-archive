@@ -480,6 +480,197 @@ class GuidedReading(unittest.TestCase):
         self.assertEqual(([], []), (evidence[0]["disputed_digits"], evidence[0]["changed_words"]))
 
 
+class Opening(unittest.TestCase):
+    """The labelled blocks before the first heading: a node each, with their items under them."""
+
+    OPENING = f"""                     PERATURAN PEMERINTAH REPUBLIK INDONESIA
+                              NOMOR 7 TAHUN 2001
+
+Menimbang : a. bahwa {FILL}
+               ketentuan yang lama perlu diganti;
+            b. bahwa berdasarkan pertimbangan itu perlu menetapkan peraturan;
+Mengingat : 1. Pasal 5 ayat (2) Undang-Undang Dasar 1945;
+            2. Undang-Undang Nomor 1 Tahun 2000 tentang Contoh
+               (Lembaran Negara Tahun 2000 Nomor
+               23);
+                                 MEMUTUSKAN:
+Menetapkan : PERATURAN PEMERINTAH TENTANG CONTOH.
+
+                                    Pasal 1
+Dalam peraturan ini yang dimaksud dengan contoh adalah contoh.
+"""
+
+    @staticmethod
+    def tree(regulation):
+        return {node["id"].split("/", 1)[1]: regulation["text"][node["start"]:node["end"]]
+                for node in regulation["structure"][1:]}
+
+    def test_each_label_is_a_block_and_the_item_behind_its_colon_is_a_node(self):
+        regulation, _ = build(digital(1, self.OPENING))
+        nodes = self.tree(regulation)
+        self.assertEqual(["pembuka-Menimbang", "pembuka-Menimbang/huruf-a", "pembuka-Menimbang/huruf-b",
+                          "pembuka-Mengingat", "pembuka-Mengingat/angka-1", "pembuka-Mengingat/angka-2",
+                          "pembuka-Menetapkan", "pasal-1"], list(nodes))
+        self.assertTrue(nodes["pembuka-Menimbang/huruf-a"].startswith("a. bahwa"))
+        self.assertEqual(["Menimbang", "Mengingat", "Menetapkan"],
+                         [node["label"] for node in regulation["structure"] if node["type"] == "pembuka"])
+        # the centred line after the last item is in no block; "23);" ends a line, it is no item
+        self.assertTrue(nodes["pembuka-Mengingat"].rstrip().endswith("23);"))
+        self.assertNotIn("MEMUTUSKAN", "".join(nodes.values()))
+
+    def test_a_label_alone_on_its_line_holds_the_text_under_it(self):
+        body = f"""          PERATURAN PEMERINTAH NOMOR 43 TAHUN 1948
+
+Menimbang:
+Bahwa perlu mengubah peraturan itu.
+Mengingat:
+Peraturan Pemerintah Nomor 11 tahun 1948.
+Menetapkan peraturan sebagai berikut:
+
+                    Pasal 1
+Isi pasal ini {FILL} {FILL}.
+"""
+        regulation, _ = build(digital(1, body))
+        nodes = self.tree(regulation)
+        self.assertEqual(["pembuka-Menimbang", "pembuka-Mengingat", "pasal-1"], list(nodes))   # a sentence, no label
+        self.assertIn("Bahwa perlu", nodes["pembuka-Menimbang"])
+        self.assertNotIn("Menetapkan", nodes["pembuka-Mengingat"])
+
+    def test_labels_of_an_old_print_flush_at_the_margin(self):
+        body = """                 PERATURAN PEMERINTAH NOMOR 21 TAHUN 1951
+                     PRESIDEN REPUBLIK INDONESIA,
+
+Menimbang :
+Perlu diadakan peraturan sementara tentang pemberian tunjangan
+kepada para Menteri Negara Republik Indonesia, yang telah
+meletakkan jabatan, sebelum hal ini diatur dengan Undang-undang;
+
+Mengingat :
+Peraturan Pemerintah Republik Indonesia tertanggal 31 Mei 1950 No.
+22;
+
+Mendengar :
+Pertimbangan Dewan Menteri dalam sidangnya tanggal 30 Januari 1951
+dan Dewan Keuangan dalam sidangnya tanggal 2 Februari 1951 itu;
+
+                                MEMUTUSKAN
+
+Menetapkan
+"PERATURAN SEMENTARA TENTANG PEMBERIAN TUNJANGAN KEPADA MENTERI".
+
+                                  Pasal 1.
+Untuk menjalankan peraturan ini, maka yang dimaksudkan adalah contoh.
+"""
+        regulation, _ = build(digital(1, body))
+        nodes = self.tree(regulation)
+        self.assertEqual(["pembuka-Menimbang", "pembuka-Mengingat", "pembuka-Mendengar", "pembuka-Menetapkan",
+                          "pasal-1"], list(nodes))
+        # "Mengingat :" was joined to the paragraph before it, "MEMUTUSKAN" to the one before it
+        self.assertTrue(nodes["pembuka-Menimbang"].rstrip().endswith("Undang-undang;"))
+        self.assertTrue(nodes["pembuka-Mendengar"].rstrip().endswith("1951 itu;"))
+        self.assertIn('"PERATURAN SEMENTARA', nodes["pembuka-Menetapkan"])   # its colon lost
+
+    def test_a_lost_sign_a_label_over_a_label_and_a_number_cut_from_the_title(self):
+        body = """            PERATURAN PRESIDEN REPUBLIK INDONESIA
+                    NOMOR 165 TAHUN 2014
+                          TENTANG
+PENATAAN TUGAS DAN FUNGSI KABINET KERJA SERTA PENARIKAN KEMBALI
+                "ORDONANSI PAJAK UPAH" (STAATSBLAD 1934 NO.
+                611) SEBAGAIMANA TELAH DIUBAH DAN DITAMBAH
+
+Menimbang : a. bahwa dengan adanya pembentukan dan
+                       pengubahan kementerian pada Kabinet Kerja
+                       mengakibatkan terjadinya pergeseran tugas dan
+                       fungsi antar kementerian dan lembaga;
+                 b. bahwa mengingat terjadinya pergeseran tugas dan
+                       fungsi maka perlu dilakukan penataan sementara
+                       untuk menjaga harmonisasi kerja pada Kabinet
+                       kerja kementerian dan lembaga pada Kabinet Kerja;
+                 c. bahwa kementerian dan lembaga dalam Kabinet
+                       Kerja perlu segera melaksanakan tugas dan
+                       fungsinya;
+                 d bahwa berdasarkan pertimbangan sebagaimana
+                       dimaksud dalam huruf a, huruf b, dan huruf c perlu
+                       menetapkan Peraturan Presiden tentang Penataan
+                       Tugas dan Fungsi Kabinet Kerja;
+
+Mengingat : 1. Pasal 4 ayat (1) Undang-Undang Dasar Negara
+                Republik Indonesia Tahun 1945;
+          2. Undang-Undang Nomor 39 Tahun 2008 tentang
+                Kementerian Negara;
+
+                          MEMUTUSKAN:
+Kedua : Menetapkan :
+                 PERATURAN PRESIDEN TENTANG PENATAAN.
+
+                            Pasal 1
+Isi pasal ini.
+"""
+        regulation, _ = build(digital(1, body))
+        nodes = self.tree(regulation)
+        # a title in capitals whose second line hangs is no label; "611)" ends the line before it, it is no item
+        self.assertEqual(["pembuka-Menimbang", *(f"pembuka-Menimbang/huruf-{x}" for x in "abcd"), "pembuka-Mengingat",
+                          "pembuka-Mengingat/angka-1", "pembuka-Mengingat/angka-2", "pembuka-Kedua", "pasal-1"],
+                         list(nodes))
+        self.assertTrue(nodes["pembuka-Menimbang/huruf-d"].startswith("d bahwa"))   # its dot lost
+        self.assertIn("PERATURAN PRESIDEN TENTANG PENATAAN.", nodes["pembuka-Kedua"])
+
+    def test_a_misread_colon_still_opens_a_block_when_the_list_goes_on_at_its_column(self):
+        lines = [("PERATURAN PEMERINTAH REPUBLIK INDONESIA", 700, 100, 1700),
+                 ("Menimbang : bahwa untuk melaksanakan ketentuan pasal itu perlu", 300, 300, 2200),
+                 ("menetapkan peraturan pemerintah;", 860, 360, 1700),
+                 ("Mengingat • 1. Pasal 5 ayat (2) Undang-Undang Dasar 1945;", 300, 420, 2000),
+                 ("2. Undang-Undang Nomor 1 Tahun 2000 tentang Contoh;", 780, 480, 2100),
+                 ("Menetapkan : PERATURAN PEMERINTAH TENTANG CONTOH.", 300, 600, 1900),
+                 ("Pasal 1", 1150, 700, 1350), ("Isi pasal ini.", 300, 760, 800)]
+        regulation, _ = build(scanned(1, [plain(lines)]))
+        self.assertEqual(["pembuka-Menimbang", "pembuka-Mengingat", "pembuka-Mengingat/angka-1",
+                          "pembuka-Mengingat/angka-2", "pembuka-Menetapkan", "pasal-1"], list(self.tree(regulation)))
+
+    def test_a_file_without_a_heading_has_no_opening(self):
+        body = "Telepon : 021 123 456\nFaks : 021 654 321\nAlamat : Jalan Contoh Nomor 1, Jakarta\n"
+        regulation, _ = build(digital(1, body))
+        self.assertNotIn("pembuka", [node["type"] for node in regulation["structure"]])
+
+    def test_a_layout_block_is_read_row_by_row(self):
+        def line(raw, page=1):
+            indent = len(raw) - len(raw.lstrip())
+            return text.Line(raw, indent, 0, len(raw), 1, page)
+
+        rows = ["Menimbang    : bahwa perlu menetapkan peraturan;",
+                "Mengingat    : 1. Pasal   5   ayat   (2)   Undang-Undang Dasar;",
+                "               2. Undang-Undang    Nomor   12   Tahun   2012;",
+                "                              MEMUTUSKAN:",
+                "Menetapkan : PERATURAN PEMERINTAH TENTANG CONTOH."]
+        found = [["centred", [(1, "PERATURAN PEMERINTAH")], line("          PERATURAN PEMERINTAH")],
+                 ["pre", [(1, raw) for raw in rows], line(rows[0])],
+                 [("h", "pasal", "1"), [(1, "Pasal 1")], line("                    Pasal 1")]]
+        held = text.opening(found)[1]
+        self.assertEqual([("block", 0, 0, "Menimbang"), ("block", 1, 0, "Mengingat"), ("item", 1, 15, "1.", None),
+                          ("item", 2, 15, "2."), ("close", 3, 30), ("block", 4, 0, "Menetapkan")],
+                         [event[:4] if event[0] == "item" and event[4] else event for event in held])
+
+
+class ListItems(unittest.TestCase):
+    def test_a_mark_at_the_column_of_another_kind_is_its_sibling(self):
+        items = "\n".join(f"{mark}. barang {mark}{mark};" for mark in "abcdefghijk1")
+        regulation, _ = build(digital(1, "                    Pasal 1\n\nBarang itu adalah:\n" + items),
+                              digital(2, "m. barang mm;\nn. barang nn."))
+        parents = {node["number"]: node["parent"] for node in regulation["structure"] if node["type"] in ("huruf", "angka")}
+        self.assertEqual("pp_7_2001/pasal-1", parents["1"])   # "1." is an "l." misread, not a list inside k
+        self.assertEqual("pp_7_2001/pasal-1", parents["m"])   # and the list goes on after it, on the next page
+        self.assertEqual("pp_7_2001/pasal-1", parents["n"])
+
+    def test_a_mark_that_follows_an_open_one_is_its_sibling_over_an_amended_article(self):
+        nodes = [{"type": "file", "label": "f", "level": 0, "start": 0, "page": 1, "file": "f"},
+                 {"type": "pasal", "label": "Pasal I", "number": "I", "level": 5, "start": 1, "page": 1, "file": "f"},
+                 {"type": "angka", "label": "1.", "number": "1", "level": 6, "start": 2, "page": 1, "file": "f"},
+                 {"type": "pasal", "label": "Pasal 5", "number": "5", "level": 5, "start": 3, "page": 1, "file": "f"},
+                 {"type": "ayat", "label": "(1)", "number": "1", "level": 6, "start": 4, "page": 1, "file": "f"},
+                 {"type": "angka", "label": "2.", "number": "2", "level": 6, "start": 5, "page": 2, "file": "f"}]
+        self.assertEqual("f/pasal-I", text.tree(nodes, 6)[-1]["parent"])
+
+
 class NoLostCharacters(unittest.TestCase):
     def test_a_dropped_line_stops_the_build(self):
         whole = text.page_lines

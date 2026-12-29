@@ -202,7 +202,8 @@ def clause_gaps(nodes: list[dict], text: str, marks) -> set[tuple[str, int]]:
         elif kind in ("ayat", *marks) and parent in article:
             article.add(node["id"])
             core = node["number"].casefold()
-            if core == "1" and kind == "angka" and parent in at_k and text[:node["start"]].rstrip()[-1:] != ":":
+            after_k = parent in at_k or last.get((parent, "huruf"), (0,))[0] == 11   # under "k." or at its column
+            if core == "1" and kind == "angka" and after_k and text[:node["start"]].rstrip()[-1:] != ":":
                 found.add((node["file"], node["page"]))   # "k. ..." and then "1." without a colon: the letter l read as a one
             if core == "k":
                 at_k.add(node["id"])
