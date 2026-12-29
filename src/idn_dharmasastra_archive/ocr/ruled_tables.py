@@ -1,20 +1,11 @@
-"""Add review candidates for ruled tables in copies of stored regulations."""
+"""Read ruled tables and add review candidates to a page."""
 
 from __future__ import annotations
 
-import argparse
 from collections import defaultdict
-from contextlib import closing
 from difflib import SequenceMatcher
-import fcntl
-import json
-from pathlib import Path
-import sqlite3
-import sys
-import tempfile
 
-from .indra_worker import gray_like_png
-from .sources import DPI, INDRA_VERSION, capture, file_hash, source_file, write_record
+from .sources import DPI
 from .tables import TABLE_HTML, parse_table
 
 ENGINE = "indra_tiny_ruled_v2"
@@ -258,117 +249,3 @@ def add_candidate(page, reading):
         return False
     candidates[ENGINE] = reading
     return True
-
-
-def _reader(temp):
-    import cv2
-    import indra_ocr
-
-    if indra_ocr.__version__ != INDRA_VERSION:
-        raise ValueError(f"{ENGINE} requires indra-ocr {INDRA_VERSION}")
-    cv2.setNumThreads(1)
-    engine = indra_ocr.load(variant="tiny", threads=1, math=False, furniture=True).ocr
-    stem = temp / "page"
-    image = stem.with_suffix(".ppm")
-
-    def read(pdf, page):
-        number = str(page["page"])
-        image.unlink(missing_ok=True)
-        capture(["pdftoppm", "-f", number, "-l", number, "-r", str(DPI), "-singlefile",
-                 str(pdf.resolve()), str(stem)], timeout=120)
-        gray = gray_like_png(str(image))
-        indra = page["candidates"]["indra_tiny"]
-        return review_candidate(read_tables(gray, engine), indra["markdown"], indra.get("lines", ()))
-
-    return read
-
-
-def _repair_record(path, outputs, local_dir, db, read):
-    digest = file_hash(path)
-    target = outputs / path.name
-    state = db.execute("SELECT digest FROM inputs WHERE name = ?", (path.name,)).fetchone()
-    if state is not None and state[0] != digest:
-        raise ValueError(f"{path.name} changed since this output directory began processing it")
-    if target.exists():
-        if state is None:
-            raise ValueError(f"{target} already exists outside this run")
-        return
-    record = json.loads(path.read_text(encoding="utf-8"))
-    with db:
-        db.execute("INSERT OR IGNORE INTO inputs VALUES (?, ?)", (path.name, digest))
-
-    for file in record["files"]:
-        if file.get("format") != "pdf":
-            continue
-        pdf = None
-        for page in file["pages"]:
-            candidates = page["candidates"]
-            if ENGINE in candidates or "indra_tiny" not in candidates:
-                continue
-            key = (digest, file["id"], page["page"])
-            found = db.execute("SELECT reading FROM pages WHERE digest = ? AND file_id = ? AND page = ?", key).fetchone()
-            if found is None:
-                if pdf is None:
-                    pdf = source_file(file, local_dir, local_dir, fetch=False)
-                reading = read(pdf, page)
-                with db:
-                    db.execute("INSERT INTO pages VALUES (?, ?, ?, ?)", (*key, json.dumps(reading, ensure_ascii=False)))
-            else:
-                reading = json.loads(found[0])
-            add_candidate(page, reading)
-
-    write_record(target, record)
-    with db:
-        db.execute("DELETE FROM pages WHERE digest = ?", (digest,))
-
-
-def repair_records(records, local_dir, outputs, read):
-    """Checkpoint completed and abstained pages until the record copy is installed."""
-    if records == outputs or records in outputs.parents or outputs in records.parents:
-        raise ValueError("the input and output record directories must be separate")
-    paths = sorted(records.glob("*.json"))
-    if not paths:
-        raise ValueError(f"no JSON regulation records in {records}")
-    outputs.mkdir(parents=True, exist_ok=True)
-    with (outputs / ".ruled-table-repair.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with closing(sqlite3.connect(outputs / f".{ENGINE}.sqlite")) as db:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS inputs (name TEXT PRIMARY KEY, digest TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS pages (
-                    digest TEXT NOT NULL,
-                    file_id TEXT NOT NULL,
-                    page INTEGER NOT NULL,
-                    reading TEXT NOT NULL,
-                    PRIMARY KEY (digest, file_id, page)
-                );
-            """)
-            for path in paths:
-                _repair_record(path, outputs, local_dir, db, read)
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("records", type=Path, help="directory containing regulation JSON files")
-    parser.add_argument("--local-dir", type=Path, required=True, help="original PDFs or an existing source cache")
-    parser.add_argument("--out", type=Path, required=True, help="separate directory for record copies and checkpoints")
-    args = parser.parse_args(argv)
-    try:
-        with tempfile.TemporaryDirectory() as temp:
-            reader = None
-
-            def read(pdf, page):
-                nonlocal reader
-                if reader is None:
-                    reader = _reader(Path(temp))
-                return reader(pdf, page)
-
-            repair_records(args.records.resolve(), args.local_dir.resolve(), args.out.resolve(), read)
-    except (OSError, sqlite3.Error, ValueError, ImportError) as error:
-        print(f"ruled tables: {error}", file=sys.stderr)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

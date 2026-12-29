@@ -1,12 +1,8 @@
 import copy
-import hashlib
-import json
-from pathlib import Path
-import tempfile
 import unittest
 
 from idn_dharmasastra_archive.ocr.ruled_tables import (
-    ENGINE, _cells, add_candidate, repair_records, review_candidate, set_cell_text, split_regions,
+    ENGINE, _cells, add_candidate, review_candidate, set_cell_text, split_regions,
 )
 
 
@@ -65,47 +61,6 @@ class RuledTableTests(unittest.TestCase):
         self.assertEqual(cells[0]["split_text"], "berlku 2040")
         self.assertEqual([c["text_source"] for c in cells], ["saved_lines", "split", "saved_lines", "split"])
         self.assertEqual([c["review_status"] for c in cells], ["doubtful", "doubtful", "supported", "doubtful"])
-
-    def test_resume_reuses_page_checks_and_publishes_only_a_complete_copy(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source, out = root / "input", root / "output"
-            source.mkdir()
-            pdf = root / "a.pdf"
-            pdf.write_bytes(b"fixture")
-            sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
-            pages = [{"page": n, "candidates": {"indra_tiny": {"markdown": str(n)}}} for n in (1, 2, 3)]
-            record = {"files": [{"id": "a", "sha256": sha, "format": "pdf", "pages": pages}]}
-            path = source / "10.json"
-            original = json.dumps(record)
-            path.write_text(original)
-            reading = {"status": "needs_review", "tables": [{"cells": []}]}
-            attempted = []
-
-            def interrupted(pdf, page):
-                number = page["page"]
-                attempted.append(number)
-                if number == 3:
-                    raise KeyboardInterrupt
-                return reading if number == 1 else None
-
-            with self.assertRaises(KeyboardInterrupt):
-                repair_records(source, root, out, interrupted)
-            self.assertEqual(attempted, [1, 2, 3])
-            self.assertFalse((out / path.name).exists())
-            retried = []
-
-            def complete(pdf, page):
-                retried.append(page["page"])
-                return reading
-
-            repair_records(source, root, out, complete)
-            repair_records(source, root, out, complete)
-            self.assertEqual(retried, [3])
-            self.assertEqual(path.read_text(), original)
-            result = json.loads((out / path.name).read_text())
-            self.assertEqual([p["candidates"].get(ENGINE) for p in result["files"][0]["pages"]],
-                             [reading, None, reading])
 
 
 if __name__ == "__main__":

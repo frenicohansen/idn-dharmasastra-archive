@@ -1,12 +1,5 @@
-import contextlib
-import io
-import json
-from pathlib import Path
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import vlm_guard
 from idn_dharmasastra_archive.ocr.vlm_guard import check_page
 
 PAGE = """LEMBARAN DAERAH KABUPATEN KAMPAR TAHUN 2021 NOMOR 1
@@ -102,21 +95,6 @@ class VlmGuardTests(unittest.TestCase):
         self.assertEqual(result["flags"], ["vlm_repetition_loop"])
         self.assertTrue(result["diffs"][0]["loop_stopped"])
         self.assertEqual(result["status"], "reject_fallback_to_ocr")
-
-    def test_command_line_reads_the_loop_stop_from_the_timing_file(self):
-        with tempfile.TemporaryDirectory() as temp:
-            files = {name: Path(temp) / f"{name}.json" for name in ("ocr", "vlm", "timing")}
-            files["ocr"].write_text(json.dumps({"a": PAGE, "b": PAGE}))
-            files["vlm"].write_text(json.dumps({"a": PAGE, "b": PAGE}))
-            files["timing"].write_text(json.dumps({"measurements": [
-                {"case_id": "a", "token_cap_reached": False, "loop_stopped": True},
-                {"case_id": "b", "token_cap_reached": False, "loop_stopped": False}]}))
-            argv = ["vlm_guard", "--ocr", str(files["ocr"]), "--vlm", str(files["vlm"]), "--timing", str(files["timing"])]
-            output = io.StringIO()
-            with patch("sys.argv", argv), contextlib.redirect_stdout(output):
-                vlm_guard.main()
-        report = json.loads(output.getvalue())
-        self.assertEqual((report["a"]["status"], report["b"]["status"]), ("reject_fallback_to_ocr", "agree"))
 
     def test_inflated_and_truncated_pages_reject(self):
         for vlm in (PAGE + " " + " ".join(f"kata{i}" for i in range(40)), "LEMBARAN DAERAH", ""):

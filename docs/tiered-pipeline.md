@@ -26,7 +26,7 @@ This writes `regulations/<bpk_id>.json` and `tier3_queue.json`. The bundle takes
 
 DOC, DOCX, RTF, XLS and XLSX use LibreOffice Writer and Calc via `libreoffice`, `bwrap` (with user namespaces) and `prlimit` on Linux. Flat ODF preserves paragraphs, automatic list labels and cell positions. Conversion runs offline with macros and link updates disabled, a 90-second timeout and input and expansion limits. Embedded visuals and unresolved numbering flag the file for review. Each original counts as one Tier 1 reading with `page_count: null`; citations use the original URL and `page: null`. When LibreOffice fails on a DOC, DOCX or RTF file (a timeout, exit 137 or an unreadable file), OnlyOffice's `x2t` reads it in the same sandbox with the same limits and the page keeps its text under `candidates.onlyoffice_x2t`. `selected_engine` names that engine and `quality.fallback_from` and `quality.fallback_reason` say why. Spreadsheets never use it, because `x2t` writes raw cell values (`203425472.19999999`) where the sheet shows a formatted amount. The converter is `x2t` on `PATH` or `/opt/onlyoffice/desktopeditors/converter/x2t`; a file that neither converter reads stays `failed`.
 
-Indra pages are routed by the packaged [distilled model](ocr-accuracy.md#distill-an-ml-router) and Poppler text by the native router. The old `--router rules` option and its lexicon are gone; records they routed still load and `reroute` replaces their `quality`.
+Indra pages are routed by the packaged [distilled model](ocr-accuracy.md#distill-an-ml-router) and Poppler text by the native router.
 
 Run `uv run tiered-laws reroute /tmp/run` to score saved candidates without re-running Indra. Use `--dry-run` to preview changes and `--json` for machine-readable counts. Rerouting preserves merged VLM and failed pages and rebuilds the Tier 3 queue. `needs_ocr_pages` counts pages whose saved Poppler text now fails and which lack an Indra reading. Run reroute after the local conversion finishes. Use reroute to apply a router change to records reused by `local --resume`.
 
@@ -77,17 +77,6 @@ A finished batch gets `export/records.jsonl.gz` and a checked `export/corpus.sql
 ### Colab lanes
 
 `uv run python -m idn_dharmasastra_archive.ocr.colab_run --lanes N` converts the regional jenis on Colab high-RAM CPU sessions named `ocr-archive-<n>` while `archive_run` does the rest. Each lane takes a batch planned by `archive_run`, sends units of up to 48 regulations with their mapping files, downloads the originals on the session and returns the records. The driver verifies them (archive members must be plain `regulations/<id>.json` files for requested regulations whose inputs match the mapping) and installs them under `../dharmasastra-out/archive/<jenis>/batch-NNN` one atomic rename each. `archive_run` then exports and indexes the batch. A lost session costs one unit: the lane opens a new session with backoff and retries a smaller unit, and a unit that keeps killing sessions is charged to its regulations. A source that cannot be fetched is charged exactly as in `archive_run` and leaves no record. Colab refused a third CPU session on 28 December, so extra lanes wait. The driver stops starting units below 170 compute units, stops only the sessions it named (also on SIGTERM) and holds `.colab.lock`, which `archive_run --regional` also needs. A high-RAM CPU session costs 0.26 compute units per hour. `--out`, `--batch-size` and `--batches` exist for smoke runs.
-
-## Review ruled tables on the CPU
-
-Run the optional pass with Indra tiny 1.3.1 and a single inference thread. Supply a directory of regulation JSON records and their original PDFs, or point `--local-dir` at a verified source cache.
-
-```bash
-nice -n 10 uv run --with indra-ocr==1.3.1 python -m idn_dharmasastra_archive.ocr.ruled_tables \
-  run/regulations --local-dir originals --out review/regulations
-```
-
-The command writes copies to the output directory and checks each PDF against its record's SHA-256. Rerun the same command after interruption to reuse the page checkpoints. Pages with a detected grid get an `indra_tiny_ruled_v2` candidate with 300 DPI boxes, cell spans, raw OCR and review status. The pass reuses saved Indra text when its line boxes fit the cell and its text agrees sufficiently with the split reading. It retains the split text where the chosen text differs and keeps replacements marked `doubtful`. Exact agreement with sufficient confidence marks some cells as `supported`. Use a fresh output directory when rerunning copies from an earlier candidate version. The table candidate still needs review. Export continues to use the page's selected engine.
 
 ## One pass over finished records
 

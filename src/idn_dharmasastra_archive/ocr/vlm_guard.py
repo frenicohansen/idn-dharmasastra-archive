@@ -8,20 +8,12 @@ does not prove the VLM text is correct. Neither input is ever rewritten. A repea
 when the CPU reading does not show it printed as often, so a column of identical
 lines in the document is not a loop; a read that hit the token cap or was cut by
 the runner's loop stop always counts as one.
-
-    python -m idn_dharmasastra_archive.ocr.vlm_guard --ocr ocr.json --vlm vlm.json
-
-Both files map page IDs to raw page text. --timing takes a benchmark timing JSON
-with measurements[].token_cap_reached and measurements[].loop_stopped.
 """
 from __future__ import annotations
 
-import argparse
 from collections import Counter
 from difflib import SequenceMatcher
 from html import unescape
-import json
-from pathlib import Path
 import re
 
 from .router_ml import DualCharLM, load_packaged_router
@@ -230,28 +222,3 @@ def check_page(vlm: str, ocr: str, *, token_cap_reached: bool = False, loop_stop
     return {"status": status, "flags": flags, "diffs": diffs, "metrics": {
         "vlm_words": len(vlm_words), "ocr_words": len(ocr_words), "length_ratio": ratio,
         "word_similarity": SequenceMatcher(None, ocr_words, vlm_words, autojunk=False).ratio()}}
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--ocr", type=Path, required=True)
-    parser.add_argument("--vlm", type=Path, required=True)
-    parser.add_argument("--timing", type=Path)
-    args = parser.parse_args()
-    ocr, vlm = (json.loads(path.read_text(encoding="utf-8")) for path in (args.ocr, args.vlm))
-    if set(ocr) != set(vlm):
-        parser.error("OCR and VLM files must cover the same page IDs")
-    capped, stopped = set(), set()
-    if args.timing:
-        report = json.loads(args.timing.read_text(encoding="utf-8"))
-        capped = {item["case_id"] for item in report.get("measurements", [])
-                  if item.get("token_cap_reached")}
-        stopped = {item["case_id"] for item in report.get("measurements", []) if item.get("loop_stopped")}
-        capped |= set(report.get("passes", {}).get("full", {}).get("token_caps", []))
-    print(json.dumps({page: check_page(vlm[page], ocr[page], token_cap_reached=page in capped,
-                                       loop_stopped=page in stopped) for page in ocr}, ensure_ascii=False, indent=2))
-
-
-if __name__ == "__main__":
-    main()

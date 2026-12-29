@@ -56,15 +56,7 @@ The trigram index finds more words but the words are often wrong (`jangan` to `t
 
 ## Removed rules router
 
-A lexicon and rule router (`quality.py`, `--router rules`, a 3,752-word list mined from regulations outside this evaluation set) was removed because no word list covers all cases. The table is its result on the 12 pages, kept as history. `scripts/full_page_benchmark.py` now routes Indra readings with the packaged OCR router and Poppler text with the native router, and gives other engines no route.
-
-| Engine | Routing precision | Routing recall | True positives / flags |
-| --- | ---: | ---: | ---: |
-| Poppler | 100% | 25% | 2/2 |
-| Indra default | 80% | 66.67% | 4/5 |
-| Indra tiny | 71.43% | 100% | 5/7 |
-
-Tiny flagged all five failing pages with two false alarms, so it is the engine to screen with. The thresholds were tuned on these 12 pages, so the figures show the effect of the last revision and say little about new pages.
+The retired lexicon router used 3,752 words and was removed because no word list covers all cases. On the 12 pages used to tune its thresholds, its precision, recall and true positives per flag were 100%, 25% and 2/2 for Poppler, 80%, 66.67% and 4/5 for Indra default, and 71.43%, 100% and 5/7 for Indra tiny. `scripts/full_page_benchmark.py` routes Indra readings with the packaged OCR router and Poppler text with the native router.
 
 ## Native text-layer router
 
@@ -99,7 +91,7 @@ uv run python scripts/distill_native.py evaluate --samples samples.jsonl.gz \
 
 ## Cross-check guard
 
-`ocr/vlm_guard.py` compares a VLM page with the Indra tiny reading and returns `agree`, `needs_review` or `reject_fallback_to_ocr` with the evidence. It never edits either text. Run it alone with `python -m idn_dharmasastra_archive.ocr.vlm_guard --ocr ocr.json --vlm vlm.json --timing timing.json`.
+`ocr/vlm_guard.py` compares a VLM page with the Indra tiny reading and returns `agree`, `needs_review` or `reject_fallback_to_ocr` with the evidence. It never edits either text. Score stored pairs with `evaluate-ocr --pilot`.
 
 On these pages LightOnOCR gave 6 `agree`, 5 `needs_review` and 1 reject (Kampar). PaddleOCR-VL gave 9, 2 and 1 (the Temanggung loop).
 
