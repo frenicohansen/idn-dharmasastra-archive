@@ -26,6 +26,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr import convert as conversion
+from idn_dharmasastra_archive.ocr.read import page_jobs as pagejobs
 from idn_dharmasastra_archive.ocr import archive_run as archive
 from idn_dharmasastra_archive.ocr.read import page_facts
 from idn_dharmasastra_archive.ocr import records_pass as rp
@@ -158,7 +160,7 @@ class Faults(base.Setup):
         for path in bundles.glob("*.zip"):
             with zipfile.ZipFile(path) as archive_:
                 for entry in json.loads(archive_.read("tier3_queue.json")):
-                    self.assertTrue(archive_.read(entry["image"]).startswith(rp.PNG))
+                    self.assertTrue(archive_.read(entry["image"]).startswith(pagejobs.PNG))
                     out["bundles"].add(entry["page_key"])
         return out
 
@@ -634,7 +636,7 @@ class Faults(base.Setup):
         written = json.loads(path.read_text())
         self.assertEqual(written["pad"], pad)
         self.assertIn("indra_tiny", written["files"][0]["pages"][0]["candidates"])
-        self.assertIn(rp.RULED, written["files"][0]["pages"][1]["candidates"])
+        self.assertIn(conversion.RULED, written["files"][0]["pages"][1]["candidates"])
         self.assertIn(page_facts.KEY, written["files"][0]["pages"][1])
         self.assertEqual(self.unsynced(), [])
         self.assertEqual(self.leftovers(), [])

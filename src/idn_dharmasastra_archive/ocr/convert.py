@@ -3,22 +3,32 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import copy
+import multiprocessing
+import shutil
 import subprocess
+import tempfile
+import time
 from collections import Counter
 from pathlib import Path
 
 from .judge.native import RASTER_THRESHOLD, native_quality
 from .judge.ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
-from .judge.page import reroute_file
+from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file
 from .judge.vlm_guard import check_page, selection
-from .read import guided_reading, office
-from .read.indra import run_indra
-from .read.poppler import pdf_page_count, poppler_pages, raster_coverage
+from .read import guided_reading, office, orientation, page_facts, second_reader
+from .read.indra import invalid_page, run_indra
+from .read.indra_worker import gray_like_png, read_page
+from .read.page_jobs import (INDRA, JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, pdf_frame_boxes,
+                             reading_strength, render_gray, ruled_strip, second_engine, turn_upright)
+from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
+from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
 from .record import OFFICE_FORMATS, VLM, matching_record, reusable_file, write_record, year_of
 from .sources import source_file
-from .structure.outline import possible_unmapped_annex
-from .structure.view import annotate
+from .structure.outline import attach_legal_structure, possible_unmapped_annex
+from .structure.tables import attach_tables
+from .structure.view import annotate, set_view
 
 
 def cpu_text(reading: dict) -> str:
@@ -167,3 +177,339 @@ def reroute_record(record: dict, model: tuple[DualCharLM, Router]) -> Counter:
     if stats["changed_pages"]:
         summarize(record)
     return stats
+
+
+CHUNK_PAGES = 20           # pages one reader task handles with one Poppler call each for text and render
+
+
+def has_table(reading: dict) -> bool:
+    return any(block.get("label") == "Table" for block in reading.get("blocks", ()))
+
+
+def wants_second(page: dict, model_sha256: str) -> bool:
+    """The page's text is an Indra reading (not one queued for Tier 3) with no second reading by the model with
+    ``model_sha256``."""
+    reading = page["candidates"].get(INDRA)
+    return (reading is not None and page["selected_engine"] == INDRA and page["status"] in ("auto_accepted", "needs_review")
+            and (page.get("second_reading") or {}).get("model_sha256") != model_sha256
+            and bool(line_boxes(reading)))
+
+
+def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]],
+                second: str | None = None) -> dict | None:
+    """Work by file id for the PDFs of ``record`` that need rereading, or None when nothing does.
+
+    ``facts`` lists pages without ``pdf_facts``, ``indra`` pages with no engine to take them, ``tables`` pages with
+    a saved Table block, no ruled candidate and no note that the ruled reader looked, and ``gpu`` pages of the GPU
+    list that are queued, or will be once Indra has read them, and have no render yet. ``second``, the SHA-256 of the second
+    reader's model, lists pages whose Indra reading is their text and that lack a second reading by that model. ``examined`` holds
+    ``("gpu", sha256, page)`` for renders already bundled."""
+    work = {}
+    for file in record["files"]:
+        if file.get("format") != "pdf" or file.get("status") != "processed":
+            continue
+        year, sha = year_of(file["id"]), file["sha256"]
+        lists = {job: [] for job in JOBS}
+        for page in file["pages"]:
+            number, candidates = page["page"], page["candidates"]
+            wants_indra = needs_indra(page, year)
+            if KEY not in page or (wants_indra and image_body(page)):
+                lists["facts"].append(number)  # refresh ink outside both readings when Indra reads an image body
+            if wants_indra:
+                lists["indra"].append(number)
+            elif (INDRA in candidates and has_table(candidates[INDRA]) and RULED not in candidates
+                  and "ruled_tables" not in page):
+                lists["tables"].append(number)
+            if second and wants_second(page, second):
+                lists["second"].append(number)
+            if (f"{file['id']}:p{number}" in gpu and ("gpu", sha, number) not in examined and VLM not in candidates
+                    and page["status"] != "failed" and (wants_indra or page["status"] == "tier3_queued")):
+                lists["gpu"].append(number)
+        if any(lists.values()):
+            entry = {key: file[key] for key in ("id", "format", "sha256", "archive_url")}
+            work[file["id"]] = {"entry": entry, **lists}
+    return work or None
+
+
+def page_jobs(item: dict, info: dict) -> dict[str, dict]:
+    """The jobs of every page of one file's work, as the reader takes them.
+
+    ``info`` is what the record knows of the pages: ``boxes`` (Indra line boxes) and ``saved`` (the reading, for a
+    page that gets ruled tables) of a page with an Indra reading, ``lines`` (its lines, for a second reading and
+    the turn), ``orient`` when the page has no ``orientation`` yet and ``orientation`` when it has, ``flag`` for a
+    Tier 1 page without a reading."""
+    lists = {job: set(item[job]) for job in JOBS}
+    jobs = {}
+    for number in sorted(set().union(*lists.values())):
+        extra = info.get(str(number), {})
+        jobs[str(number)] = {"facts": number in lists["facts"], "indra": number in lists["indra"],
+                             "saved": extra.get("saved") if number in lists["tables"] else None,
+                             "gpu": number in lists["gpu"], "flag": bool(extra.get("flag")),
+                             "boxes": extra.get("boxes"), "second": number in lists["second"],
+                             "lines": extra.get("lines"), "orient": bool(extra.get("orient")),
+                             "orientation": extra.get("orientation")}
+    return jobs
+
+
+def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = None) -> tuple[Counter, list[tuple[dict, dict]]]:
+    """Add what ``outcome`` delivered to ``record`` in place.
+
+    Facts go under their own key on the page. Indra readings go to pages that had none and those pages are routed
+    again with the furniture of the whole file. Ruled candidates are added by ``ruled_tables.add_candidate`` and
+    every page the ruled reader looked at is noted in ``ruled_tables``, so that "none found" differs from "not
+    run". An orientation goes beside the Indra reading it describes and is kept once. Returns the counts and the
+    ``(file, page, turn)`` of every rendered page that is queued for Tier 3, ``turn`` being the degrees its image was
+    turned upright (0 when it was not). With ``lm_sha256`` the guided edits of the new Indra readings become their
+    ``indra_tiny_lm`` candidates."""
+    stats, queued = Counter(), []
+    for file in record["files"]:
+        got = outcome.get(file["id"])
+        if got is None:
+            continue
+        pages = {page["page"]: page for page in file["pages"]}
+        for number, facts in got["facts"].items():
+            pages[number][KEY] = facts
+        if got["facts"]:
+            file[KEY] = {"poppler": got["poppler"], "dpi": page_facts.DPI}
+            stats["facts_pages"] += len(got["facts"])
+        added = []
+        for number, reading in got["indra"].items():
+            page = pages[number]
+            if INDRA not in page["candidates"]:
+                page["candidates"][INDRA] = reading
+                added.append(page)
+        if added:
+            year, furniture = year_of(file["id"]), ocr_furniture(file["pages"], model)
+            for page in added:
+                route_ocr(page, year, model, furniture)
+                set_view(file["id"], page)
+            edits = {page["page"]: got["guided"][page["page"]] for page in added if page["page"] in got["guided"]}
+            if lm_sha256 and edits:
+                if problems := guided_reading.attach(file["pages"], edits, lm_sha256, file["id"], file.get("bpk_detail_url")):
+                    raise ValueError(f"{file['id']}: {problems[0]}")
+                stats["guided_pages"] += len(edits)
+            file["outline"] = attach_legal_structure(file["pages"])
+            file["table_links"] = attach_tables(file["pages"])
+            stats["indra_pages"] += len(added)
+        for number, value in got["orientation"].items():   # what is true of the Indra reading, kept once
+            if INDRA in pages[number]["candidates"] and "orientation" not in pages[number]:
+                pages[number]["orientation"] = value
+                stats["orientation_pages"] += 1
+        for number, reading in got["second"].items():
+            if INDRA in pages[number]["candidates"]:   # beside the reading it is about, never in its place
+                pages[number]["second_reading"] = reading
+                stats["second_pages"] += 1
+        for number, reading in got["ruled"].items():
+            stats["ruled_candidates"] += add_candidate(pages[number], reading)
+            pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
+        queued += [(file, pages[number], got["turn"].get(number, 0)) for number in sorted(got["png"])
+                   if pages[number]["status"] == "tier3_queued" and VLM not in pages[number]["candidates"]]
+    if stats["indra_pages"]:
+        summarize(record)
+    return stats, queued
+
+
+def read_chunk(task: dict) -> dict:
+    """Do the jobs of up to ``CHUNK_PAGES`` pages of one PDF, rendering each page once.
+
+    A page that needs the 300 DPI render for Indra or ruled tables gets its facts from that render shrunk to the
+    facts' DPI; the others are rendered at that DPI by one Poppler call. Returns ``{"pages": {n: result}}``. A
+    page that fails has its errors and none of its results."""
+    import cv2
+    import numpy as np
+
+    pdf, seconds, results = Path(task["pdf"]), Counter(), {}
+    jobs, cause = task["pages"], None
+    with tempfile.TemporaryDirectory() as directory:
+        temp = Path(directory)
+        words, small = {}, {}
+        asked = [job["page"] for job in jobs if job["facts"]]
+        if asked:
+            try:
+                begun = cpu()
+                words = page_facts.read_words(pdf, min(asked), max(asked))
+                seconds["words"] += cpu() - begun
+                direct = [job["page"] for job in jobs if job["facts"] and not (job["indra"] or job["saved"])]
+                if direct:
+                    begun = cpu()
+                    small = render_gray(pdf, direct, temp)
+                    seconds["facts_render"] += cpu() - begun
+            except Exception as exc:  # the pages of this chunk fail one by one below
+                cause = f"{type(exc).__name__}: {exc}"
+        for job in jobs:
+            number = job["page"]
+            result = results[number] = {"errors": []}
+            try:
+                reading, gray300 = job["saved"], None
+
+                def render300():
+                    begun = cpu()
+                    image = render_page(pdf, number, temp, png=False)
+                    gray = gray_like_png(str(image))
+                    seconds["render"] += cpu() - begun
+                    return gray
+
+                def read_indra(gray, rotation=None):
+                    begun = cpu()
+                    turn = {}
+                    lm, edits = lm_engine(task), []
+                    found = read_page(engines()["read"], gray, turn, rotation=rotation, lm_model=lm,
+                                      edits_out=edits if lm else None)
+                    seconds["indra"] += cpu() - begun
+                    if problem := invalid_page(found):
+                        raise ValueError(f"Indra reading {problem}")
+                    return found, {**turn, "by": "indra"}, edits if lm else None
+
+                def read_second(gray, lines):
+                    """The second reading of the lines of an Indra reading, kept apart: its failure costs nothing else."""
+                    if not task["second_model"]:
+                        return
+                    try:
+                        begun = cpu()
+                        result["second"] = second_reader.second_reading(second_engine(task["second_model"]), gray, lines)
+                        seconds["second"] += cpu() - begun
+                    except Exception as exc:
+                        result["errors"].append(f"{task['file_id']} page {number}: second reading failed: "
+                                                f"{type(exc).__name__}: {exc}")
+
+                def facts_of(boxes):
+                    begun = cpu()
+                    gray = small.get(number)
+                    if gray is None:
+                        if gray300 is None:
+                            raise ValueError(cause or "no render")
+                        shrink = page_facts.DPI / 300
+                        gray = cv2.resize(gray300, (round(gray300.shape[1] * shrink), round(gray300.shape[0] * shrink)),
+                                          interpolation=cv2.INTER_AREA)
+                    found = page_facts.page_facts(gray, task["sizes"].get(str(number), "0.0 0.0 0"),
+                                                  words.get(number), boxes)
+                    seconds["facts"] += cpu() - begun
+                    return found
+
+                if job["indra"] or job["second"] or job["orient"] or reading is not None:
+                    gray300 = render300()
+                if job["indra"]:
+                    reading, turn, edits = read_indra(gray300)
+                    result.update(indra=reading, orientation=turn)
+                    if edits is not None:
+                        result["guided"] = edits
+                elif job["second"]:
+                    read_second(gray300, job["lines"])
+                if job["orient"] and not job["indra"] and job["lines"]:   # a reading made before orientations were kept
+                    result["orientation"] = orientation.derive(gray300, job["lines"])
+                    if result["orientation"]["rotation"]:   # the boxes point at a turn: only Indra's own report counts
+                        turn = {}
+                        read_page(engines()["read"], gray300, turn)
+                        result["orientation"] = {**turn, "by": "indra"}
+                if job["facts"]:
+                    boxes = job["boxes"] if job["boxes"] is not None else line_boxes(reading)
+                    known = result.get("orientation") or job["orientation"]
+                    if known and known["rotation"] and boxes:
+                        if gray300 is None:
+                            gray300 = render300()
+                        boxes = pdf_frame_boxes(boxes, known["rotation"], gray300.shape)
+                    facts = facts_of(boxes)
+                    if job["flag"] and reading is None and image_body({KEY: facts}):
+                        seconds["flagged_pages"] += 1
+                        gray300 = render300()
+                        reading, turn, edits = read_indra(gray300)
+                        result.update(indra=reading, orientation=turn)
+                        if edits is not None:
+                            result["guided"] = edits
+                        facts = facts_of(pdf_frame_boxes(line_boxes(reading), turn["rotation"], gray300.shape))
+                    if ("indra" in result and not turn["rotation"] and image_body_remaining({KEY: facts})
+                            and ruled_strip(facts, gray300.shape)):
+                        for degrees in (90, 270):
+                            try:
+                                alternative, direction, alternative_edits = read_indra(gray300, rotation=degrees)
+                            except ValueError:
+                                continue
+                            if not has_table(alternative) or reading_strength(alternative) <= reading_strength(reading):
+                                continue
+                            revised = facts_of(pdf_frame_boxes(line_boxes(alternative), direction["rotation"], gray300.shape))
+                            if revised["ink_out"] < facts["ink_out"]:
+                                reading, turn, facts = alternative, direction, revised
+                                result.update(indra=reading, orientation=turn)
+                                if alternative_edits is not None:
+                                    result["guided"] = alternative_edits
+                    result["facts"] = facts
+                if "indra" in result:
+                    frame = np.ascontiguousarray(np.rot90(gray300, -turn["rotation"] // 90))
+                    read_second(frame, reading["lines"])
+                if reading is not None and (job["saved"] is not None or has_table(reading)):
+                    begun = cpu()
+                    degrees = (result.get("orientation") or job["orientation"] or {}).get("rotation", 0)
+                    frame = np.ascontiguousarray(np.rot90(gray300, -degrees // 90))
+                    result["ruled"] = review_candidate(read_tables(frame, engines()["ruled"]),
+                                                       reading["markdown"], reading.get("lines", ()))
+                    seconds["ruled"] += cpu() - begun
+            except Exception as exc:  # one bad page must not end the shard
+                for key in ("indra", "guided", "facts", "ruled", "second", "orientation"):
+                    result.pop(key, None)
+                result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
+            if job["gpu"]:
+                try:
+                    begun = cpu()
+                    png = render_page(pdf, number, temp, png=True)
+                    if png.read_bytes()[:8] != PNG:
+                        raise ValueError("not a PNG")
+                    turned = turn_upright(png, result, job)
+                    if turned:
+                        result["turn"] = turned
+                    if not (job["indra"] or job["facts"] or job["second"] or job["saved"] is not None):
+                        # The render is all this visit does for the page, and a retry after a failed record write would
+                        # not repeat it (the render is already bundled): the record must not hold more than that retry
+                        # would give it, so the orientation only decided the turn.
+                        result.pop("orientation", None)
+                    shutil.move(png, Path(task["pages_dir"]) / f"{task['file_id']}_p{number}.png")
+                    seconds["png"] += cpu() - begun
+                    result["png"] = True
+                except Exception as exc:
+                    result["errors"].append(f"{task['file_id']} page {number}: render failed: {type(exc).__name__}: {exc}")
+    return {"pages": results, "seconds": seconds}
+
+
+def read_spec(spec: dict) -> dict[int, dict]:
+    """The outcome by regulation of a shard's spec: chunks of pages spread over ``spec['workers']`` processes."""
+    pages = Path(spec["out"]) / "pages"
+    pages.mkdir(parents=True, exist_ok=True)
+    version = page_facts.poppler_version()
+    tasks, owners = [], []
+    for bpk_id, files in spec["regulations"].items():
+        for file_id, item in files.items():
+            sizes, pdf = {}, Path(item["pdf"]).resolve()
+            if any(job["facts"] for job in item["pages"].values()):
+                sizes = page_facts.page_sizes(capture(["pdfinfo", "-f", "1", "-l", str(pdf_page_count(pdf)), "-box",
+                                                      str(pdf)], timeout=120))
+            numbers = sorted(int(number) for number in item["pages"])
+            for start in range(0, len(numbers), CHUNK_PAGES):
+                chunk = numbers[start:start + CHUNK_PAGES]
+                tasks.append({"pdf": str(pdf), "file_id": file_id, "pages_dir": str(pages),
+                              "second_model": spec.get("second_model"), "lm_model": spec.get("lm_model"),
+                              "lm_sha256": spec.get("lm_sha256"),
+                              "pages": [{**item["pages"][str(n)], "page": n} for n in chunk],
+                              "sizes": {str(n): sizes[n] for n in chunk if n in sizes}})
+                owners.append((bpk_id, file_id))
+    outcomes: dict[str, dict] = {}
+    seconds, begun = Counter(), time.perf_counter()
+    context = multiprocessing.get_context("spawn")
+    with concurrent.futures.ProcessPoolExecutor(spec["workers"], mp_context=context) as pool:
+        for (bpk_id, file_id), result in zip(owners, pool.map(read_chunk, tasks, chunksize=1)):
+            seconds.update(result["seconds"])
+            got = outcomes.setdefault(bpk_id, {}).setdefault(file_id, empty_outcome())
+            got["poppler"] = version
+            for number, one in result["pages"].items():
+                got["errors"] += one["errors"]
+                for key in ("indra", "guided", "ruled", "facts", "second", "orientation"):
+                    if key in one:
+                        got[key][number] = one[key]
+                if one.get("png"):
+                    got["png"].add(number)
+                    if one.get("turn"):
+                        got["turn"][number] = one["turn"]
+    flagged = seconds.pop("flagged_pages", 0)
+    print("reader: " + ", ".join(f"{key} {value:.1f} cpu-s" for key, value in sorted(seconds.items()))
+          + f"; {sum(len(task['pages']) for task in tasks)} pages, {flagged} flagged by the ink map, in "
+          f"{time.perf_counter() - begun:.1f} s on "
+            f"{spec['workers']} processes", flush=True)
+    return outcomes

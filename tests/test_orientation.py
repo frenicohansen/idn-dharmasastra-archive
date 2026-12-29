@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import records_pass
+from idn_dharmasastra_archive.ocr import convert as conversion
+from idn_dharmasastra_archive.ocr.read import page_jobs as pagejobs
 from idn_dharmasastra_archive.ocr.read import orientation as turn
 
 try:
@@ -91,12 +92,12 @@ class Frames(unittest.TestCase):
             cv2.imwrite(str(sideways), numpy.ascontiguousarray(numpy.rot90(gray, 1)))   # a quarter turn counter-clockwise
             cv2.imwrite(str(upright), gray, [cv2.IMWRITE_PNG_COMPRESSION, 9])
             before = upright.read_bytes()
-            done = records_pass.turn_upright(sideways, {"orientation": stored(90), "indra": {"lines": self.boxes()}},
+            done = pagejobs.turn_upright(sideways, {"orientation": stored(90), "indra": {"lines": self.boxes()}},
                                              {"lines": None, "orientation": None})
             self.assertEqual(done, 90)
             self.assertTrue((cv2.imread(str(sideways), cv2.IMREAD_GRAYSCALE) == gray).all())
             for known in ({"orientation": stored(0)}, {}):
-                self.assertEqual(records_pass.turn_upright(upright, {**known, "indra": {"lines": self.boxes()}},
+                self.assertEqual(pagejobs.turn_upright(upright, {**known, "indra": {"lines": self.boxes()}},
                                                            {"lines": None, "orientation": None}), 0)
             self.assertEqual(upright.read_bytes(), before)
 
@@ -139,12 +140,12 @@ class Confirmation(unittest.TestCase):
             return {}
 
         derived = {"rotation": pointed, "skew": None, "vertical": None, "by": "boxes"}
-        with patch.object(records_pass, "render_page", return_value=Path("a.ppm")), \
-                patch.object(records_pass, "gray_like_png", return_value="gray"), \
-                patch.object(records_pass, "engines", return_value={"read": object()}), \
-                patch.object(records_pass, "read_page", read), \
-                patch.object(records_pass.orientation, "derive", return_value=derived):
-            result = records_pass.read_chunk(task)["pages"][3]
+        with patch.object(conversion, "render_page", return_value=Path("a.ppm")), \
+                patch.object(conversion, "gray_like_png", return_value="gray"), \
+                patch.object(conversion, "engines", return_value={"read": object()}), \
+                patch.object(conversion, "read_page", read), \
+                patch.object(conversion.orientation, "derive", return_value=derived):
+            result = conversion.read_chunk(task)["pages"][3]
         return result, calls
 
     def test_boxes_that_show_no_turn_are_kept_and_indra_is_not_asked(self):

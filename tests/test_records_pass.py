@@ -13,6 +13,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr import convert as conversion
+from idn_dharmasastra_archive.ocr.read import page_jobs as pagejobs
 from idn_dharmasastra_archive.ocr.convert import summarize
 from idn_dharmasastra_archive.ocr.judge.page import native_page, reroute_file
 from idn_dharmasastra_archive.ocr.structure.view import set_view
@@ -34,7 +36,7 @@ SCAN = "Pasal 2\nPemerintah daerah menyelenggarakan urusan pemerintahan daerah k
 TABLE = "<table><tr><td>No</td><td>Uraian</td></tr><tr><td>1</td><td>Retribusi</td></tr></table>"
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
 HARD = {"route": "escalate_hard_page", "reasons": ["table_candidate"], "metrics": {}}
-PNG = rp.PNG + b"fake image"
+PNG = pagejobs.PNG + b"fake image"
 RULED = {"status": "needs_review", "dpi": 300, "tables": [{"box": [0, 0, 9, 9], "cells": []}]}
 
 
@@ -106,7 +108,7 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
     for bpk_id, files in spec["regulations"].items():
         outcome = {}
         for file_id, item in files.items():
-            got = outcome.setdefault(file_id, rp.empty_outcome())
+            got = outcome.setdefault(file_id, pagejobs.empty_outcome())
             got["poppler"] = "26.08.0"
             assert Path(item["pdf"]).is_file()
             for key, job in item["pages"].items():
@@ -136,7 +138,7 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
                     got["png"].add(number)
                     if number in (turned or {}):
                         got["turn"][number] = turned[number]
-        (out / f"{bpk_id}.json").write_text(json.dumps(rp.outcome_to_json(outcome)))
+        (out / f"{bpk_id}.json").write_text(json.dumps(pagejobs.outcome_to_json(outcome)))
 
 
 class Setup(unittest.TestCase):
@@ -207,13 +209,13 @@ class Setup(unittest.TestCase):
 class PlanTests(Setup):
     def test_a_finished_record_with_nothing_missing_has_no_work(self):
         record = make_record(1, [native(1), scanned(2), scanned(3, label="Table")])
-        record["files"][0]["pages"][2]["candidates"][rp.RULED] = RULED
-        self.assertIsNone(rp.plan_record(record, set(), set()))
+        record["files"][0]["pages"][2]["candidates"][conversion.RULED] = RULED
+        self.assertIsNone(conversion.plan_record(record, set(), set()))
 
     def test_indra_pages_are_the_pages_reroute_counts_as_needing_ocr(self):
         record = make_record(1, [native(1), stale(2), scanned(3), stale(4)])
         record["files"][0]["pages"][3]["status"] = "failed"
-        work = rp.plan_record(record, set(), set())
+        work = conversion.plan_record(record, set(), set())
         self.assertEqual(work["pp_1_2001"]["indra"], [2])
         self.assertEqual(work["pp_1_2001"]["facts"], [])
         stats = reroute_file(copy.deepcopy(record["files"][0]), load_packaged_router())
@@ -222,15 +224,15 @@ class PlanTests(Setup):
     def test_ruled_tables_only_where_the_saved_reading_has_a_table_block_and_the_reader_has_not_looked(self):
         record = make_record(1, [scanned(1), scanned(2, TABLE, "Table"), scanned(3, TABLE, "Table"),
                                  scanned(4, TABLE, "Table")])
-        record["files"][0]["pages"][2]["candidates"][rp.RULED] = RULED
-        record["files"][0]["pages"][3]["ruled_tables"] = {rp.RULED: 0}   # looked, found none
-        work = rp.plan_record(record, set(), set())
+        record["files"][0]["pages"][2]["candidates"][conversion.RULED] = RULED
+        record["files"][0]["pages"][3]["ruled_tables"] = {conversion.RULED: 0}   # looked, found none
+        work = conversion.plan_record(record, set(), set())
         self.assertEqual(work["pp_1_2001"]["tables"], [2])
 
     def test_every_page_without_facts_is_listed_and_a_page_with_them_is_not(self):
         record = make_record(1, [native(1), scanned(2), native(3)], with_facts=False)
         record["files"][0]["pages"][1][page_facts.KEY] = facts()
-        work = rp.plan_record(record, set(), set())
+        work = conversion.plan_record(record, set(), set())
         self.assertEqual(work["pp_1_2001"]["facts"], [1, 3])
         self.assertEqual((work["pp_1_2001"]["indra"], work["pp_1_2001"]["tables"]), ([], []))
 
@@ -239,41 +241,41 @@ class PlanTests(Setup):
         record["files"][0]["pages"][1][page_facts.KEY] = facts(ink_layer=0.5)
         self.assertIsNone(native_page(record["files"][0]["pages"][1], 2001))
         self.assertIsNotNone(native_page(record["files"][0]["pages"][0], 2001))
-        work = rp.plan_record(record, set(), set())["pp_1_2001"]
+        work = conversion.plan_record(record, set(), set())["pp_1_2001"]
         self.assertEqual(work["indra"], [2])
         self.assertEqual(work["facts"], [2])  # the old ink map describes the text layer alone
 
     def test_upright_boxes_are_mapped_back_to_the_pdf_before_counting_ink(self):
         boxes = [[10, 20, 40, 80]]
-        self.assertEqual(rp.pdf_frame_boxes(boxes, 90, (100, 200)), [[20, 60, 80, 90]])
-        self.assertEqual(rp.pdf_frame_boxes(boxes, 270, (100, 200)), [[120, 10, 180, 40]])
+        self.assertEqual(pagejobs.pdf_frame_boxes(boxes, 90, (100, 200)), [[20, 60, 80, 90]])
+        self.assertEqual(pagejobs.pdf_frame_boxes(boxes, 270, (100, 200)), [[120, 10, 180, 40]])
 
     def test_gpu_pages_must_be_named_queued_unmerged_and_not_yet_rendered(self):
         pages = [scanned(1, queued=True), scanned(2, queued=True), scanned(3), scanned(4, queued=True), stale(5)]
         pages[3]["candidates"][VLM] = {"text": "x"}
         record = make_record(1, pages)
         named = {f"pp_1_2001:p{n}" for n in (1, 2, 3, 4, 5)}
-        work = rp.plan_record(record, named, {("gpu", "a" * 64, 2)})
+        work = conversion.plan_record(record, named, {("gpu", "a" * 64, 2)})
         self.assertEqual(work["pp_1_2001"]["gpu"], [1, 5])   # 3 is not queued, 4 is merged, 2 is rendered
-        self.assertEqual(rp.plan_record(record, set(), set())["pp_1_2001"]["gpu"], [])
+        self.assertEqual(conversion.plan_record(record, set(), set())["pp_1_2001"]["gpu"], [])
 
     def test_only_pdfs_that_need_something_are_listed(self):
         record = make_record(1, [native(1)])
         record["files"].append({**copy.deepcopy(make_record(1, [stale(1)], "pp_1_2001_2")["files"][0])})
-        work = rp.plan_record(record, set(), set())
+        work = conversion.plan_record(record, set(), set())
         self.assertEqual(list(work), ["pp_1_2001_2"])
         self.assertEqual(set(work["pp_1_2001_2"]["entry"]), {"id", "format", "sha256", "archive_url"})
 
     def test_what_is_left_after_an_outcome(self):
         work = {"f": {"entry": {}, "facts": [1, 7], "indra": [1, 2], "tables": [3, 4], "gpu": [5, 6],
                       "second": [8, 9]}}
-        got = {"f": {**rp.empty_outcome(), "indra": {1: {}}, "ruled": {3: None}, "png": {6}, "facts": {1: {}},
+        got = {"f": {**pagejobs.empty_outcome(), "indra": {1: {}}, "ruled": {3: None}, "png": {6}, "facts": {1: {}},
                      "second": {8: {}}}}
-        self.assertEqual(rp.remaining(work, got),
+        self.assertEqual(pagejobs.remaining(work, got),
                          {"f": {"entry": {}, "facts": [7], "indra": [2], "tables": [4], "gpu": [5], "second": [9]}})
-        full = {"f": {**rp.empty_outcome(), "indra": {1: {}, 2: {}}, "ruled": {3: None, 4: None}, "png": {5, 6},
+        full = {"f": {**pagejobs.empty_outcome(), "indra": {1: {}, 2: {}}, "ruled": {3: None, 4: None}, "png": {5, 6},
                       "facts": {1: {}, 7: {}}, "second": {8: {}, 9: {}}}}
-        self.assertIsNone(rp.remaining(work, full))
+        self.assertIsNone(pagejobs.remaining(work, full))
 
 
 class OutcomeTests(unittest.TestCase):
@@ -281,14 +283,14 @@ class OutcomeTests(unittest.TestCase):
         return {"f": {"entry": {}, "facts": [1, 4], "indra": [1], "tables": [2], "gpu": [3], "second": [5]}}
 
     def outcome(self, **changes):
-        got = {**rp.empty_outcome(), "indra": {1: reading(SCAN)}, "ruled": {2: RULED}, "png": {3},
+        got = {**pagejobs.empty_outcome(), "indra": {1: reading(SCAN)}, "ruled": {2: RULED}, "png": {3},
                "facts": {1: facts(), 4: facts()}, "poppler": "26.08.0"}
         return {"f": {**got, **changes}}
 
     def test_an_outcome_of_what_was_planned_passes(self):
-        rp.check_outcome(self.work(), self.outcome())
-        rp.check_outcome(self.work(), self.outcome(ruled={2: None, 1: RULED}))   # a page read now may get a table too
-        rp.check_outcome(self.work(), self.outcome(indra={1: reading(SCAN), 4: reading(SCAN)}))   # flagged by its ink
+        pagejobs.check_outcome(self.work(), self.outcome())
+        pagejobs.check_outcome(self.work(), self.outcome(ruled={2: None, 1: RULED}))   # a page read now may get a table too
+        pagejobs.check_outcome(self.work(), self.outcome(indra={1: reading(SCAN), 4: reading(SCAN)}))   # flagged by its ink
 
     def test_unplanned_pages_files_and_unusable_readings_are_refused(self):
         for outcome in (self.outcome(indra={9: reading(SCAN)}), self.outcome(ruled={9: None}), self.outcome(png={9}),
@@ -298,35 +300,35 @@ class OutcomeTests(unittest.TestCase):
                         self.outcome(facts={1: {**facts(), "extra": 1}}),
                         {"other": self.outcome()["f"]}):
             with self.assertRaises(ValueError, msg=outcome):
-                rp.check_outcome(self.work(), outcome)
+                pagejobs.check_outcome(self.work(), outcome)
 
     def test_orientations_and_turns_are_checked(self):
         up = {"rotation": 0, "skew": 0.5, "vertical": False, "by": "indra"}
-        rp.check_outcome(self.work(), self.outcome(orientation={1: up, 2: {**up, "by": "boxes"}, 3: up, 5: up},
+        pagejobs.check_outcome(self.work(), self.outcome(orientation={1: up, 2: {**up, "by": "boxes"}, 3: up, 5: up},
                                                    turn={3: 90}))
         for bad in ({9: up}, {1: {**up, "rotation": 45}}, {1: {**up, "by": "guess"}}, {1: None}):
             with self.assertRaises(ValueError, msg=bad):
-                rp.check_outcome(self.work(), self.outcome(orientation=bad))
+                pagejobs.check_outcome(self.work(), self.outcome(orientation=bad))
         for bad in ({1: 90}, {3: 45}, {3: 0}, {9: 90}):   # a turn needs a render, and a quarter turn
             with self.assertRaises(ValueError, msg=bad):
-                rp.check_outcome(self.work(), self.outcome(turn=bad))
+                pagejobs.check_outcome(self.work(), self.outcome(turn=bad))
 
     def test_guided_edits_come_only_with_a_new_reading_and_round_trip(self):
         edit = {"line": 0, "token": 0, "box": None, "old": "Pasal", "new": "Pasar", "min_p": 0.5, "support_p": 0.3}
-        rp.check_outcome(self.work(), self.outcome(guided={1: [edit]}))
+        pagejobs.check_outcome(self.work(), self.outcome(guided={1: [edit]}))
         for bad in ({9: []}, {1: "x"}, {2: []}):
             with self.assertRaises(ValueError, msg=bad):
-                rp.check_outcome(self.work(), self.outcome(guided=bad))
+                pagejobs.check_outcome(self.work(), self.outcome(guided=bad))
         outcome = self.outcome(guided={1: [edit]})
-        self.assertEqual(rp.outcome_from_json(json.loads(json.dumps(rp.outcome_to_json(outcome)))), outcome)
+        self.assertEqual(pagejobs.outcome_from_json(json.loads(json.dumps(pagejobs.outcome_to_json(outcome)))), outcome)
 
     def test_guided_edits_become_a_candidate_beside_the_new_reading_only_with_a_pinned_model(self):
         edit = {"line": 1, "token": 3, "box": None, "old": "urusan", "new": "urusen", "min_p": 0.5, "support_p": 0.3}
         model = load_packaged_router()
         for sha in (None, "b" * 64):
             record = make_record(1, [native(1), stale(2)])
-            got = {"pp_1_2001": {**rp.empty_outcome(), "indra": {2: reading(SCAN)}, "guided": {2: [edit]}}}
-            rp.apply_outcome(record, got, model, sha)
+            got = {"pp_1_2001": {**pagejobs.empty_outcome(), "indra": {2: reading(SCAN)}, "guided": {2: [edit]}}}
+            conversion.apply_outcome(record, got, model, sha)
             candidates = record["files"][0]["pages"][1]["candidates"]
             self.assertEqual(candidates["indra_tiny"], reading(SCAN))
             if sha is None:
@@ -340,7 +342,7 @@ class OutcomeTests(unittest.TestCase):
     def test_the_json_form_round_trips(self):
         outcome = self.outcome(errors=["x"], orientation={1: {"rotation": 90, "skew": None, "vertical": None,
                                                                 "by": "boxes"}}, turn={3: 90})
-        self.assertEqual(rp.outcome_from_json(json.loads(json.dumps(rp.outcome_to_json(outcome)))), outcome)
+        self.assertEqual(pagejobs.outcome_from_json(json.loads(json.dumps(pagejobs.outcome_to_json(outcome)))), outcome)
 
 
 class RunTests(Setup):
@@ -359,7 +361,7 @@ class RunTests(Setup):
         pages = record["files"][0]["pages"]
         self.assertIn("indra_tiny", pages[1]["candidates"])
         self.assertEqual(pages[1]["selected_engine"], "indra_tiny")
-        self.assertIn(rp.RULED, pages[2]["candidates"])
+        self.assertIn(conversion.RULED, pages[2]["candidates"])
         self.assertEqual(self.leftovers(), [])
         self.assertEqual(run.fetched, 4)
         self.assertEqual(run.finished, {1, 2})
@@ -374,7 +376,7 @@ class RunTests(Setup):
             if old["page"] not in (2, 3):
                 self.assertEqual(new, old)
         self.assertEqual(set(after["files"][0]["pages"][1]["candidates"]), {"poppler", "indra_tiny"})
-        self.assertEqual(set(after["files"][0]["pages"][2]["candidates"]), {"poppler", "indra_tiny", rp.RULED})
+        self.assertEqual(set(after["files"][0]["pages"][2]["candidates"]), {"poppler", "indra_tiny", conversion.RULED})
         self.assertEqual(self.read("pp", 2), self.quiet)
         self.assertEqual(after["tier_summary"]["pages"], 4)
         stats = reroute_file(after["files"][0], load_packaged_router())
@@ -442,8 +444,8 @@ class RunTests(Setup):
         self.reader = lambda spec: fake_reader(spec, abstain={3})
         self.go(self.runner())
         pages = self.read("pp", 1)["files"][0]["pages"]
-        self.assertNotIn(rp.RULED, pages[2]["candidates"])
-        self.assertEqual(pages[2]["ruled_tables"], {rp.RULED: 0})   # looked and found none, not "not run"
+        self.assertNotIn(conversion.RULED, pages[2]["candidates"])
+        self.assertEqual(pages[2]["ruled_tables"], {conversion.RULED: 0})   # looked and found none, not "not run"
         self.assertNotIn("ruled_tables", pages[0])
         self.fetches.clear()
         self.assertEqual(self.go(self.runner()), [])
@@ -452,8 +454,8 @@ class RunTests(Setup):
     def test_a_ruled_candidate_is_noted_with_the_number_of_tables(self):
         self.go(self.runner())
         pages = self.read("pp", 1)["files"][0]["pages"]
-        self.assertEqual(pages[2]["ruled_tables"], {rp.RULED: len(RULED["tables"])})
-        self.assertEqual(pages[2]["candidates"][rp.RULED], RULED)
+        self.assertEqual(pages[2]["ruled_tables"], {conversion.RULED: len(RULED["tables"])})
+        self.assertEqual(pages[2]["candidates"][conversion.RULED], RULED)
 
     def test_facts_are_stored_beside_the_readings_for_every_page(self):
         self.write("facts", make_record(7, [native(1), scanned(2), native(3)], with_facts=False))
@@ -657,7 +659,7 @@ class LaneTests(Setup):
 
     def test_a_result_with_anything_unexpected_is_refused_whole(self):
         wanted = {1: {"f": {"entry": {}, "facts": [1], "indra": [1], "tables": [], "gpu": [3], "second": []}}}
-        good = json.dumps(rp.outcome_to_json({"f": {**rp.empty_outcome(), "indra": {1: reading(SCAN)},
+        good = json.dumps(pagejobs.outcome_to_json({"f": {**pagejobs.empty_outcome(), "indra": {1: reading(SCAN)},
                                                     "facts": {1: facts()}, "png": {3}}})).encode()
         failures = b"[]"
         pages = self.base / "pages"
@@ -700,17 +702,17 @@ class SecondTests(Setup):
             del line["box"]
         record = make_record(1, [native(1), done, other, nobox, scanned(5, queued=True), scanned(6)])
         record["files"][0]["pages"][5]["status"] = "needs_review"
-        work = rp.plan_record(record, set(), set(), self.sha())
+        work = conversion.plan_record(record, set(), set(), self.sha())
         self.assertEqual(work["pp_1_2001"]["second"], [3, 6])
-        self.assertNotIn("second", json.dumps(rp.plan_record(record, set(), set()) or {}).replace('"second": []', ""))
+        self.assertNotIn("second", json.dumps(conversion.plan_record(record, set(), set()) or {}).replace('"second": []', ""))
         record["files"][0]["pages"][2]["second_reading"]["model_sha256"] = self.sha()
-        self.assertEqual(rp.plan_record(record, set(), set(), self.sha())["pp_1_2001"]["second"], [6])
+        self.assertEqual(conversion.plan_record(record, set(), set(), self.sha())["pp_1_2001"]["second"], [6])
 
     def test_the_jobs_of_a_page_carry_its_lines(self):
-        work = rp.plan_record(self.record, set(), set(), self.sha())
+        work = conversion.plan_record(self.record, set(), set(), self.sha())
         run = self.runner(second_model=self.model)
         info = run.page_info(rp.Regulation(1, "pp/regulations/1.json", "pp", 2001, None), work)
-        jobs = rp.page_jobs(work["pp_1_2001"], info["pp_1_2001"])
+        jobs = conversion.page_jobs(work["pp_1_2001"], info["pp_1_2001"])
         self.assertTrue(jobs["3"]["second"])
         self.assertEqual([line["text"] for line in jobs["3"]["lines"]],
                          [line["text"] for line in self.record["files"][0]["pages"][2]["candidates"]["indra_tiny"]["lines"]])
@@ -723,14 +725,14 @@ class SecondTests(Setup):
     def test_an_outcome_may_hold_second_readings_for_planned_pages_and_pages_read_in_the_same_visit(self):
         work = {"f": {"entry": {}, "facts": [], "indra": [1], "tables": [], "gpu": [], "second": [5]}}
         lines = reading(SCAN)["lines"]
-        got = {"f": {**rp.empty_outcome(), "indra": {1: reading(SCAN)}, "second": {1: second(lines), 5: second(lines)}}}
-        rp.check_outcome(work, got)
+        got = {"f": {**pagejobs.empty_outcome(), "indra": {1: reading(SCAN)}, "second": {1: second(lines), 5: second(lines)}}}
+        pagejobs.check_outcome(work, got)
         for bad in ({9: second(lines)}, {5: {**second(lines), "model_sha256": "0" * 64}}, {5: {**second(lines), "engine": "x"}},
                     {5: {"engine": second_reader.ENGINE, "model_sha256": second_reader.MODEL_SHA256,
                          "lines": {"x": {"text": "1", "conf": 1}}}}, {5: None}):
             with self.assertRaises(ValueError, msg=bad):
-                rp.check_outcome(work, {"f": {**got["f"], "second": bad}})
-        self.assertEqual(rp.outcome_from_json(json.loads(json.dumps(rp.outcome_to_json(got)))), got)
+                pagejobs.check_outcome(work, {"f": {**got["f"], "second": bad}})
+        self.assertEqual(pagejobs.outcome_from_json(json.loads(json.dumps(pagejobs.outcome_to_json(got)))), got)
 
     def test_a_second_reading_is_added_beside_every_reading_and_changes_none(self):
         before = self.read("pp", 1)
@@ -806,10 +808,10 @@ class SecondTests(Setup):
 
         fakes = types.SimpleNamespace(__version__=rp.INDRA_VERSION, load=lambda **options: Loaded(),
                                       setNumThreads=lambda n: None)
-        with patch.dict(rp._engines, clear=True), patch.dict(sys.modules, {"cv2": fakes, "indra_ocr": fakes}), \
+        with patch.dict(pagejobs._engines, clear=True), patch.dict(sys.modules, {"cv2": fakes, "indra_ocr": fakes}), \
                 patch.object(second_reader, "SecondReader", lambda path, threads: ("second", str(path), threads)):
-            self.assertEqual(rp.second_engine("m.onnx"), ("second", "m.onnx", 2))
-            self.assertEqual(set(rp.engines()), {"second", "read", "ruled"})
+            self.assertEqual(pagejobs.second_engine("m.onnx"), ("second", "m.onnx", 2))
+            self.assertEqual(set(pagejobs.engines()), {"second", "read", "ruled"})
 
     def unit(self, directory):
         run = self.runner(second_model=self.model)
