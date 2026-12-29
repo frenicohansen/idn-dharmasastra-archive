@@ -40,7 +40,6 @@ GATE_LOW_CONF_PROB = 0.35
 GATE_LOW_CONF_MAX_LATN = 0.25
 GATE_LOW_CONF_INDRA = 0.70
 MULTI_SCRIPT_PROB = 0.35
-MULTI_SCRIPT_RATIO = 0.50
 JPN_MIN_PROB = 0.25
 VERTICAL_LAYOUT_RATIO = 1.25
 
@@ -265,16 +264,11 @@ def classify_decision(
     if not triggered:
         return None
 
-    # Count distinct non-Latin script groups >= 0.35 (Hani + Jpan is one CJK/Japanese group).
-    # Require a close runner-up (or 3+ groups) so a strong single-script page (e.g. Arab 0.88)
-    # with minor bleed into a similar script is not misclassified as a multilingual cover.
-    group_probs: dict[str, float] = {}
-    for code, prob in nl.items():
-        if prob >= MULTI_SCRIPT_PROB:
-            group = "CJK_JP" if code in ("Hani", "Jpan") else code
-            group_probs[group] = max(group_probs.get(group, 0.0), prob)
-    ranked = sorted(group_probs.values(), reverse=True)
-    if len(ranked) >= 3 or (len(ranked) == 2 and ranked[1] >= MULTI_SCRIPT_RATIO * ranked[0]):
+    # Three or more competing scripts (Hani and Jpan count as one) is a multilingual cover no single reader
+    # can read. Two are not: the classifier often gives a plain Arabic page a strong second script, so the
+    # reader of the stronger one runs and its confidence floor decides.
+    groups = {"CJK_JP" if code in ("Hani", "Jpan") else code for code, prob in nl.items() if prob >= MULTI_SCRIPT_PROB}
+    if len(groups) >= 3:
         return "multi"
 
     if top_code in ("Hani", "Jpan"):

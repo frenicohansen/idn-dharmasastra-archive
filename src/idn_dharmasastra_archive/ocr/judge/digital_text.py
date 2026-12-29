@@ -113,11 +113,10 @@ def unicode_guard(text: str) -> tuple[bool, str]:
         return False, "replacement_chars"
     if any(unicodedata.category(char) == "Co" and not _is_wingdings_pua(char) for char in nonspace):
         return False, "pua_chars"
-    c0_ctrl = sum(
-        1 for char in text
-        if unicodedata.category(char) == "Cc" and char not in "\n\r\t\x0c"
-    )
-    if c0_ctrl / n_ns >= MAX_C0_CTRL_FRAC:
+    controls = [sum(unicodedata.category(char) == "Cc" and char not in "\r\t\x0c" for char in line)
+                for line in text.split("\n")]
+    # On one line only it is a stamp or footer in a broken font, and the body is sound.
+    if sum(map(bool, controls)) > 1 and sum(controls) / n_ns >= MAX_C0_CTRL_FRAC:
         return False, "c0_controls"
     pres = sum(
         1 for char in nonspace

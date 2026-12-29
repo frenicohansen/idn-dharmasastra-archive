@@ -79,7 +79,8 @@ class UnicodeGuardTests(unittest.TestCase):
     def test_replacement_non_wingdings_pua_and_c0_controls_rejected(self):
         self.assertEqual(unicode_guard("Pasal 1 besarnya pensiun 2\ufffd%"), (False, "replacement_chars"))
         self.assertEqual(unicode_guard("HEA = \uf8eb 1 / (1 + KP) \uf8f8 * HP"), (False, "pua_chars"))
-        self.assertEqual(unicode_guard("A" * 100 + "\x03" * 2), (False, "c0_controls"))
+        self.assertEqual(unicode_guard("A" * 100 + "\x03\n\x03"), (False, "c0_controls"))
+        self.assertEqual(unicode_guard("A" * 100 + "\n\x01\x02\x03\n"), (True, "ok"))  # one stamp in a broken font
 
 
 class UnifiedCrossSourceTests(unittest.TestCase):
