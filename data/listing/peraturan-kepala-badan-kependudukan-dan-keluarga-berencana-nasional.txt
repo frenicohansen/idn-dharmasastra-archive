@@ -9,6 +9,6 @@
 /Details/254279/perka-bkkbn-no-199-tahun-2016
 /Details/254277/perka-bkkbn-no-163-tahun-2016
 /Details/254275/perka-bkkbn-no-162-tahun-2016
-/Details/254305/perka-bkkbn-no-481perg42016-tahun-2016 invalid-id
+/Details/254305/perka-bkkbn-no-481perg42016-tahun-2016
 #complete
-#checked 2026-12-16
+#checked 2026-12-29

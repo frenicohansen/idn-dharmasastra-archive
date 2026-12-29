@@ -47,4 +47,4 @@
 /Details/229574/peraturan-ombudsman-ri-no-13-tahun-2013
 /Details/229580/peraturan-ombudsman-ri-no-10-tahun-2012
 #complete
-#checked 2026-12-16
+#checked 2026-12-29
