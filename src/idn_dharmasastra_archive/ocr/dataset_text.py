@@ -22,7 +22,7 @@ from itertools import groupby
 from statistics import median
 
 from .judge.native import load_packaged_native, total_bits
-from .page_facts import image_body, image_body_remaining, unverified_image_body
+from .judge.page import image_body, image_body_remaining, unverified_image_body
 from .read.second_reader import disagreements
 from .record import base_jenis, jenis_of
 from .structure.heading_model import HeadingModel

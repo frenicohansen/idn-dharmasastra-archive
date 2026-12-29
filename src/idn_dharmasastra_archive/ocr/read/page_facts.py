@@ -13,9 +13,9 @@
   400 each. An empty list means the page was looked at and has none.
 - ``words``, only when the page has a text layer: one string per printed line, ``"yMin yMax xMin xMax word ..."``
   in points with one decimal, in the order of ``pdftotext -bbox-layout``. An empty string starts a new block.
-- ``ink_layer``, only with ``words``: the share of ink outside the word boxes alone. ``image_body`` reads it:
+- ``ink_layer``, only with ``words``: the share of ink outside the word boxes alone. ``judge.page.image_body`` reads it:
   a page is an image body when at least 80% of its ink and 0.5% of its area lie outside the word boxes.
-  ``drawn_visual`` reads ``ink_out``: 0.7% of the area or more is a chart or a picture.
+  ``judge.page.drawn_visual`` reads ``ink_out``: 0.7% of the area or more is a chart or a picture.
 
 A file gets ``pdf_facts_v1`` with the Poppler version and the render DPI. A later version writes its own key and
 leaves this one alone.
@@ -29,7 +29,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from .sources import capture
+from .poppler import capture
 
 VERSION = 1
 KEY = f"pdf_facts_v{VERSION}"
@@ -43,12 +43,6 @@ MIN_RULE = 25         # pixels at 100 DPI, about ruled_tables' 36 px at 150 DPI;
 RULE_GAP = 7          # a gap this short inside a line is closed
 MAX_RULE_THICKNESS = 6
 MAX_RULES = 400
-IMAGE_BODY_SHARE = 0.8    # share of a page's ink that lies outside its word boxes: a header over an image body
-IMAGE_BODY_INK = 0.005    # and the least ink there, so that a nearly blank page is not flagged
-UNVERIFIED_RASTER = 0.2   # one raster spans at least this much of both page axes
-SPARSE_RASTER = 0.1       # a smaller raster warrants review when very little native layout is visible
-SPARSE_LINES = 5
-VISUAL_INK = 0.007         # share of the inner page that is ink outside every text box: a chart, a seal or a photograph
 PAGE = re.compile(r'<page width="([\d.]+)" height="([\d.]+)"')
 BLOCK = re.compile(r"<block\b")
 LINE = re.compile(r'<line xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)"')
@@ -182,41 +176,6 @@ def page_facts(gray, size: str, words: tuple[list[str], list[tuple]] | None, ind
     if words and words[0]:
         facts["words"] = words[0]
     return facts
-
-
-# --- reading the facts back ----------------------------------------------------------------------------------------
-
-def image_body(page: dict) -> bool:
-    """The text layer leaves a lot of ink unread: its body is probably an image, so Tier 1 cannot take the page."""
-    facts = page.get(KEY)
-    if not facts or "ink_layer" not in facts:
-        return False
-    return facts["ink_layer"] >= IMAGE_BODY_INK and facts["ink_layer"] >= IMAGE_BODY_SHARE * facts["ink_all"]
-
-
-def unverified_image_body(page: dict) -> bool:
-    """A legacy text layer over an appreciable raster has no pixel evidence to clear it."""
-    raster = page.get("raster_axis_coverage") or 0
-    if page.get(KEY) is not None or raster < SPARSE_RASTER:
-        return False
-    if raster >= UNVERIFIED_RASTER:
-        return True
-    layer = page["candidates"]["poppler"]["text"]
-    return sum(bool(line.strip()) for line in layer.splitlines()) <= SPARSE_LINES
-
-
-def image_body_remaining(page: dict) -> bool:
-    """Even after OCR, at least half the image body's original ink is still outside text boxes."""
-    return image_body(page) and page[KEY]["ink_out"] >= max(IMAGE_BODY_INK, page[KEY]["ink_layer"] / 2)
-
-
-def drawn_visual(page: dict) -> bool:
-    """The page carries ink that no text box covers, so it holds a chart or a picture that needs a crop.
-
-    Indra labels no pictures, so this is how a chart without a printed title is found. A page without
-    facts says nothing."""
-    facts = page.get(KEY)
-    return bool(facts) and facts["ink_out"] >= VISUAL_INK
 
 
 def invalid_facts(facts: object) -> str | None:

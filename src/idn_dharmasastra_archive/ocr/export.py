@@ -17,7 +17,7 @@ from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 
-from .page_facts import drawn_visual
+from .judge.page import drawn_visual
 from .structure.tables import AMOUNT
 from .tiered import annotate
 

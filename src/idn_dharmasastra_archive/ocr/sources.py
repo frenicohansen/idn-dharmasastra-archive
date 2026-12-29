@@ -1,15 +1,12 @@
-"""Shared source handling: mapping YAMLs, verified PDFs, Poppler, Indra page checks, record writes."""
+"""Shared source handling: mapping YAMLs and verified source PDFs."""
 
 from __future__ import annotations
 
 import hashlib
-import json
-import math
 import re
 import shutil
-import subprocess
 import tempfile
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -18,9 +15,6 @@ import yaml
 
 from ..build_release import ID, Loader
 from .record import OFFICE_FORMATS, OFFICE_INPUT_LIMIT
-
-POPPLER_TOOLS = ("pdfinfo", "pdfimages", "pdftotext", "pdftoppm")
-
 
 def load_mapping(path: Path) -> dict:
     entry = yaml.load(path.read_text(encoding="utf-8"), Loader)
@@ -118,98 +112,3 @@ def source_file(entry: dict, local_dir: Path, cache: Path, fetch: bool) -> Path:
             raise ValueError(f"SHA-256 mismatch for downloaded {name}")
         downloaded.replace(cached)
     return cached
-
-def capture(command: list[str], timeout: int) -> str:
-    result = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
-    if result.returncode:
-        last_line = (result.stderr.strip() or result.stdout.strip()).splitlines()
-        raise ValueError(last_line[-1] if last_line else f"{command[0]} exited {result.returncode}")
-    return result.stdout
-
-def pdf_page_count(path: Path) -> int:
-    result = capture(["pdfinfo", str(path.resolve())], timeout=30)
-    match = re.search(r"^Pages:\s+([1-9]\d*)$", result, re.MULTILINE)
-    if not match:
-        raise ValueError(f"pdfinfo did not report a positive page count for {path.name}")
-    return int(match[1])
-
-def raster_coverage(path: Path, page_count: int) -> dict[int, float]:
-    """Largest share of each page axis pair covered by one raster; >= 0.72 means a page scan."""
-    resolved = str(path.resolve())
-    boxes = capture(["pdfinfo", "-f", "1", "-l", str(page_count), "-box", resolved], timeout=60)
-    sizes = {int(number): (float(width), float(height)) for number, width, height in re.findall(
-        r"(?m)^Page\s+(\d+) size:\s+([\d.]+) x ([\d.]+)", boxes)}
-    if len(sizes) != page_count:
-        raise ValueError("missing per-page dimensions")
-    rasters = Counter()
-    for line in capture(["pdfimages", "-list", resolved], timeout=120).splitlines()[2:]:
-        cols = line.split()
-        if len(cols) < 14 or cols[2] != "image":
-            continue
-        page = int(cols[0])
-        xppi, yppi = (float(value) for value in cols[-4:-2])
-        if not (math.isfinite(xppi) and math.isfinite(yppi) and min(xppi, yppi) > 0):
-            continue
-        width, height = sizes[page]
-        w, h = 72 * int(cols[3]) / xppi, 72 * int(cols[4]) / yppi
-        rasters[page] = max(rasters[page], min(w / width, h / height), min(w / height, h / width))
-    return {page: rasters[page] for page in sizes}
-
-def invalid_page(page: dict) -> str | None:
-    """Why an Indra page record is unusable, or None."""
-    if not isinstance(page.get("blocks"), list) or not isinstance(page.get("lines"), list):
-        return "has invalid blocks or lines"
-    if not all(
-        isinstance(block, dict)
-        and isinstance(block.get("label"), str)
-        and isinstance(block.get("text"), str)
-        and isinstance(block.get("bbox"), list)
-        and len(block["bbox"]) == 4
-        and all(type(value) in (int, float) for value in block["bbox"])
-        for block in page["blocks"]
-    ):
-        return "has an invalid block"
-    if not isinstance(page.get("markdown"), str):
-        return "has invalid Markdown"
-    return None
-
-
-def read_pages(path: Path, count: int) -> tuple[dict[int, dict], list[str]]:
-    pages = {}
-    seen = set()
-    errors = []
-    with path.open(encoding="utf-8") as stream:
-        for line_number, line in enumerate(stream, start=1):
-            if not line.strip():
-                continue
-            try:
-                page = json.loads(line)
-            except json.JSONDecodeError:
-                errors.append(f"Indra output line {line_number} is not valid JSON")
-                continue
-            if not isinstance(page, dict):
-                errors.append(f"Indra output line {line_number} is not a page object")
-                continue
-            index = page.get("page")
-            if type(index) is not int or not 0 <= index < count:
-                errors.append(f"Indra output line {line_number} has an invalid page index")
-                continue
-            if index in seen:
-                pages.pop(index, None)
-                errors.append(f"Indra returned duplicate records for page {index + 1}")
-                continue
-            seen.add(index)
-            problem = invalid_page(page)
-            if problem:
-                errors.append(f"Indra page {index + 1} {problem}")
-                continue
-            pages[index] = page
-    return pages, errors
-
-def poppler_pages(path: Path, count: int) -> list[str]:
-    pages = capture(["pdftotext", "-layout", str(path.resolve()), "-"], timeout=120).split("\f")
-    if pages and pages[-1] == "":
-        pages.pop()
-    if len(pages) != count:
-        raise ValueError(f"Poppler returned {len(pages)} of {count} pages")
-    return pages

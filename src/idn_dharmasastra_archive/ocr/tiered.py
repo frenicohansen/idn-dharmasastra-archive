@@ -30,14 +30,15 @@ import yaml
 
 from .judge.native import assess_native_page, load_packaged_native
 from .judge.ocr_router import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
+from .judge.page import image_body
 from .judge.vlm_guard import check_page
-from .page_facts import image_body
 from .read import guided_reading, indra_worker, office
+from .read.indra import invalid_page, read_pages
 from .read.indra_worker import GUIDED_ENGINE, IndraPool, WorkerError
+from .read.poppler import POPPLER_TOOLS, capture, pdf_page_count, poppler_pages, raster_coverage
 from .record import (DPI, INDRA_VERSION, OFFICE_FORMATS, VLM, conversion_header, iter_records, matching_record,
                      reusable, reusable_file, write_record, year_of)
-from .sources import (POPPLER_TOOLS, capture, invalid_page, pdf_page_count, poppler_pages, raster_coverage,
-                      read_pages, select_mappings, source_file)
+from .sources import select_mappings, source_file
 from .state import StateStore
 from .structure.outline import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
                                 attach_legal_structure, mark_possible_missed_headings, possible_unmapped_annex)

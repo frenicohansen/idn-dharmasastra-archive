@@ -1,7 +1,8 @@
 import importlib.util
 import unittest
 
-from idn_dharmasastra_archive.ocr import page_facts as pf
+from idn_dharmasastra_archive.ocr.judge import page as judge_page
+from idn_dharmasastra_archive.ocr.read import page_facts as pf
 
 XHTML = """<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "x"><html><body><doc>
   <page width="595.000000" height="842.000000">
@@ -68,20 +69,20 @@ class FactTests(unittest.TestCase):
         def page(ink_out):
             return {pf.KEY: {"ink_out": ink_out}}
 
-        self.assertTrue(pf.drawn_visual(page(0.0357)))   # an organisation chart, perda-kab-magelang_20_2000 p22
-        self.assertTrue(pf.drawn_visual(page(0.007)))
-        self.assertFalse(pf.drawn_visual(page(0.0018)))  # printed text with a stamp
-        self.assertFalse(pf.drawn_visual({}))
+        self.assertTrue(judge_page.drawn_visual(page(0.0357)))   # an organisation chart, perda-kab-magelang_20_2000 p22
+        self.assertTrue(judge_page.drawn_visual(page(0.007)))
+        self.assertFalse(judge_page.drawn_visual(page(0.0018)))  # printed text with a stamp
+        self.assertFalse(judge_page.drawn_visual({}))
 
     def test_a_page_is_an_image_body_when_the_text_layer_leaves_most_of_the_ink_unread(self):
         def page(layer, ink):
             return {pf.KEY: facts(ink_layer=layer, ink_all=ink)}
-        self.assertTrue(pf.image_body(page(0.0431, 0.0435)))     # a header over a scanned body, uu_13_2022_2 p25
-        self.assertTrue(pf.image_body(page(0.0147, 0.0153)))     # the thinnest known case, pp_5_2021 p503
-        self.assertFalse(pf.image_body(page(0.025, 0.039)))      # the most unread ink on any good page: 65%
-        self.assertFalse(pf.image_body(page(0.004, 0.004)))      # nearly blank
-        self.assertFalse(pf.image_body({pf.KEY: facts()}))       # no text layer, nothing to compare with
-        self.assertFalse(pf.image_body({}))
+        self.assertTrue(judge_page.image_body(page(0.0431, 0.0435)))     # a header over a scanned body, uu_13_2022_2 p25
+        self.assertTrue(judge_page.image_body(page(0.0147, 0.0153)))     # the thinnest known case, pp_5_2021 p503
+        self.assertFalse(judge_page.image_body(page(0.025, 0.039)))      # the most unread ink on any good page: 65%
+        self.assertFalse(judge_page.image_body(page(0.004, 0.004)))      # nearly blank
+        self.assertFalse(judge_page.image_body({pf.KEY: facts()}))       # no text layer, nothing to compare with
+        self.assertFalse(judge_page.image_body({}))
 
 
 @unittest.skipUnless(HAVE_IMAGE_TOOLS, "needs numpy and opencv, as in `uv run --with indra-ocr==1.3.1`")

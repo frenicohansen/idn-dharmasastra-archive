@@ -48,15 +48,17 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from . import colab_run, page_facts
+from . import colab_run
 from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
                           write_atomic)
 from .judge.ocr_router import load_packaged_router
-from .read import guided_reading, orientation, second_reader
+from .judge.page import image_body, image_body_remaining
+from .read import guided_reading, orientation, page_facts, second_reader
+from .read.indra import invalid_page
 from .read.indra_worker import GuidedLM, gray_like_png, read_page, verify_lm_file
+from .read.poppler import capture, pdf_page_count
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
 from .record import INDRA_VERSION, VLM, jenis_of, write_record, year_of
-from .sources import capture, invalid_page, pdf_page_count
 from .state import StateStore
 from .structure.outline import attach_legal_structure
 from .structure.tables import attach_tables
@@ -113,7 +115,7 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
         for page in file["pages"]:
             number, candidates = page["page"], page["candidates"]
             wants_indra = needs_indra(page, year)
-            if KEY not in page or (wants_indra and page_facts.image_body(page)):
+            if KEY not in page or (wants_indra and image_body(page)):
                 lists["facts"].append(number)  # refresh ink outside both readings when Indra reads an image body
             if wants_indra:
                 lists["indra"].append(number)
@@ -531,7 +533,7 @@ def read_chunk(task: dict) -> dict:
                             gray300 = render300()
                         boxes = pdf_frame_boxes(boxes, known["rotation"], gray300.shape)
                     facts = facts_of(boxes)
-                    if job["flag"] and reading is None and page_facts.image_body({KEY: facts}):
+                    if job["flag"] and reading is None and image_body({KEY: facts}):
                         seconds["flagged_pages"] += 1
                         gray300 = render300()
                         reading, turn, edits = read_indra(gray300)
@@ -539,7 +541,7 @@ def read_chunk(task: dict) -> dict:
                         if edits is not None:
                             result["guided"] = edits
                         facts = facts_of(pdf_frame_boxes(line_boxes(reading), turn["rotation"], gray300.shape))
-                    if ("indra" in result and not turn["rotation"] and page_facts.image_body_remaining({KEY: facts})
+                    if ("indra" in result and not turn["rotation"] and image_body_remaining({KEY: facts})
                             and ruled_strip(facts, gray300.shape)):
                         for degrees in (90, 270):
                             try:

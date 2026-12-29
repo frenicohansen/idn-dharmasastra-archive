@@ -21,7 +21,6 @@ OCR_ROOT = ROOT / "src/idn_dharmasastra_archive/ocr"
 # Assign the flat modules by their eventual home until they have moved.
 FLAT_STAGE = {
     "sources": "sources", "record": "record", "convert": "convert", "evaluate": "evaluate",
-    "page_facts": "read",
     "dataset_text": "structure",
     "export": "publish", "search": "publish", "dataset": "publish",
     "tiered": "run", "state": "run", "archive_run": "run", "colab_run": "run",
@@ -41,6 +40,7 @@ STAGE_IMPORTS = {
 # Remove an entry when its dependency is moved to the owning stage.
 STAGE_EXCEPTIONS = {
     ("dataset_text", "judge.native"),
+    ("dataset_text", "judge.page"),
     ("dataset_text", "tiered"),
     ("export", "tiered"),
     ("read.ruled_tables", "structure.tables"),

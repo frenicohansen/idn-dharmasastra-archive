@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr import archive_run as archive
 from idn_dharmasastra_archive.ocr import colab_run as colab
-from idn_dharmasastra_archive.ocr import page_facts
+from idn_dharmasastra_archive.ocr.read import page_facts
 from idn_dharmasastra_archive.ocr import records_pass as rp
 from idn_dharmasastra_archive.ocr import tiered
 from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router

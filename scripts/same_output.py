@@ -169,7 +169,8 @@ def record_paths(indexed, tags, former, amended):
 
 
 def classify(record, audit, sought):
-    from idn_dharmasastra_archive.ocr import dataset_text, export, page_facts, tiered
+    from idn_dharmasastra_archive.ocr import dataset_text, export, tiered
+    from idn_dharmasastra_archive.ocr.judge.page import image_body
     from idn_dharmasastra_archive.ocr.structure.reading_order import restore_order
 
     disagreements = ocr_attr("disagreements", "read.second_reader", "second_reader")
@@ -208,7 +209,7 @@ def classify(record, audit, sought):
                         tags.add("unparsed_vlm_table")
             if FACTS in page:
                 tags.add(FACTS)
-                if page_facts.image_body(page):
+                if image_body(page):
                     tags.add("image_body")
             if key in audit and {"poppler", INDRA} <= raw.keys() and VLM not in raw:
                 former.append(key)
@@ -557,10 +558,10 @@ def made_two_part_id(record, bpk_id):
 
 def made_ink_out(record, bpk_id, share):
     """An image-body page that Indra read, with the given share of its original ink still outside text boxes."""
-    from idn_dharmasastra_archive.ocr import page_facts
+    from idn_dharmasastra_archive.ocr.judge.page import image_body
 
     record = renumbered(record, bpk_id)
-    file, page = page_where(record, lambda page: page_facts.image_body(page) and page["selected_engine"] == INDRA)
+    file, page = page_where(record, lambda page: image_body(page) and page["selected_engine"] == INDRA)
     page[FACTS]["ink_out"] = round(page[FACTS]["ink_layer"] * share, 4)
     return record
 
@@ -582,10 +583,10 @@ def made_boxes_orientation(record, bpk_id):
 
 def made_image_body_poppler(record, bpk_id):
     """A page that the facts show to be an image, still read from the text layer (before records-pass reroutes it)."""
-    from idn_dharmasastra_archive.ocr import page_facts
+    from idn_dharmasastra_archive.ocr.judge.page import image_body
 
     record = renumbered(record, bpk_id)
-    file, page = page_where(record, lambda page: page_facts.image_body(page) and "poppler" in page["candidates"])
+    file, page = page_where(record, lambda page: image_body(page) and "poppler" in page["candidates"])
     page["candidates"].pop(INDRA, None)
     page.update(tier=1, status="auto_accepted", selected_engine="poppler")
     return refreshed(record)
