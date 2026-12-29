@@ -20,3 +20,4 @@ Verify with `uv run python -m unittest discover -s tests`. Keep downloaded PDFs,
 - Changing tiers, flags, the Colab step or speed: [tiered pipeline](docs/tiered-pipeline.md).
 - Changing the router, the VLM guard or scoring, or comparing a change with stored readings (`evaluate-ocr`): [OCR accuracy](docs/ocr-accuracy.md).
 - Starting a measurement, a new engine or an optimization: [AI workflow](docs/ai-workflow.md).
+- Training or changing the Indra recognizer: [fine-tuning Indra tiny](docs/indra-finetune.md).
