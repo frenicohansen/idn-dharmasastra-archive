@@ -52,7 +52,7 @@ SUPPORT, SUPPORT_CAPS = 0.02, 0.03      # the image gives each new character at 
 NEW_DF, NEW_DF_CAPS = 10, 20            # laws of the clean corpus that show the new word (the old word needs none)
 PAGE_CONFIDENT = 0.92  # a word read this surely anywhere on the page is never changed
 CONTEXT_PEAK = 0.80    # a word is context for the language fit when its characters are at least this sure
-CONTEXT_BPC = 4.0      # bits per character of the context under the law model, at most this
+CONTEXT_BPC = 3.5      # bits per character of the context under the law model, at most this
 CONTEXT_KNOWN = 0.50   # and this share of its words are known to the corpus (KNOWN_DF laws)
 PAGE_BPC, PAGE_KNOWN = 5.0, 0.55       # the same for the sure words of a whole page
 KNOWN_DF = 3
@@ -429,9 +429,9 @@ def reads_as_latin(page) -> bool:
 
 def _ocr_with_capture(converter, gray, lm_model: GuidedLM | None, rotation: int | None = None):
     """Run ``converter.ocr`` while capturing rec.onnx CTC logits in the same pass if ``lm_model`` is set."""
-    if lm_model is None or not hasattr(converter, "ocr") or not hasattr(converter.ocr, "rec"):
-        page = converter.ocr(gray) if rotation is None else converter.ocr(gray, rotation=rotation)
-        return page, []
+    given = {} if rotation is None else {"rotation": rotation}
+    if lm_model is None:
+        return converter.ocr(gray, **given), []
 
     from indra_ocr import ctc
 
@@ -454,8 +454,7 @@ def _ocr_with_capture(converter, gray, lm_model: GuidedLM | None, rotation: int 
                     continue
                 ids = seq[t_idx].tolist()
                 pm = ctc.peak_prob(logits[k, :n][t_idx])
-                conf = float(pm.mean())
-                if conf < 0.5:
+                if float(pm.mean()) < 0.5:
                     continue
                 chars, c_probs, c_steps = [], [], []
                 for cid, pr, st in zip(ids, pm.tolist(), t_idx.tolist()):
@@ -466,12 +465,12 @@ def _ocr_with_capture(converter, gray, lm_model: GuidedLM | None, rotation: int 
                         c_steps.append(st)
                 text = "".join(chars)
                 keep_logits = logits[k, :n].copy() if min(c_probs) < UNSURE_LINE else None
-                captured.append({"text": text, "conf": conf, "char_probs": c_probs, "char_steps": c_steps, "logits": keep_logits})
+                captured.append({"text": text, "char_probs": c_probs, "char_steps": c_steps, "logits": keep_logits})
         return result
 
     rec_sess.run = hooked_run
     try:
-        page = converter.ocr(gray) if rotation is None else converter.ocr(gray, rotation=rotation)
+        page = converter.ocr(gray, **given)
     finally:
         rec_sess.run = orig_run
     return page, captured
