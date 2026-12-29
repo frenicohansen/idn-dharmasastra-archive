@@ -8,6 +8,8 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
+from ..record import DPI
+
 POPPLER_TOOLS = ("pdfinfo", "pdfimages", "pdftotext", "pdftoppm")
 
 
@@ -55,3 +57,11 @@ def poppler_pages(path: Path, count: int) -> list[str]:
     if len(pages) != count:
         raise ValueError(f"Poppler returned {len(pages)} of {count} pages")
     return pages
+
+
+def render_page(path: Path, number: int, temp: Path, png: bool) -> Path:
+    """Render one page at 300 DPI. Raw PPM skips PNG compression, which costs 5 s a page."""
+    stem = temp / f"p{number:05}"
+    capture(["pdftoppm", "-f", str(number), "-l", str(number), "-r", str(DPI), "-singlefile",
+             *(["-png"] if png else []), str(path.resolve()), str(stem)], timeout=120)
+    return stem.with_suffix(".png" if png else ".ppm")

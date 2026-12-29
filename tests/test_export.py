@@ -5,8 +5,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from idn_dharmasastra_archive.ocr.convert import summarize
+from idn_dharmasastra_archive.ocr.structure.view import annotate, is_heading
 from idn_dharmasastra_archive.ocr import export as exporter
-from idn_dharmasastra_archive.ocr import tiered as pipeline
 from idn_dharmasastra_archive.ocr.structure.tables import parse_table
 
 URL = "https://archive.org/download/item/pp_40_1950.pdf"
@@ -38,10 +39,10 @@ def record():
                 page(3, [table_block(CONTINUED), {"label": "Picture", "text": "Bagan", "bbox": [1, 2, 3, 4]}]),
                 page(4, []),
             ]}
-    pipeline.annotate(file)
+    annotate(file)
     file["table_links"] = [{"from": "pp_40_1950:p2:b2", "to": "pp_40_1950:p3:b1"}]
     result = {"schema_version": 2, "bpk_id": 77289, "files": [file]}
-    pipeline.summarize(result)
+    summarize(result)
     return result
 
 
@@ -97,7 +98,7 @@ class ExportCorpusTests(unittest.TestCase):
                 {"label": "Text", "text": "STRUKTUR ORGANISASI KECAMATAN", "bbox": [0, 0, 9, 9]}]
             if ink_out is not None:
                 page_4["pdf_facts_v1"] = {"ink_out": ink_out}
-            pipeline.annotate(data["files"][0])
+            annotate(data["files"][0])
             return [i for i in exporter.regulation_records(data) if i["kind"] == "figure" and i["sources"][0]["page"] == 4]
 
         self.assertEqual(figures_with(None), [])
@@ -106,8 +107,8 @@ class ExportCorpusTests(unittest.TestCase):
         self.assertEqual((figure["quality_status"], figure["bbox"]), ("visual_crop_required", None))
 
     def test_annex_heading_is_recognised(self):
-        self.assertTrue(pipeline.is_heading("LAMPIRAN : PERATURAN DAERAH KABUPATEN MAJALENGKA"))
-        self.assertFalse(pipeline.is_heading("lampiran yang merupakan bagian tidak terpisahkan dari ini"))
+        self.assertTrue(is_heading("LAMPIRAN : PERATURAN DAERAH KABUPATEN MAJALENGKA"))
+        self.assertFalse(is_heading("lampiran yang merupakan bagian tidak terpisahkan dari ini"))
 
     def test_export_writes_escaped_balanced_html_and_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -133,7 +134,7 @@ class ExportCorpusTests(unittest.TestCase):
         data["files"][0]["pages"][3]["candidates"]["indra_tiny"]["blocks"] = [
             {"label": "Section-Header", "text": "Pasal 2", "bbox": [0, 0, 9, 9]},
             {"label": "Text", "text": "Ketentuan lain.", "bbox": [0, 10, 9, 19]}]
-        pipeline.annotate(data["files"][0])
+        annotate(data["files"][0])
         clauses = [i["id"] for i in exporter.regulation_records(data) if i["kind"] == "clause"]
         self.assertEqual(clauses, ["pp_40_1950:c1", "pp_40_1950:c2"])
 
@@ -147,7 +148,7 @@ class ExportCorpusTests(unittest.TestCase):
                 data["bpk_id"] = bpk_id
                 (temp / "in" / f"{bpk_id}.json").write_text(json.dumps(data))
                 for file in data["files"]:
-                    pipeline.annotate(file)  # export derives the views from the candidates
+                    annotate(file)  # export derives the views from the candidates
                 expected[bpk_id] = "".join(json.dumps(item, ensure_ascii=False) + "\n"
                                            for item in exporter.regulation_records(data))
             full = exporter.export(temp / "in", temp / "full", compress=True)

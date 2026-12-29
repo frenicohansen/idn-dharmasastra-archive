@@ -8,8 +8,15 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr.convert import convert_file, summarize
+from idn_dharmasastra_archive.ocr.state import export_bundle, queue_entries, write_queue
+from idn_dharmasastra_archive.ocr.structure.view import vlm_blocks
+from idn_dharmasastra_archive.ocr import convert as converter
 from idn_dharmasastra_archive.ocr import export as exporter
+from idn_dharmasastra_archive.ocr import state as ledger
 from idn_dharmasastra_archive.ocr import tiered as pipeline
+from idn_dharmasastra_archive.ocr.judge import ocr_router
+from idn_dharmasastra_archive.ocr.judge import page as judge_page
 from idn_dharmasastra_archive.ocr.judge.ocr_router import LinearRouter
 from idn_dharmasastra_archive.ocr.record import VLM, iter_records
 
@@ -49,16 +56,16 @@ class TieredPipelineTests(unittest.TestCase):
             calls.append(numbers)
             return {n: reading(readings[n]) for n in numbers if n in readings}, []
 
-        with patch.multiple(pipeline, source_file=lambda *a: self.out / "x.pdf",
+        with patch.multiple(converter, source_file=lambda *a: self.out / "x.pdf",
                             pdf_page_count=lambda path: len(pages),
                             poppler_pages=lambda path, count: pages,
                             raster_coverage=lambda path, count: dict(enumerate(rasters, 1)),
                             run_indra=indra):
-            return pipeline.convert_file(item or entry(), 1990, self.args, model=model), calls
+            return convert_file(item or entry(), 1990, self.args, model=model), calls
 
     def record(self, file, bpk_id=7):
         record = {"schema_version": 2, "bpk_id": bpk_id, "files": [file]}
-        pipeline.summarize(record)
+        summarize(record)
         (self.out / "regulations" / f"{bpk_id}.json").write_text(json.dumps(record))
         return record
 
@@ -86,7 +93,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.assertEqual(file["pages"][2]["status"], "tier3_queued")
         record = self.record(file)
         self.assertEqual(record["status"], "tier3_queued")
-        queue = pipeline.queue_entries([record])
+        queue = queue_entries([record])
         self.assertEqual([(e["page_key"], e["route"]) for e in queue],
                          [("perda-kab-contoh_1_1990:p3", "escalate_hard_page")])
 
@@ -102,14 +109,16 @@ class TieredPipelineTests(unittest.TestCase):
         args = ["local", "input.yaml", "--out", str(self.out), "--indra", "indra-ocr"]
         with patch.multiple(
             pipeline, select_mappings=lambda paths: {7: [long_pdf, short_pdf]},
-            capture=lambda *a, **k: "indra-ocr 1.3.1", source_file=lambda item, *a: Path(item["id"]),
+            capture=lambda *a, **k: "indra-ocr 1.3.1",
+        ), patch.multiple(
+            converter, source_file=lambda item, *a: Path(item["id"]),
             pdf_page_count=lambda path: sizes[path.name],
             poppler_pages=lambda path, count: [NATIVE, *([""] * (count - 1))],
             raster_coverage=lambda path, count: {n: float(n > 1) for n in range(1, count + 1)},
             run_indra=lambda path, numbers, args, edits_out=None: ({n: scan for n in numbers}, []),
         ), patch.object(pipeline.shutil, "which", return_value="/usr/bin/tool"), \
                 patch.object(pipeline, "load_packaged_router", return_value=(lm, model)) as load, \
-                patch.object(pipeline, "furniture_line_indices", wraps=pipeline.furniture_line_indices) as furniture, \
+                patch.object(ocr_router, "furniture_line_indices", wraps=ocr_router.furniture_line_indices) as furniture, \
                 contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(pipeline.main(args), 0)
         load.assert_called_once_with()
@@ -129,7 +138,7 @@ class TieredPipelineTests(unittest.TestCase):
     def test_unread_page_fails_and_unknown_format_is_recorded(self):
         file, _ = self.convert([""], [1.0], {})
         self.assertEqual(file["pages"][0]["status"], "failed")
-        office = pipeline.convert_file(entry(fmt="zip"), 1990, self.args, model=MODEL)
+        office = convert_file(entry(fmt="zip"), 1990, self.args, model=MODEL)
         self.assertEqual((office["status"], office["pages"]), ("unsupported", []))
         self.assertEqual(self.record(office)["status"], "incomplete")
 
@@ -140,7 +149,7 @@ class TieredPipelineTests(unittest.TestCase):
             return {"bpk_id": bpk_id, "files": [{**entry(f"perda_{bpk_id}_1990"), "pages": pages}]}
 
         hard, retry = "escalate_hard_page", "retry_contrast"
-        queue = pipeline.queue_entries([record(1, [retry, hard, hard]), record(2, [hard])])
+        queue = queue_entries([record(1, [retry, hard, hard]), record(2, [hard])])
         self.assertEqual([e["page_key"] for e in queue],
                          ["perda_1_1990:p2", "perda_2_1990:p1", "perda_1_1990:p3", "perda_1_1990:p1"])
 
@@ -170,18 +179,18 @@ class TieredPipelineTests(unittest.TestCase):
                 self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), [])
 
     def test_vlm_blocks_drop_markup_and_keep_words(self):
-        blocks = pipeline.vlm_blocks("![image](a.png)\n# BAB I\n**Pasal 1**\njang berhak")
+        blocks = vlm_blocks("![image](a.png)\n# BAB I\n**Pasal 1**\njang berhak")
         self.assertEqual([b["text"] for b in blocks], ["BAB I", "Pasal 1", "jang berhak"])
 
     def test_vlm_blocks_drop_inline_tags_the_model_writes(self):
         raw = '<div style="text-align: center;">\n  <strong>PRESIDEN</strong><br/>\n  <strong>REPUBLIK INDONESIA</strong>\n</div>\n\nPasal 1 <small>(1)</small> jang berhak'
-        for block in pipeline.vlm_blocks(raw):
+        for block in vlm_blocks(raw):
             self.assertNotRegex(block["text"], r"</?(?:strong|small|br|div)")
-        self.assertIn("Pasal 1 (1) jang berhak", [" ".join(b["text"].split()) for b in pipeline.vlm_blocks(raw)])
+        self.assertIn("Pasal 1 (1) jang berhak", [" ".join(b["text"].split()) for b in vlm_blocks(raw)])
 
     def test_vlm_blocks_unwrap_latex_boxes_the_model_writes_around_stamps(self):
         raw = "$\\boxed{6}$\n$\\boxed{\\text{CS}}$ Dipindai dengan CamScanner\nPasal 1"
-        text = " ".join(b["text"] for b in pipeline.vlm_blocks(raw))
+        text = " ".join(b["text"] for b in vlm_blocks(raw))
         self.assertEqual("6 CS Dipindai dengan CamScanner Pasal 1", " ".join(text.split()))
 
     def test_merged_vlm_table_with_spans_and_line_breaks_exports_one_chunk_per_row(self):
@@ -235,7 +244,7 @@ class TieredPipelineTests(unittest.TestCase):
             item = entry(f"perda-kab-contoh_{bpk_id}_1990", bpk_id=bpk_id)
             file, _ = self.convert([NATIVE, "", ""], [0.0, 1.0, 1.0], {2: SCAN_TEXT, 3: table}, item)
             self.record(file, bpk_id=bpk_id)
-        queue = pipeline.write_queue(self.out)
+        queue = write_queue(self.out)
         self.assertEqual([(entry["bpk_id"], entry["page"]) for entry in queue], [(3, 3), (4, 3)])
         self.assertEqual(json.loads((self.out / "tier3_queue.json").read_text()), queue)
 
@@ -249,8 +258,8 @@ class TieredPipelineTests(unittest.TestCase):
         args = argparse.Namespace(local_dir=self.out, out=self.out, fetch=False, workers=3,
                                   max_tier3_bundle_pages=4)
         target = self.out / "bundle.zip"
-        with patch.multiple(pipeline, source_file=lambda *a: self.out / "x.pdf", capture=render):
-            self.assertEqual(pipeline.export_bundle(target, queue, args), 4)
+        with patch.multiple(ledger, source_file=lambda *a: self.out / "x.pdf", capture=render):
+            self.assertEqual(export_bundle(target, queue, args), 4)
         with zipfile.ZipFile(target) as bundle:
             listing = json.loads(bundle.read("tier3_queue.json"))
             self.assertEqual([item["image"] for item in listing], [f"pages/f{n}_p1.png" for n in range(4)])
@@ -291,7 +300,7 @@ class TieredPipelineTests(unittest.TestCase):
         file, _ = self.convert([NATIVE], [0.8], {1: SCAN_TEXT})
         self.assertEqual((file["pages"][0]["tier"], file["pages"][0]["selected_engine"]), (2, "indra_tiny"))
         self.record(file)
-        with patch.object(pipeline, "RASTER_THRESHOLD", 0.9):
+        with patch.object(judge_page, "RASTER_THRESHOLD", 0.9):
             summary = self.reroute()
         page = self.saved_page(1)
         self.assertEqual((page["tier"], page["selected_engine"], page["status"]), (1, "poppler", "auto_accepted"))
@@ -306,7 +315,7 @@ class TieredPipelineTests(unittest.TestCase):
         self.assertEqual(pipeline.merge_vlm(self.out, {"perda-kab-contoh_1_1990:p2": "retribusi daerah"}, set()), 1)
         saved = json.loads((self.out / "regulations" / "7.json").read_text())
         self.assertEqual(saved["files"][0]["pages"][2]["status"], "failed")
-        with patch.object(pipeline, "RASTER_THRESHOLD", 0.9):
+        with patch.object(judge_page, "RASTER_THRESHOLD", 0.9):
             summary = self.reroute()
         self.assertEqual((summary["updated_regulations"], summary["preserved_vlm_pages"]), (1, 1))
         pages = json.loads((self.out / "regulations" / "7.json").read_text())["files"][0]["pages"]
@@ -317,7 +326,7 @@ class TieredPipelineTests(unittest.TestCase):
     def test_reroute_leaves_a_native_page_that_has_no_scan_and_counts_it(self):
         file, _ = self.convert([NATIVE], [0.0], {})
         self.record(file)
-        with patch.object(pipeline, "RASTER_THRESHOLD", 0.0):
+        with patch.object(judge_page, "RASTER_THRESHOLD", 0.0):
             summary = self.reroute()
         self.assertEqual((summary["updated_regulations"], summary["needs_ocr_pages"]), (0, 1))
         self.assertEqual(self.saved_page(1)["tier"], 1)

@@ -13,11 +13,13 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr.convert import summarize
+from idn_dharmasastra_archive.ocr.judge.page import native_page, reroute_file
+from idn_dharmasastra_archive.ocr.structure.view import set_view
 from idn_dharmasastra_archive.ocr import archive_run as archive
 from idn_dharmasastra_archive.ocr import colab_run as colab
 from idn_dharmasastra_archive.ocr.read import page_facts
 from idn_dharmasastra_archive.ocr import records_pass as rp
-from idn_dharmasastra_archive.ocr import tiered
 from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import second_reader
 from idn_dharmasastra_archive.ocr.record import VLM
@@ -71,7 +73,7 @@ def facts(**changes):
 def make_record(bpk_id, pages, file_id=None, with_facts=True):
     file_id = file_id or f"pp_{bpk_id}_2001"
     for page in pages:
-        tiered.set_view(file_id, page)
+        set_view(file_id, page)
         if with_facts:
             page[page_facts.KEY] = facts()
     file = {"id": file_id, "bpk_id": bpk_id, "format": "pdf", "sha256": "a" * 64, "part": 1, "inner": None,
@@ -80,7 +82,7 @@ def make_record(bpk_id, pages, file_id=None, with_facts=True):
             "outline": attach_legal_structure(pages), "table_links": attach_tables(pages)}
     record = {"schema_version": 2, "pipeline_version": 1, "bpk_id": bpk_id,
               "engine": {"indra": "indra-ocr 1.3.1", "variant": "tiny", "dpi": 300}, "files": [file]}
-    tiered.summarize(record)
+    summarize(record)
     return record
 
 
@@ -214,7 +216,7 @@ class PlanTests(Setup):
         work = rp.plan_record(record, set(), set())
         self.assertEqual(work["pp_1_2001"]["indra"], [2])
         self.assertEqual(work["pp_1_2001"]["facts"], [])
-        stats = tiered.reroute_file(copy.deepcopy(record["files"][0]), load_packaged_router())
+        stats = reroute_file(copy.deepcopy(record["files"][0]), load_packaged_router())
         self.assertEqual(stats["needs_ocr_pages"], 1)
 
     def test_ruled_tables_only_where_the_saved_reading_has_a_table_block_and_the_reader_has_not_looked(self):
@@ -235,8 +237,8 @@ class PlanTests(Setup):
     def test_a_page_whose_text_layer_leaves_the_body_unread_needs_indra_even_if_the_layer_looks_clean(self):
         record = make_record(1, [native(1), native(2)])
         record["files"][0]["pages"][1][page_facts.KEY] = facts(ink_layer=0.5)
-        self.assertIsNone(tiered.native_page(record["files"][0]["pages"][1], 2001))
-        self.assertIsNotNone(tiered.native_page(record["files"][0]["pages"][0], 2001))
+        self.assertIsNone(native_page(record["files"][0]["pages"][1], 2001))
+        self.assertIsNotNone(native_page(record["files"][0]["pages"][0], 2001))
         work = rp.plan_record(record, set(), set())["pp_1_2001"]
         self.assertEqual(work["indra"], [2])
         self.assertEqual(work["facts"], [2])  # the old ink map describes the text layer alone
@@ -375,7 +377,7 @@ class RunTests(Setup):
         self.assertEqual(set(after["files"][0]["pages"][2]["candidates"]), {"poppler", "indra_tiny", rp.RULED})
         self.assertEqual(self.read("pp", 2), self.quiet)
         self.assertEqual(after["tier_summary"]["pages"], 4)
-        stats = tiered.reroute_file(after["files"][0], load_packaged_router())
+        stats = reroute_file(after["files"][0], load_packaged_router())
         self.assertEqual(stats["needs_ocr_pages"], 0)
 
     def test_a_regulation_with_nothing_to_do_fetches_nothing(self):
@@ -481,7 +483,7 @@ class RunTests(Setup):
         self.assertIn(pages[1]["tier"], (2, 3))
         self.assertEqual(pages[1]["selected_engine"], "indra_tiny")
         # a later reroute keeps it: the facts keep the flag, so the Poppler reading is not taken back
-        stats = tiered.reroute_file(self.read("flag", 8)["files"][0], load_packaged_router())
+        stats = reroute_file(self.read("flag", 8)["files"][0], load_packaged_router())
         self.assertEqual(stats["engine_changes"], 0)
 
     def test_a_missing_pdf_is_logged_retried_and_never_touches_the_record(self):

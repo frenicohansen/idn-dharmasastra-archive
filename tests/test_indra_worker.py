@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import tiered
+from idn_dharmasastra_archive.ocr.read import indra
 from idn_dharmasastra_archive.ocr.read.indra_worker import IndraPool, WorkerError, read_page
 
 # A stand-in that speaks the worker protocol without Indra. MODE picks its behavior.
@@ -177,9 +177,9 @@ class RunIndraTests(unittest.TestCase):
     def run_with(self, pool, cold=None):
         self.args.indra_pool = pool
         cold = cold or ({}, [])
-        with patch.object(tiered, "render_page", side_effect=lambda path, number, temp, png: temp / f"p{number}.ppm"), \
-                patch.object(tiered, "run_indra_cli", return_value=cold) as cli:
-            return tiered.run_indra(Path("x.pdf"), [1, 2], self.args), cli
+        with patch.object(indra, "render_page", side_effect=lambda path, number, temp, png: temp / f"p{number}.ppm"), \
+                patch.object(indra, "run_indra_cli", return_value=cold) as cli:
+            return indra.run_indra(Path("x.pdf"), [1, 2], self.args), cli
 
     def test_without_a_pool_the_cli_reads_every_page(self):
         (readings, errors), cli = self.run_with(None, ({1: "cli"}, ["cold"]))

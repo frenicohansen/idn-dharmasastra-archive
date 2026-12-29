@@ -41,8 +41,6 @@ STAGE_IMPORTS = {
 STAGE_EXCEPTIONS = {
     ("dataset_text", "judge.native"),
     ("dataset_text", "judge.page"),
-    ("dataset_text", "tiered"),
-    ("export", "tiered"),
     ("read.ruled_tables", "structure.tables"),
 }
 

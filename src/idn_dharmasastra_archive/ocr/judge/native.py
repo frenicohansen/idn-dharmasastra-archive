@@ -18,6 +18,7 @@ from statistics import mean, pstdev
 from .ocr_router import (CharNGramLM, LinearRouter, Router, TreeEnsembleRouter, fraction, load_router,
                          normalized_chars, percentile)
 
+RASTER_THRESHOLD = 0.72
 REPLACEMENT = "\ufffd"
 MIN_LINE_CHARS = 8
 SHORT_PIECE = 3
@@ -144,3 +145,8 @@ def assess_native_page(text: str, *, lm: CharNGramLM, router: Router, year: int 
     return {"router": "ml_native", "route": "retry_contrast" if flagged else "accept_native",
             "score": round(probability, 5), "threshold": router.threshold,
             "reasons": ["ml_native_flagged"] if flagged else []}
+
+
+def native_quality(text: str, year: int, raster: float) -> dict:
+    lm, router = load_packaged_native()
+    return assess_native_page(text, lm=lm, router=router, year=year, raster=raster)

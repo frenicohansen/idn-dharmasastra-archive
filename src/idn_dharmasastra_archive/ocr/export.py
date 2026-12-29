@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .judge.page import drawn_visual
 from .structure.tables import AMOUNT
-from .tiered import annotate
+from .structure.view import annotate
 
 FURNITURE = {"Page-Header", "Page-Footer"}
 VISUAL = ("picture", "figure", "chart", "diagram", "image")

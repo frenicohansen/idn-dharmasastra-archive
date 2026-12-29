@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import tiered
+from idn_dharmasastra_archive.ocr.structure.view import set_view
 from idn_dharmasastra_archive.ocr.read import guided_reading as gr
 from idn_dharmasastra_archive.ocr.read import indra_worker as iw
 
@@ -163,10 +163,10 @@ class PurePythonHelpersTests(unittest.TestCase):
                                   "blocks": [{"label": "Text", "text": "Daerah"}], "model_sha256": "a" * 64, "edits": []},
             },
         }
-        tiered.set_view("f_1_2000", page)
+        set_view("f_1_2000", page)
         self.assertEqual(page["markdown"], "Dacrah")
         page["selected_engine"] = "indra_tiny_lm"
-        tiered.set_view("f_1_2000", page)
+        set_view("f_1_2000", page)
         self.assertEqual(page["markdown"], "Daerah")
 
 

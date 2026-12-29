@@ -12,379 +12,25 @@ automatic check objected, not that a person verified the text.
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
-import tempfile
-import zipfile
 from collections import Counter
-from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import yaml
 
-from .judge.native import assess_native_page, load_packaged_native
-from .judge.ocr_router import DualCharLM, Router, assess_ocr_page, furniture_line_indices, load_packaged_router
-from .judge.page import image_body
-from .judge.vlm_guard import check_page
-from .read import guided_reading, indra_worker, office
-from .read.indra import invalid_page, read_pages
-from .read.indra_worker import GUIDED_ENGINE, IndraPool, WorkerError
-from .read.poppler import POPPLER_TOOLS, capture, pdf_page_count, poppler_pages, raster_coverage
-from .record import (DPI, INDRA_VERSION, OFFICE_FORMATS, VLM, conversion_header, iter_records, matching_record,
-                     reusable, reusable_file, write_record, year_of)
-from .sources import select_mappings, source_file
-from .state import StateStore
-from .structure.outline import (ANNEX, ARTICLE, CHAPTER, EXPLANATION, PARAGRAPH, PART,
-                                attach_legal_structure, mark_possible_missed_headings, possible_unmapped_annex)
-from .structure.reading_order import restore_order
-from .structure.tables import attach_tables, parse_table
-
-RASTER_THRESHOLD = 0.72
-HEADINGS = (ARTICLE, CHAPTER, PART, PARAGRAPH, EXPLANATION)
-VLM_TABLE = re.compile(r"(?is)<table\b.*?</table>")
-
-
-def is_heading(line: str) -> bool:
-    return bool(any(pattern.fullmatch(line) for pattern in HEADINGS)
-                or ANNEX.match(line) and (len(line) <= 40 or line.startswith("LAMPIRAN")))
-
-
-def text_blocks(text: str) -> list[dict]:
-    """Split plain page text into paragraphs, with legal headings as their own blocks."""
-    blocks, lines = [], []
-
-    def flush(label="Text"):
-        if lines:
-            blocks.append({"label": label, "text": "\n".join(lines)})
-            lines.clear()
-
-    for line in text.splitlines():
-        if not line.strip():
-            flush()
-        elif is_heading(line.strip()):
-            flush()
-            lines.append(line)
-            flush("Section-Header")
-        else:
-            lines.append(line)
-    flush()
-    return blocks
-
-
-def vlm_blocks(raw: str) -> list[dict]:
-    """Turn VLM Markdown/HTML into blocks. Markup is dropped, printed words are not."""
-    def prose(text):
-        text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
-        text = re.sub(r"</?(?:strong|b|em|i|u|small|sub|sup)\b[^>]*>", "", text)
-        text = re.sub(r"\$\\boxed\{((?:[^{}]|\{[^{}]*\})*)\}\$", r"\1", text)
-        text = re.sub(r"\\text\{([^{}]*)\}", r"\1", text)
-        text = re.sub(r"</?(?:div|span|p|br|center)\b[^>]*>", "\n", text)
-        text = re.sub(r"(?m)^[ \t]*(?:#{1,6}|>)[ \t]+|^[ \t]*-{3,}[ \t]*$|\*\*", "", text)
-        return text_blocks(text)
-
-    blocks, end = [], 0
-    for match in VLM_TABLE.finditer(raw):
-        blocks += prose(raw[end:match.start()])
-        try:
-            table = parse_table(match[0])
-            text = "\n".join(" | ".join(cell["text"] for cell in row) for row in table["rows"])
-            blocks.append({"label": "Table", "text": text, "table": table})
-        except ValueError:
-            blocks.append({"label": "Table", "text": match[0], "table_warning": "unparsed_vlm_table"})
-        end = match.end()
-    return blocks + prose(raw[end:])
-
-
-def cpu_text(reading: dict) -> str:
-    return "\n".join(line["text"] for line in reading["lines"])
-
-
-def set_view(file_id: str, page: dict) -> None:
-    """Build markdown, lines and blocks from the selected candidate, without touching it.
-
-    Indra's order of split printed lines is repaired here, so the raw reading keeps what the engine said.
-    """
-    candidate = page["candidates"].get(page["selected_engine"])
-    if candidate is None:
-        page.update(markdown="", lines=[], blocks=[])
-        return
-    if page["selected_engine"] in ("indra_tiny", GUIDED_ENGINE):
-        reading = restore_order(candidate)
-        page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
-                    blocks=copy.deepcopy(reading["blocks"]))
-    elif page["selected_engine"] in office.ENGINES:
-        page.update(markdown=candidate["text"], lines=[], blocks=copy.deepcopy(candidate["blocks"]))
-        for block in page["blocks"]:
-            if block["label"] == "Text" and is_heading(block["text"].strip()):
-                block["label"] = "Section-Header"
-    else:
-        build = vlm_blocks if page["selected_engine"] == VLM else text_blocks
-        page.update(markdown=candidate["text"], lines=[], blocks=build(candidate["text"]))
-    page["blocks"] = [{**block, "id": f"{file_id}:p{page['page']}:b{number}"}
-                      for number, block in enumerate(page["blocks"], 1)]
-
-
-def annotate(file: dict, *, model=None, amends: bool | None = None, in_outline: bool = True) -> None:
-    """Rebuild reading views, outline and table links from the candidates.
-
-    A ``model`` lists the lines it proposes on their pages; with ``in_outline`` they are also outline nodes.
-    """
-    for page in file["pages"]:
-        set_view(file["id"], page)
-        page.pop("possible_missed_headings", None)   # a view of the last run, never part of a stored record
-    if model is not None:
-        mark_possible_missed_headings(file["pages"], model, amends)
-    file["outline"] = attach_legal_structure(file["pages"], model=model if in_outline else None, amends=amends)
-    file["table_links"] = attach_tables(file["pages"])
-
-
-def summarize(record: dict) -> None:
-    pages = [page for file in record["files"] for page in file["pages"]]
-    tiers = Counter()
-    for page in pages:
-        if page["status"] == "failed":
-            tiers["failed"] += 1
-        elif page["tier"] == 3:
-            tiers["tier3_merged" if VLM in page["candidates"] else "tier3_queued"] += 1
-        else:
-            tiers[f"tier{page['tier']}"] += 1
-    record["tier_summary"] = {
-        "pages": len(pages),
-        **{key: tiers[key] for key in ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")},
-        "engines": dict(Counter(page["selected_engine"] for page in pages if page["selected_engine"])),
-        "statuses": dict(Counter(page["status"] for page in pages)),
-        "vlm_guard": dict(Counter(page["vlm_guard"]["status"] for page in pages if "vlm_guard" in page)),
-    }
-    statuses = {page["status"] for page in pages}
-    if any(file["status"] != "processed" for file in record["files"]) or "failed" in statuses:
-        record["status"] = "incomplete"
-    else:
-        record["status"] = next((status for status in ("tier3_queued", "needs_review")
-                                 if status in statuses), "auto_accepted")
-    record["review_flags"] = possible_unmapped_annex(record["files"])
-
-
-def render_page(path: Path, number: int, temp: Path, png: bool) -> Path:
-    """Render one page at 300 DPI. Raw PPM skips PNG compression, which costs 5 s a page."""
-    stem = temp / f"p{number:05}"
-    capture(["pdftoppm", "-f", str(number), "-l", str(number), "-r", str(DPI), "-singlefile",
-             *(["-png"] if png else []), str(path.resolve()), str(stem)], timeout=120)
-    return stem.with_suffix(".png" if png else ".ppm")
-
-
-def read_warm(pool: IndraPool, path: Path, number: int,
-              edits_out: dict[int, list] | None = None) -> tuple[dict[int, dict], list[str]]:
-    """Render one page and have a warm worker read it. Disk use stays at one page per thread."""
-    with tempfile.TemporaryDirectory() as temp:
-        return pool.read({number: render_page(path, number, Path(temp), png=False)}, edits_out=edits_out)
-
-
-def run_indra(path: Path, numbers: list[int], args: argparse.Namespace,
-              edits_out: dict[int, list] | None = None) -> tuple[dict[int, dict], list[str]]:
-    """OCR only the given pages, so Tier 1 pages never reach Indra.
-
-    Pages go to the warm workers concurrently, so one page renders while others are read.
-    Pages the workers cannot take go to one cold ``indra-ocr`` process.
-    """
-    readings, errors, cold = {}, [], list(numbers)
-    pool = args.indra_pool
-    if pool is not None and pool.usable:
-        per_page = {number: {} for number in numbers}
-        with ThreadPoolExecutor(pool.size) as executor:
-            futures = {number: executor.submit(read_warm, pool, path, number, per_page[number] if edits_out is not None else None)
-                       for number in numbers}
-        cold = []
-        for number, future in futures.items():
-            try:
-                raw, problems = future.result()
-            except WorkerError as exc:
-                if not cold:
-                    print(f"{path.name}: warm Indra worker failed ({exc}); using the Indra CLI", file=sys.stderr)
-                cold.append(number)
-                continue
-            errors.extend(problems)
-            for reading_number, reading in raw.items():
-                problem = invalid_page(reading)
-                if problem:
-                    errors.append(f"Indra page {reading_number} {problem}")
-                else:
-                    readings[reading_number] = reading
-            if edits_out is not None:
-                edits_out.update(per_page[number])
-    if cold:
-        readings_cold, problems = run_indra_cli(path, cold, args)
-        readings.update(readings_cold)
-        errors.extend(problems)
-    return readings, errors
-
-
-def run_indra_cli(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple[dict[int, dict], list[str]]:
-    """Cold path: render PNGs with pdftoppm and read them with one ``indra-ocr`` process."""
-    readings, errors = {}, []
-    with tempfile.TemporaryDirectory() as temp:
-        temp = Path(temp)
-        images = [str(render_page(path, number, temp, png=True)) for number in numbers]
-        try:
-            capture([*args.indra_command, "--format", "json", "--keep-furniture", "--variant", "tiny",
-                     "--cores", str(args.cores), "--out", str(temp / "out"), *images], timeout=args.timeout)
-        except (ValueError, subprocess.SubprocessError) as exc:
-            errors.append(str(exc))
-        for number in numbers:
-            try:
-                pages, diagnostics = read_pages(temp / "out" / f"p{number:05}.jsonl", 1)
-            except OSError as exc:
-                errors.append(f"page {number}: {exc}")
-                continue
-            errors.extend(diagnostics)
-            if 0 in pages and pages[0].get("source") != "error":
-                readings[number] = {key: pages[0][key] for key in ("markdown", "lines", "blocks")}
-    return readings, errors
-
-
-def ocr_furniture(pages: list[dict], model: tuple[DualCharLM, Router]) -> dict[int, set[int]]:
-    scanned = [page for page in pages if "indra_tiny" in page["candidates"]]
-    return {page["page"]: lines for page, lines in zip(scanned, furniture_line_indices(scanned), strict=True)}
-
-
-def native_quality(text: str, year: int, raster: float) -> dict:
-    lm, router = load_packaged_native()
-    return assess_native_page(text, lm=lm, router=router, year=year, raster=raster)
-
-
-def route_ocr(page: dict, year: int, model: tuple[DualCharLM, Router], furniture: dict[int, set[int]]) -> None:
-    lm, router = model
-    quality = assess_ocr_page(page, lm=lm, router=router, furniture_lines=furniture[page["page"]], year=year)
-    queued = quality["route"] != "accept_local_ocr"
-    page.update(tier=3 if queued else 2, selected_engine="indra_tiny", quality=quality,
-                status="tier3_queued" if queued else "auto_accepted")
-
-
-def route_file(file: dict, path: Path, year: int, args: argparse.Namespace,
-               model: tuple[DualCharLM, Router]) -> None:
-    count = pdf_page_count(path)
-    native = poppler_pages(path, count)
-    rasters = raster_coverage(path, count)
-    pages, ocr = [], []
-    for number, text in enumerate(native, 1):
-        page = {
-            "page": number, "source_url": f"{file['archive_url']}#page={number}",
-            "raster_axis_coverage": round(rasters[number], 3),
-            "candidates": {"poppler": {"text": text}},
-        }
-        quality = native_quality(text, year, page["raster_axis_coverage"])
-        if rasters[number] < RASTER_THRESHOLD and quality["route"] == "accept_native":
-            page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
-        else:
-            ocr.append(number)
-        pages.append(page)
-    lm_sha256 = getattr(args, "lm_sha256", None) if getattr(args, "lm_model", None) is not None else None
-    edits: dict[int, list] = {}
-    readings, errors = run_indra(path, ocr, args, edits if lm_sha256 else None) if ocr else ({}, [])
-    for number, reading in readings.items():
-        pages[number - 1]["candidates"]["indra_tiny"] = reading
-    if lm_sha256:
-        errors += guided_reading.attach(pages, edits, lm_sha256, file.get("id"), file.get("bpk_detail_url"))
-    furniture = ocr_furniture(pages, model)
-    for page in pages:
-        if page["page"] in ocr:
-            if "indra_tiny" not in page["candidates"]:
-                page.update(tier=2, selected_engine=None, status="failed", quality=None)
-                continue
-            route_ocr(page, year, model, furniture)
-    file.update(page_count=count, pages=pages, status="processed")
-    if errors:
-        file["errors"] = errors
-
-
-def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
-                 model: tuple[DualCharLM, Router]) -> dict:
-    file = {**entry, "page_count": None, "pages": [], "outline": [], "table_links": []}
-    if entry["format"] != "pdf" and entry["format"] not in OFFICE_FORMATS:
-        return {**file, "status": "unsupported"}
-    try:
-        path = source_file(entry, args.local_dir, args.out / ".source-cache", args.fetch)
-        if entry["format"] == "pdf":
-            route_file(file, path, year, args, model)
-        else:
-            file.update(pages=[office.read_document(path, entry)], status="processed")
-    except FileNotFoundError as exc:
-        return {**file, "status": "missing", "error": str(exc)}
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        return {**file, "status": "failed", "error": str(exc)}
-    annotate(file)
-    return file
-
-
-def queue_entry(bpk_id: int, file: dict, page: dict) -> dict:
-    """The Tier 3 queue entry of one queued page."""
-    return {
-        "page_key": f"{file['id']}:p{page['page']}", "bpk_id": bpk_id,
-        "file_id": file["id"], "sha256": file["sha256"], "archive_url": file["archive_url"],
-        "page": page["page"], "year": year_of(file["id"]), "route": page["quality"]["route"],
-        "reasons": page["quality"]["reasons"],
-    }
-
-
-def queue_entries(records: Iterable[dict]) -> list[dict]:
-    """Queued pages, hard pages first, taking regulations in turn so a cap stays diverse."""
-    entries = []
-    for record in records:
-        turn = Counter()
-        for file in record["files"]:
-            for page in file["pages"]:
-                if page["status"] != "tier3_queued":
-                    continue
-                entry = queue_entry(record["bpk_id"], file, page)
-                route = entry["route"]
-                entries.append(((route != "escalate_hard_page", turn[route], record["bpk_id"]), entry))
-                turn[route] += 1
-    return [entry for _, entry in sorted(entries, key=lambda item: item[0])]
-
-
-def export_bundle(target: Path, queue: list[dict], args: argparse.Namespace) -> int:
-    chosen = queue[:args.max_tier3_bundle_pages]
-    with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(target, "w") as bundle:
-        def render(entry: dict) -> Path:
-            path = source_file({"id": entry["file_id"], "format": "pdf", "sha256": entry["sha256"],
-                                "archive_url": entry["archive_url"]},
-                               args.local_dir, args.out / ".source-cache", args.fetch)
-            stem = Path(temp) / f"{entry['file_id']}_p{entry['page']}"
-            capture(["pdftoppm", "-f", str(entry["page"]), "-l", str(entry["page"]), "-r", str(DPI),
-                     "-singlefile", "-png", str(path.resolve()), str(stem)], timeout=120)
-            return stem.with_suffix(".png")
-
-        listing = []
-        with ThreadPoolExecutor(args.workers) as pool:
-            for entry, image in zip(chosen, pool.map(render, chosen)):
-                name = f"pages/{image.stem}.png"
-                bundle.write(image, name)
-                image.unlink()
-                listing.append({**entry, "image": name})
-        bundle.writestr("tier3_queue.json", json.dumps(listing, ensure_ascii=False, indent=2))
-    return len(chosen)
-
-
-def write_queue(out: Path, store: StateStore | None = None) -> list[dict]:
-    """Write ``tier3_queue.json`` from the ledger, which is built from the records on first use."""
-    own = store is None
-    store = store or StateStore(out)
-    try:
-        store.ensure_bootstrapped()
-        queue = store.queued_entries()
-    finally:
-        if own:
-            store.close()
-    target = out / "tier3_queue.json"
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=out, prefix=".tier3_queue.", delete=False) as temp:
-        temp.write(json.dumps(queue, ensure_ascii=False, indent=2) + "\n")
-    Path(temp.name).replace(target)
-    return queue
+from .convert import convert_group, merge_record, reroute_record
+from .judge.ocr_router import load_packaged_router
+from .read import indra_worker
+from .read.indra_worker import IndraPool
+from .read.poppler import POPPLER_TOOLS, capture
+from .record import INDRA_VERSION, VLM, conversion_header, iter_records, reusable, write_record
+from .sources import select_mappings
+from .state import StateStore, export_bundle, write_queue
 
 
 def reuse(store: StateStore, header: dict, entries: list[dict], path: Path) -> tuple[str, dict] | None:
@@ -397,25 +43,6 @@ def reuse(store: StateStore, header: dict, entries: list[dict], path: Path) -> t
         return None
     store.upsert_regulation(record)
     return record["status"], record["tier_summary"]
-
-
-def convert_group(header: dict, entries: list[dict], args: argparse.Namespace,
-                  model: tuple[DualCharLM, Router]) -> tuple[Path, dict]:
-    """Convert one regulation and write its record. Returns the path and the record."""
-    path = args.out / "regulations" / f"{header['bpk_id']}.json"
-    earlier = matching_record(path, header) if getattr(args, "resume", False) else None
-    saved = {file["id"]: file for file in earlier["files"]
-             if isinstance(file, dict) and isinstance(file.get("id"), str)} if earlier else {}
-    files = []
-    for entry in entries:
-        file = saved.get(entry["id"])
-        if not reusable_file(file, entry):
-            file = convert_file(entry, year_of(entry["id"]), args, model=model)
-        files.append(file)
-    record = {**header, "files": files}
-    summarize(record)
-    write_record(path, record)
-    return path, record
 
 
 def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
@@ -497,15 +124,6 @@ def local(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     return int(incomplete)
 
 
-def merge_page(page: dict, text: str, token_cap_reached: bool, loop_stopped: bool = False) -> None:
-    guard = check_page(text, cpu_text(page["candidates"]["indra_tiny"]), token_cap_reached=token_cap_reached,
-                       loop_stopped=loop_stopped)
-    page["candidates"][VLM] = {"text": text, "token_cap_reached": token_cap_reached, "loop_stopped": loop_stopped}
-    page["vlm_guard"] = guard
-    page["selected_engine"] = "indra_tiny" if guard["status"] == "reject_fallback_to_ocr" else VLM
-    page["status"] = "auto_accepted" if guard["status"] == "agree" else "needs_review"
-
-
 def merge_records(out: Path, store: StateStore, predictions: dict[str, str], capped: set[str],
                   done: set[int], looped: frozenset[str] = frozenset()) -> int:
     """Merge into the regulations the ledger names, skipping ones already handled."""
@@ -513,17 +131,7 @@ def merge_records(out: Path, store: StateStore, predictions: dict[str, str], cap
     for bpk_id in sorted(store.bpk_ids_for_page_keys(predictions) - done):
         path = out / "regulations" / f"{bpk_id}.json"
         record = json.loads(path.read_text(encoding="utf-8"))
-        for file in record["files"]:
-            hits = 0
-            for page in file["pages"]:
-                key = f"{file['id']}:p{page['page']}"
-                if page["tier"] == 3 and key in predictions:
-                    merge_page(page, predictions[key], key in capped, key in looped)
-                    hits += 1
-            if hits:
-                annotate(file)
-                merged += hits
-        summarize(record)
+        merged += merge_record(record, predictions, capped, looped)
         write_record(path, record)
         store.upsert_regulation(record)
         done.add(bpk_id)
@@ -545,61 +153,6 @@ def merge_vlm(out: Path, predictions: dict[str, str], capped: set[str],
     return merged
 
 
-def native_page(page: dict, year: int) -> dict | None:
-    """The quality of a page that Tier 1 accepts from its Poppler reading, or None.
-
-    A page whose PDF facts say the text layer leaves much of the ink unread is not accepted."""
-    candidates = page["candidates"]
-    if "poppler" in candidates and page["raster_axis_coverage"] < RASTER_THRESHOLD and not image_body(page):
-        quality = native_quality(candidates["poppler"]["text"], year, page["raster_axis_coverage"])
-        if quality["route"] == "accept_native":
-            return quality
-    return None
-
-
-def needs_indra(page: dict, year: int) -> bool:
-    """A page ``reroute`` counts as ``needs_ocr_pages``: no engine can take it until Indra has read it."""
-    candidates = page["candidates"]
-    return (page["status"] != "failed" and "indra_tiny" not in candidates and VLM not in candidates
-            and not any(engine in candidates for engine in office.ENGINES) and native_page(page, year) is None)
-
-
-def reroute_page(page: dict, year: int, model: tuple[DualCharLM, Router], furniture: dict[int, set[int]]) -> bool:
-    """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
-    quality = native_page(page, year)
-    if quality is not None:
-        page.update(tier=1, selected_engine="poppler", status="auto_accepted", quality=quality)
-        return True
-    if "indra_tiny" not in page["candidates"]:
-        return False
-    route_ocr(page, year, model, furniture)
-    return True
-
-
-def reroute_file(file: dict, model: tuple[DualCharLM, Router]) -> Counter:
-    """Re-route every page of one file in place. Merged VLM readings and failed pages stay as saved."""
-    year, stats = year_of(file["id"]), Counter()
-    furniture = ocr_furniture(file["pages"], model)
-    for page in file["pages"]:
-        if any(engine in page["candidates"] for engine in office.ENGINES):
-            continue
-        if page["status"] == "failed":
-            continue
-        if VLM in page["candidates"]:
-            stats["preserved_vlm_pages"] += 1
-        else:
-            keys = ("tier", "selected_engine", "status", "quality")
-            before = {key: page[key] for key in keys}
-            if not reroute_page(page, year, model, furniture):
-                stats["needs_ocr_pages"] += 1
-            was_queued, is_queued = before["status"] == "tier3_queued", page["status"] == "tier3_queued"
-            stats["engine_changes"] += before["selected_engine"] != page["selected_engine"]
-            stats["changed_pages"] += before != {key: page[key] for key in keys}
-            stats["dequeued_pages"] += was_queued and not is_queued
-            stats["newly_queued_pages"] += is_queued and not was_queued
-    return stats
-
-
 def reroute(out: Path, dry_run: bool = False) -> dict:
     """Re-assess every saved page without Poppler or Indra, so a router change shows in seconds.
 
@@ -616,19 +169,8 @@ def reroute(out: Path, dry_run: bool = False) -> dict:
         for record in iter_records(out):
             totals["regulations"] += 1
             before.update({key: record["tier_summary"][key] for key in tiers})
-            stats = Counter()
-            for file in record["files"]:
-                if file["status"] == "processed":
-                    file_stats = reroute_file(file, model)
-                    if file_stats["engine_changes"]:
-                        preserved = {i: copy.deepcopy(page) for i, page in enumerate(file["pages"])
-                                     if page["status"] == "failed" or VLM in page["candidates"]}
-                        annotate(file)
-                        for i, page in preserved.items():
-                            file["pages"][i] = page
-                    stats.update(file_stats)
+            stats = reroute_record(record, model)
             if stats["changed_pages"]:
-                summarize(record)
                 totals["updated_regulations"] += 1
                 if store:
                     write_record(out / "regulations" / f"{record['bpk_id']}.json", record)

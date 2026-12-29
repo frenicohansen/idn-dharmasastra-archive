@@ -1,8 +1,8 @@
 import copy
 import unittest
 
+from idn_dharmasastra_archive.ocr.structure.view import set_view
 from idn_dharmasastra_archive.ocr.structure.reading_order import restore_order
-from idn_dharmasastra_archive.ocr.tiered import set_view
 
 
 def reading(rows, label="List-Group", tables=()):

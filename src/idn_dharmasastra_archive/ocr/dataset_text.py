@@ -26,7 +26,7 @@ from .judge.page import image_body, image_body_remaining, unverified_image_body
 from .read.second_reader import disagreements
 from .record import base_jenis, jenis_of
 from .structure.heading_model import HeadingModel
-from .tiered import annotate
+from .structure.view import annotate
 
 NUMBER = r"(\d+\s?[a-z]?|[ivxlcdm]+)"
 REST = {"lampiran": rf"(?:\s+{NUMBER})?\s*[.:]?", "penjelasan": r"\s*[.:]?", "bab": rf"\s*{NUMBER}\s*\.?",

@@ -288,3 +288,16 @@ def assess_ocr_page(
         "threshold": router.threshold,
         "reasons": ["ml_router_flagged"] if flagged else [],
     }
+
+
+def ocr_furniture(pages: list[dict], model: tuple[DualCharLM, Router]) -> dict[int, set[int]]:
+    scanned = [page for page in pages if "indra_tiny" in page["candidates"]]
+    return {page["page"]: lines for page, lines in zip(scanned, furniture_line_indices(scanned), strict=True)}
+
+
+def route_ocr(page: dict, year: int, model: tuple[DualCharLM, Router], furniture: dict[int, set[int]]) -> None:
+    lm, router = model
+    quality = assess_ocr_page(page, lm=lm, router=router, furniture_lines=furniture[page["page"]], year=year)
+    queued = quality["route"] != "accept_local_ocr"
+    page.update(tier=3 if queued else 2, selected_engine="indra_tiny", quality=quality,
+                status="tier3_queued" if queued else "auto_accepted")

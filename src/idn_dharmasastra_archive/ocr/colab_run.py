@@ -39,8 +39,7 @@ from .archive_run import (
 )
 from .record import INDRA_VERSION, conversion_header
 from .sources import select_mappings
-from .state import StateStore
-from .tiered import write_queue
+from .state import StateStore, write_queue
 
 LANE_PREFIX = "ocr-archive-"
 MIN_UNITS = 170.0

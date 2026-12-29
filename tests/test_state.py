@@ -7,6 +7,10 @@ import unittest.mock
 from pathlib import Path
 from unittest.mock import patch
 
+from idn_dharmasastra_archive.ocr.convert import summarize
+from idn_dharmasastra_archive.ocr.state import queue_entries, write_queue
+from idn_dharmasastra_archive.ocr.structure.view import annotate
+from idn_dharmasastra_archive.ocr import convert as converter
 from idn_dharmasastra_archive.ocr import tiered as pipeline
 from idn_dharmasastra_archive.ocr.judge.ocr_router import LinearRouter
 from idn_dharmasastra_archive.ocr.record import VLM, base_jenis, write_record
@@ -33,13 +37,13 @@ def file(file_id, pages, bpk_id, status="processed"):
     value = {"id": file_id, "bpk_id": bpk_id, "format": "pdf", "sha256": "a" * 64, "part": 1, "inner": None,
             "archive_url": f"https://archive.org/download/item/{file_id}.pdf", "status": status, "page_count": len(pages),
             "pages": pages, "outline": [], "table_links": []}
-    pipeline.annotate(value)
+    annotate(value)
     return value
 
 
 def record(bpk_id, *files):
     value = {**HEADER, "bpk_id": bpk_id, "files": list(files)}
-    pipeline.summarize(value)
+    summarize(value)
     return value
 
 
@@ -85,13 +89,13 @@ class StateTests(unittest.TestCase):
 
     def test_a_legacy_json_directory_bootstraps_into_a_byte_identical_queue(self):
         records = self.corpus()
-        expected = json.dumps(pipeline.queue_entries(records), ensure_ascii=False, indent=2) + "\n"
+        expected = json.dumps(queue_entries(records), ensure_ascii=False, indent=2) + "\n"
         self.assertFalse((self.out / "state.sqlite").exists())
-        queue = pipeline.write_queue(self.out)
+        queue = write_queue(self.out)
         self.assertEqual((self.out / "tier3_queue.json").read_text(encoding="utf-8"), expected)
         self.assertEqual([item["page_key"] for item in queue][-2:],
                          ["perda-prov-b_2_2005:p5", "perda-prov-b_2_2005_1:p1"])
-        self.assertEqual(pipeline.write_queue(self.out), queue)
+        self.assertEqual(write_queue(self.out), queue)
 
     def test_resume_trusts_the_ledger_and_never_opens_the_record(self):
         value = self.corpus()[0]
@@ -140,8 +144,9 @@ class StateTests(unittest.TestCase):
 
         def run(*extra):
             pool = unittest.mock.MagicMock()
-            with patch.multiple(pipeline, select_mappings=lambda paths: groups, convert_file=convert,
+            with patch.multiple(pipeline, select_mappings=lambda paths: groups,
                                 capture=lambda *a, **k: "indra-ocr 1.3.1", IndraPool=pool), \
+                    patch.object(converter, "convert_file", convert), \
                     patch.object(pipeline.shutil, "which", return_value="/usr/bin/tool"), \
                     contextlib.redirect_stderr(io.StringIO()):
                 code = pipeline.main(["local", "x.yaml", "--out", str(self.out), "--workers", "1", *extra])
@@ -230,7 +235,7 @@ class StateTests(unittest.TestCase):
         self.assertEqual(names(jenis=["perda"], max_year=1999), ["perda-kab-a"])
         self.assertEqual(names(max_year=1985), ["perbup-kab-c"])
         self.assertEqual(store.queued_entries(jenis=["perda"], max_year=1999),
-                         [item for item in pipeline.queue_entries(self.corpus()) if item["file_id"].startswith("perda-kab-a")])
+                         [item for item in queue_entries(self.corpus()) if item["file_id"].startswith("perda-kab-a")])
 
     def test_bundle_filters_need_a_bundle_and_a_positive_year(self):
         with contextlib.redirect_stderr(io.StringIO()):
@@ -249,7 +254,7 @@ class StateTests(unittest.TestCase):
 
     def test_reroute_empties_the_queue_in_both_the_ledger_and_the_file_and_is_idempotent(self):
         self.corpus()
-        queued = len(pipeline.write_queue(self.out))
+        queued = len(write_queue(self.out))
         self.assertEqual(queued, 7)
         summary = self.reroute()
         self.assertEqual((summary["regulations"], summary["updated_regulations"], summary["dequeued_pages"],
@@ -301,7 +306,7 @@ class StateTests(unittest.TestCase):
             return json.loads(output.getvalue())
 
         with patch.object(pipeline, "load_packaged_router", return_value=(lm, model)) as load, \
-                patch.object(pipeline, "run_indra", side_effect=AssertionError("Indra called")):
+                patch.object(converter, "run_indra", side_effect=AssertionError("Indra called")):
             self.assertEqual(run()["newly_queued_pages"], 1)
             load.assert_called_once_with()
             path = self.out / "regulations" / "1.json"

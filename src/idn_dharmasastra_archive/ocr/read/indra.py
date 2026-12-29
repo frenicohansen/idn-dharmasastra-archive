@@ -1,9 +1,17 @@
-"""Indra: checks on the page records the reader returns."""
+"""Indra: reading pages with the warm workers or the command line, and checks on the page records it returns."""
 
 from __future__ import annotations
 
+import argparse
 import json
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from .indra_worker import IndraPool, WorkerError
+from .poppler import capture, render_page
 
 
 def invalid_page(page: dict) -> str | None:
@@ -56,3 +64,72 @@ def read_pages(path: Path, count: int) -> tuple[dict[int, dict], list[str]]:
                 continue
             pages[index] = page
     return pages, errors
+
+
+def read_warm(pool: IndraPool, path: Path, number: int,
+              edits_out: dict[int, list] | None = None) -> tuple[dict[int, dict], list[str]]:
+    """Render one page and have a warm worker read it. Disk use stays at one page per thread."""
+    with tempfile.TemporaryDirectory() as temp:
+        return pool.read({number: render_page(path, number, Path(temp), png=False)}, edits_out=edits_out)
+
+
+def run_indra(path: Path, numbers: list[int], args: argparse.Namespace,
+              edits_out: dict[int, list] | None = None) -> tuple[dict[int, dict], list[str]]:
+    """OCR only the given pages, so Tier 1 pages never reach Indra.
+
+    Pages go to the warm workers concurrently, so one page renders while others are read.
+    Pages the workers cannot take go to one cold ``indra-ocr`` process.
+    """
+    readings, errors, cold = {}, [], list(numbers)
+    pool = args.indra_pool
+    if pool is not None and pool.usable:
+        per_page = {number: {} for number in numbers}
+        with ThreadPoolExecutor(pool.size) as executor:
+            futures = {number: executor.submit(read_warm, pool, path, number, per_page[number] if edits_out is not None else None)
+                       for number in numbers}
+        cold = []
+        for number, future in futures.items():
+            try:
+                raw, problems = future.result()
+            except WorkerError as exc:
+                if not cold:
+                    print(f"{path.name}: warm Indra worker failed ({exc}); using the Indra CLI", file=sys.stderr)
+                cold.append(number)
+                continue
+            errors.extend(problems)
+            for reading_number, reading in raw.items():
+                problem = invalid_page(reading)
+                if problem:
+                    errors.append(f"Indra page {reading_number} {problem}")
+                else:
+                    readings[reading_number] = reading
+            if edits_out is not None:
+                edits_out.update(per_page[number])
+    if cold:
+        readings_cold, problems = run_indra_cli(path, cold, args)
+        readings.update(readings_cold)
+        errors.extend(problems)
+    return readings, errors
+
+
+def run_indra_cli(path: Path, numbers: list[int], args: argparse.Namespace) -> tuple[dict[int, dict], list[str]]:
+    """Cold path: render PNGs with pdftoppm and read them with one ``indra-ocr`` process."""
+    readings, errors = {}, []
+    with tempfile.TemporaryDirectory() as temp:
+        temp = Path(temp)
+        images = [str(render_page(path, number, temp, png=True)) for number in numbers]
+        try:
+            capture([*args.indra_command, "--format", "json", "--keep-furniture", "--variant", "tiny",
+                     "--cores", str(args.cores), "--out", str(temp / "out"), *images], timeout=args.timeout)
+        except (ValueError, subprocess.SubprocessError) as exc:
+            errors.append(str(exc))
+        for number in numbers:
+            try:
+                pages, diagnostics = read_pages(temp / "out" / f"p{number:05}.jsonl", 1)
+            except OSError as exc:
+                errors.append(f"page {number}: {exc}")
+                continue
+            errors.extend(diagnostics)
+            if 0 in pages and pages[0].get("source") != "error":
+                readings[number] = {key: pages[0][key] for key in ("markdown", "lines", "blocks")}
+    return readings, errors

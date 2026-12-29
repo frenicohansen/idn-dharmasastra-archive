@@ -8,14 +8,20 @@ steps leaves a record the ledger lacks, and ``check_reusable`` or ``sync_untrack
 
 from __future__ import annotations
 
+import argparse
 import json
 import sqlite3
+import tempfile
+import zipfile
 from collections import Counter
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .record import base_jenis, iter_records, jenis_of, reusable_file, year_of
+from .read.poppler import capture
+from .record import DPI, base_jenis, iter_records, jenis_of, reusable_file, year_of
+from .sources import source_file
 
 USER_VERSION = 1
 CHUNK = 500
@@ -143,7 +149,7 @@ class StateStore:
         return found
 
     def queued_entries(self, jenis: Iterable[str] | None = None, max_year: int | None = None) -> list[dict]:
-        """Queued pages, hard pages first, taking regulations in turn. Matches ``tiered.queue_entries``.
+        """Queued pages, hard pages first, taking regulations in turn. Matches ``queue_entries``.
 
         A filter keeps the order. ``rowid`` breaks ties in file and page order, as the stream did.
         """
@@ -189,3 +195,69 @@ class StateStore:
             "queue": {"total": sum(by_route.values()), "by_route": by_route,
                       "by_base_jenis": count(f"SELECT base_jenis, COUNT(*) {queued}")},
         }
+
+
+def queue_entry(bpk_id: int, file: dict, page: dict) -> dict:
+    """The Tier 3 queue entry of one queued page."""
+    return {
+        "page_key": f"{file['id']}:p{page['page']}", "bpk_id": bpk_id,
+        "file_id": file["id"], "sha256": file["sha256"], "archive_url": file["archive_url"],
+        "page": page["page"], "year": year_of(file["id"]), "route": page["quality"]["route"],
+        "reasons": page["quality"]["reasons"],
+    }
+
+
+def queue_entries(records: Iterable[dict]) -> list[dict]:
+    """Queued pages, hard pages first, taking regulations in turn so a cap stays diverse."""
+    entries = []
+    for record in records:
+        turn = Counter()
+        for file in record["files"]:
+            for page in file["pages"]:
+                if page["status"] != "tier3_queued":
+                    continue
+                entry = queue_entry(record["bpk_id"], file, page)
+                route = entry["route"]
+                entries.append(((route != "escalate_hard_page", turn[route], record["bpk_id"]), entry))
+                turn[route] += 1
+    return [entry for _, entry in sorted(entries, key=lambda item: item[0])]
+
+
+def write_queue(out: Path, store: StateStore | None = None) -> list[dict]:
+    """Write ``tier3_queue.json`` from the ledger, which is built from the records on first use."""
+    own = store is None
+    store = store or StateStore(out)
+    try:
+        store.ensure_bootstrapped()
+        queue = store.queued_entries()
+    finally:
+        if own:
+            store.close()
+    target = out / "tier3_queue.json"
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=out, prefix=".tier3_queue.", delete=False) as temp:
+        temp.write(json.dumps(queue, ensure_ascii=False, indent=2) + "\n")
+    Path(temp.name).replace(target)
+    return queue
+
+
+def export_bundle(target: Path, queue: list[dict], args: argparse.Namespace) -> int:
+    chosen = queue[:args.max_tier3_bundle_pages]
+    with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(target, "w") as bundle:
+        def render(entry: dict) -> Path:
+            path = source_file({"id": entry["file_id"], "format": "pdf", "sha256": entry["sha256"],
+                                "archive_url": entry["archive_url"]},
+                               args.local_dir, args.out / ".source-cache", args.fetch)
+            stem = Path(temp) / f"{entry['file_id']}_p{entry['page']}"
+            capture(["pdftoppm", "-f", str(entry["page"]), "-l", str(entry["page"]), "-r", str(DPI),
+                     "-singlefile", "-png", str(path.resolve()), str(stem)], timeout=120)
+            return stem.with_suffix(".png")
+
+        listing = []
+        with ThreadPoolExecutor(args.workers) as pool:
+            for entry, image in zip(chosen, pool.map(render, chosen)):
+                name = f"pages/{image.stem}.png"
+                bundle.write(image, name)
+                image.unlink()
+                listing.append({**entry, "image": name})
+        bundle.writestr("tier3_queue.json", json.dumps(listing, ensure_ascii=False, indent=2))
+    return len(chosen)

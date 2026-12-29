@@ -9,7 +9,12 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+from idn_dharmasastra_archive.ocr.convert import convert_file, convert_group, summarize
+from idn_dharmasastra_archive.ocr.judge.page import reroute_file
+from idn_dharmasastra_archive.ocr.structure.view import annotate, set_view
+from idn_dharmasastra_archive.ocr import convert as conversion
 from idn_dharmasastra_archive.ocr import export, search, tiered
+from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
 from idn_dharmasastra_archive.ocr.read import office
 from idn_dharmasastra_archive.ocr.read.office_odf import NS, read_flat_odf
 from idn_dharmasastra_archive.ocr.record import conversion_header, write_record
@@ -63,7 +68,7 @@ class OfficeTests(unittest.TestCase):
     def test_writer_numbering_table_and_pageless_citations_reach_search(self):
         with patch.object(office, "convert", return_value=WRITER):
             entry = self.make_rtf()
-            file = tiered.convert_file(entry, 1976, self.args, model=tiered.load_packaged_router())
+            file = convert_file(entry, 1976, self.args, model=load_packaged_router())
         page = file["pages"][0]
         self.assertIsNone(file["page_count"])
         self.assertIsNone(page["source_page"])
@@ -72,11 +77,11 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual([block["text"] for block in page["blocks"][:5]],
                          ["Pasal 1", "(3) Hak warga", "a. Daftar", "Ketentuan:", "(4) Surat lama"])
         self.assertEqual([item["label"] for item in file["outline"]], ["Pasal 1"])
-        self.assertEqual(tiered.reroute_file(file, tiered.load_packaged_router()), {})
+        self.assertEqual(reroute_file(file, load_packaged_router()), {})
         self.assertEqual(page["status"], "needs_review")
 
         record = {**conversion_header(42, "indra-ocr 1.3.1"), "files": [file]}
-        tiered.summarize(record)
+        summarize(record)
         write_record(self.root / "regulations" / "42.json", record)
         target = self.root / "export"
         export.export(self.root / "regulations", target)
@@ -206,11 +211,11 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(page["quality"]["fallback_reason"], "LibreOffice conversion timed out after 90 s")
         self.assertIn("Pasal 1", page["candidates"]["onlyoffice_x2t"]["text"])
         view = dict(page)
-        tiered.set_view("pp_18_1976", view)
+        set_view("pp_18_1976", view)
         self.assertEqual(view["markdown"], page["candidates"]["onlyoffice_x2t"]["text"])
         self.assertTrue(view["blocks"])
         before = json.loads(json.dumps(view))
-        tiered.reroute_file({"id": "pp_18_1976", "pages": [view]}, tiered.load_packaged_router())
+        reroute_file({"id": "pp_18_1976", "pages": [view]}, load_packaged_router())
         self.assertEqual(view, before)
 
     def test_libreoffice_is_not_replaced_when_it_works_and_spreadsheets_never_fall_back(self):
@@ -265,13 +270,13 @@ class OfficeTests(unittest.TestCase):
         pdf_page = {"page": 1, "tier": 1, "selected_engine": "poppler", "status": "auto_accepted", "quality": {},
                     "source_url": pdf["archive_url"] + "#page=1", "candidates": {"poppler": {"text": "PDF text"}}}
         saved_pdf = {**pdf, "status": "processed", "page_count": 1, "pages": [pdf_page]}
-        tiered.annotate(saved_pdf)
+        annotate(saved_pdf)
         saved_office = {
             **office_entry, "status": "unsupported", "page_count": None, "pages": [], "outline": [], "table_links": [],
         }
         header = conversion_header(42, "indra-ocr 1.3.1")
         old_record = {**header, "files": [saved_office, saved_pdf]}
-        tiered.summarize(old_record)
+        summarize(old_record)
         path = self.root / "regulations" / "42.json"
         write_record(path, old_record)
         store = StateStore(self.root)
@@ -282,8 +287,8 @@ class OfficeTests(unittest.TestCase):
         entries = [office_entry, pdf]
         self.assertIsNone(tiered.reuse(store, header, entries, path))
         with patch.object(office, "convert", return_value=WRITER) as converter, \
-                patch.object(tiered, "route_file", side_effect=AssertionError("PDF re-read")):
-            _, record = tiered.convert_group(header, entries, self.args, None)
+                patch.object(conversion, "route_file", side_effect=AssertionError("PDF re-read")):
+            _, record = convert_group(header, entries, self.args, None)
         converter.assert_called_once()
         self.assertEqual(record["files"][1], saved_pdf)
         store.upsert_regulation(record)

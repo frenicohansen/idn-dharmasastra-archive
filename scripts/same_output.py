@@ -169,7 +169,7 @@ def record_paths(indexed, tags, former, amended):
 
 
 def classify(record, audit, sought):
-    from idn_dharmasastra_archive.ocr import dataset_text, export, tiered
+    from idn_dharmasastra_archive.ocr import dataset_text, export
     from idn_dharmasastra_archive.ocr.judge.page import image_body
     from idn_dharmasastra_archive.ocr.structure.reading_order import restore_order
 
@@ -202,7 +202,7 @@ def classify(record, audit, sought):
             if VLM in raw:
                 tags.add("vlm_" + page["vlm_guard"]["status"])
                 tags.update(flag for flag in ("loop_stopped", "token_cap_reached") if raw[VLM].get(flag))
-                for block in tiered.vlm_blocks(raw[VLM]["text"]) if "<table" in raw[VLM]["text"] else ():
+                for block in ocr_attr("vlm_blocks", "structure.view", "tiered")(raw[VLM]["text"]) if "<table" in raw[VLM]["text"] else ():
                     if block.get("table"):
                         tags.add("parsed_vlm_table")
                     if block.get("table_warning") == "unparsed_vlm_table":
@@ -371,7 +371,7 @@ def published_tags(path):
 
 def describe(path, bpk_id, audit):
     from idn_dharmasastra_archive import facts
-    from idn_dharmasastra_archive.ocr import dataset, dataset_text, tiered
+    from idn_dharmasastra_archive.ocr import dataset, dataset_text
 
     record = load(path)
     tags, former, queued = classify(record, audit, TARGETS)
@@ -380,7 +380,7 @@ def describe(path, bpk_id, audit):
             if (route := (page.get("quality") or {}).get("route")) in ROUTES:
                 tags.add(f"route:{route}")
             if INDRA in page["candidates"] and "poppler" in page["candidates"]:
-                route = tiered.native_quality(page["candidates"]["poppler"]["text"], year_of_file(file["id"]),
+                route = ocr_attr("native_quality", "judge.native", "tiered")(page["candidates"]["poppler"]["text"], year_of_file(file["id"]),
                                               page["raster_axis_coverage"])["route"]
                 tags.add(f"native:{route}")
     if any("indra_tiny_lm" in page["candidates"] for file in record["files"] for page in file["pages"]):
@@ -482,11 +482,9 @@ def renumbered(record, bpk_id, file_id=None):
 
 
 def refreshed(record):
-    from idn_dharmasastra_archive.ocr import tiered
-
     for file in record["files"]:
-        tiered.annotate(file)
-    tiered.summarize(record)
+        ocr_attr("annotate", "structure.view", "tiered")(file)
+    ocr_attr("summarize", "convert", "tiered")(record)
     return record
 
 
@@ -517,11 +515,9 @@ def made_unparsed_vlm_table(record, bpk_id):
 
 def made_loop_stopped(record, bpk_id):
     """A VLM page whose read was cut by the runner's loop stop; the guard is run again as merge does."""
-    from idn_dharmasastra_archive.ocr import tiered
-
     record = renumbered(record, bpk_id)
     file, page = page_where(record, lambda page: VLM in page["candidates"])
-    tiered.merge_page(page, page["candidates"][VLM]["text"], False, True)
+    ocr_attr("merge_page", "convert", "tiered")(page, page["candidates"][VLM]["text"], False, True)
     return refreshed(record)
 
 
@@ -535,8 +531,6 @@ def made_second_engine(record, bpk_id):
 
 def made_vlm_text(record, bpk_id, mode):
     """A VLM page that fails the cross-check in one more way; the guard is run again as merge does."""
-    from idn_dharmasastra_archive.ocr import tiered
-
     record = renumbered(record, bpk_id)
     file, page = page_where(record, lambda page: VLM in page["candidates"] and len(page["candidates"][VLM]["text"]) > 400)
     text = page["candidates"][VLM]["text"]
@@ -547,7 +541,7 @@ def made_vlm_text(record, bpk_id, mode):
             "marker": "![image](a.png) ![image](b.png)", "figure": "![image](a.png) ![image](b.png)", "partial": text + "\n" + " ".join(text.split()[:12])}[mode]
     if mode == "figure":   # a page of pictures only: Indra read no word either, so only the markers are left to judge
         page["candidates"]["indra_tiny"]["lines"] = []
-    tiered.merge_page(page, text, False)
+    ocr_attr("merge_page", "convert", "tiered")(page, text, False)
     return refreshed(record)
 
 
@@ -790,7 +784,7 @@ def undo_apply(record, former, gpu):
 
 
 def applying(source, manifest):
-    apply_outcome = ocr_module("convert", "records_pass").apply_outcome
+    apply_outcome = ocr_attr("apply_outcome", "convert", "records_pass")
     model = ocr_module("judge.ocr_router", "router_ml").load_packaged_router()
     results = {}
     gpu = set(manifest["gpu_pages"])
