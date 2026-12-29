@@ -18,7 +18,7 @@ from .judge.digital_text import (apply_script_verdict, cross_source_quality, wan
                                  wants_script_gate_from_reading)
 from .judge.native import RASTER_THRESHOLD, native_quality
 from .judge.ocr_router import DualCharLM, Router, load_packaged_router, ocr_furniture, route_ocr
-from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file
+from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file, reroute_page
 from .judge.vlm_guard import check_page, selection
 from .read import guided_reading, office, orientation, page_facts, second_reader
 from .read.indra import invalid_page, run_indra
@@ -292,6 +292,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "orientation": extra.get("orientation"), "mixed": number in lists["mixed"],
                              "script": number in lists["script"], "guided": number in lists["guided"],
                              "indra_mc": float(extra.get("indra_mc", 0.0))}
+        if number in lists["script"]:
+            jobs[str(number)]["indra_text"] = extra.get("indra_text", "")
     return jobs
 
 
@@ -342,15 +344,19 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
         if got["facts"]:
             file[KEY] = {"poppler": got["poppler"], "dpi": page_facts.DPI}
             stats["facts_pages"] += len(got["facts"])
-        added = []
+        added, furniture = [], None
+        year = year_of(file["id"])
         for number, reading in got["indra"].items():
             page = pages[number]
             if INDRA not in page["candidates"]:
                 page["candidates"][INDRA] = reading
                 added.append(page)
         if added:
-            year, furniture = year_of(file["id"]), ocr_furniture(file["pages"], model)
+            furniture = ocr_furniture(file["pages"], model)
             for page in added:
+                if apply_script_verdict(page, image_body=image_body(page)):
+                    set_view(file["id"], page)
+                    continue
                 if (proved := cross_source_quality(page, image_body=image_body(page))) is not None:
                     page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=proved)
                 else:
@@ -395,17 +401,33 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
-        for number, gate in got.get("script_gate", {}).items():
-            pages[number]["script_gate"] = gate
-            stats["script_gate_pages"] += 1
+        gates, scripts = got.get("script_gate", {}), got.get("script", {})
         script_updated = []
-        for number, reading in got.get("script", {}).items():
+        for number in sorted(gates.keys() | scripts.keys()):
             page = pages[number]
-            if SCRIPT_READER not in page["candidates"]:
-                page["candidates"][SCRIPT_READER] = reading
-                apply_script_verdict(page, image_body=image_body(page))
-                set_view(file["id"], page)
-                script_updated.append(page)
+            candidates = page["candidates"]
+            previous = candidates.get(SCRIPT_READER)
+            gate, candidate = gates.get(number), scripts.get(number)
+            if (page.get("script_gate") or {}).get("revision") and not (gate or {}).get("revision"):
+                continue
+            if gate is not None:
+                page["script_gate"] = gate
+                stats["script_gate_pages"] += 1
+            if candidate is not None and (previous is None or (gate or {}).get("revision")):
+                if previous and previous.get("reader"):
+                    previous_reading = {key: value for key, value in previous.items() if key != "previous"}
+                    saved = previous_reading if previous_reading != candidate else previous.get("previous")
+                    if saved:
+                        candidate = {**candidate, "previous": saved}
+                candidates[SCRIPT_READER] = candidate
+            elif previous is None or gate is None:
+                continue
+            if not apply_script_verdict(page, image_body=image_body(page)) and previous is not None:
+                if furniture is None:
+                    furniture = ocr_furniture(file["pages"], model)
+                reroute_page(page, year, model, furniture)
+            set_view(file["id"], page)
+            script_updated.append(page)
         if script_updated:
             attach_tables(file["pages"])
             stats["script_pages"] += len(script_updated)
@@ -605,7 +627,9 @@ def read_chunk(task: dict) -> dict:
                     if run_script and task.get("script_models"):
                         try:
                             begun = cpu()
-                            cand, gate = script_engine(task["script_models"]).read_page(gray300, indra_mean_conf=mc)
+                            indra_text = cpu_text(result["indra"]) if "indra" in result else job.get("indra_text", "")
+                            cand, gate = script_engine(task["script_models"]).read_page(
+                                gray300, indra_mean_conf=mc, indra_text=indra_text)
                             result["script_gate"] = gate
                             if cand is not None:
                                 result["script"] = cand
@@ -613,7 +637,7 @@ def read_chunk(task: dict) -> dict:
                         except Exception as exc:
                             result["errors"].append(f"{task['file_id']} page {number}: script reading failed: "
                                                     f"{type(exc).__name__}: {exc}")
-                if "indra" in result and "script" not in result:
+                if "indra" in result and not (result.get("script_gate") or {}).get("routed"):
                     frame = np.ascontiguousarray(np.rot90(gray300, -turn["rotation"] // 90))
                     read_second(frame, reading["lines"])
                 if reading is not None and (job["saved"] is not None or has_table(reading)):

@@ -17,7 +17,7 @@ import unicodedata
 from collections import Counter
 
 from ..read import script_reader
-from ..record import INDRA, POPPLER, SCRIPT_READER
+from ..record import INDRA, POPPLER, SCRIPT_READER, reading_text
 from .ocr_router import DualCharLM
 
 RASTER_THRESHOLD = 0.72
@@ -229,7 +229,8 @@ def layer_matches_reading(
     return True, "accept_cross_source", metrics
 
 
-def cross_source_quality(page: dict, *, image_body: bool = False) -> dict | None:
+def cross_source_quality(page: dict, *, image_body: bool = False,
+                         engines: tuple[str, ...] = (INDRA, SCRIPT_READER)) -> dict | None:
     """Tier 1 quality verdict when an independent reading in ``page['candidates']`` proves the Poppler layer."""
     candidates = page.get("candidates") or {}
     poppler = candidates.get(POPPLER)
@@ -237,19 +238,15 @@ def cross_source_quality(page: dict, *, image_body: bool = False) -> dict | None
         return None
     raster = float(page.get("raster_axis_coverage") or 0.0)
     pop_text = poppler["text"]
-    for engine in (INDRA, SCRIPT_READER):
+    for engine in engines:
         reading = candidates.get(engine)
-        if not reading:
+        if not reading or (engine == SCRIPT_READER and not script_reader.has_script_letters(reading)):
             continue
         other_text = reading.get("markdown") or reading.get("text") or ""
         ok, _, metrics = layer_matches_reading(pop_text, other_text, raster=raster, image_body=image_body)
         if ok:
-            return {
-                "router": "cross_source",
-                "route": "accept_native",
-                "reasons": [],
-                "metrics": {"verified_by": engine, **metrics},
-            }
+            return {"router": "cross_source", "route": "accept_native", "reasons": [],
+                    "metrics": {"verified_by": engine, **metrics}}
     return None
 
 
@@ -283,25 +280,54 @@ def wants_script_gate_from_reading(
 def wants_script_gate(page: dict, lm: DualCharLM, *, needs_indra: bool = False) -> tuple[bool, float]:
     """Whether a stored page needs the visual script classifier during ``records-pass``."""
     candidates = page.get("candidates") or {}
-    if page.get("status") == "failed" or SCRIPT_READER in candidates:
+    if page.get("status") == "failed":
         return False, 0.0
-    if (page.get("script_gate") or {}).get("model_sha256") == script_reader.CLASSIFIER_SHA256:
-        return False, 0.0
+    gate = page.get("script_gate") or {}
+    if gate.get("model_sha256") == script_reader.CLASSIFIER_SHA256:
+        if gate.get("revision") == script_reader.GATE_REVISION or not gate.get("routed"):
+            return False, 0.0
+        if script_reader.is_readable(candidates.get(SCRIPT_READER)):
+            return False, 0.0
+        # The old summary omitted the runner-up scores and only kept the chosen reader.
+        # Retry an old rejected reading even if the Indra pre-gate would now skip it.
+        _, confidence = wants_script_gate_from_reading(candidates.get(INDRA), lm)
+        return True, confidence
+    if SCRIPT_READER in candidates:
+        _, confidence = wants_script_gate_from_reading(candidates.get(INDRA), lm)
+        return True, confidence
     if page.get("selected_engine") == POPPLER and not needs_indra:
         return False, 0.0
     poppler_text = (candidates.get(POPPLER) or {}).get("text") or ""
     return wants_script_gate_from_reading(candidates.get(INDRA), lm, poppler_text=poppler_text)
 
 
+def update_saved_script_gate(page: dict) -> None:
+    """Apply a Latin decision from already stored evidence when it is sufficient."""
+    gate = page.get("script_gate") or {}
+    candidate = (page.get("candidates") or {}).get(SCRIPT_READER)
+    if (gate.get("model_sha256") == script_reader.CLASSIFIER_SHA256
+            and "revision" not in gate and candidate and candidate.get("script") == "chinese"
+            and not script_reader.is_readable(candidate) and script_reader.can_recheck_latin(gate)
+            and script_reader.latin_agrees(candidate, reading_text(page, INDRA), cjk=True)):
+        page["script_gate"] = {**gate, "revision": script_reader.GATE_REVISION, "routed": None}
+
+
+def active_script_reading(page: dict) -> dict | None:
+    gate = page.get("script_gate") or {}
+    if gate.get("revision") == script_reader.GATE_REVISION and gate.get("routed") is None:
+        return None
+    return page["candidates"].get(SCRIPT_READER)
+
+
 def apply_script_verdict(page: dict, *, image_body: bool = False) -> bool:
     """Select the text layer if proved by ``script_reader``, else publish ``script_reader`` or mark unread.
 
-    Indra's reading stays under ``candidates`` and is never selected for a script-read page.
+    A Latin decision leaves selection to the normal router, with the probe kept as evidence.
     """
-    candidate = (page.get("candidates") or {}).get(SCRIPT_READER)
+    candidate = active_script_reading(page)
     if candidate is None:
         return False
-    if (proved := cross_source_quality(page, image_body=image_body)) is not None:
+    if (proved := cross_source_quality(page, image_body=image_body, engines=(SCRIPT_READER,))) is not None:
         page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=proved)
         return True
     metrics = {

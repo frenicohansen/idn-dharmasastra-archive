@@ -20,8 +20,12 @@ import hashlib
 import json
 import math
 import os
+import unicodedata
+from collections import Counter
 from importlib.resources import files
 from pathlib import Path
+
+from .unicode_scripts import letter_scripts
 
 DATA = files("idn_dharmasastra_archive.ocr").joinpath("data")
 
@@ -35,7 +39,18 @@ CLASSIFIER_SCRIPTS = (
     "Taml", "Thai", "Armn", "Ethi", "Geor", "Gujr", "Khmr", "Knda", "Mlym", "Mymr", "Telu",
 )
 CLASSIFIER_SIZE = 640
+GATE_REVISION = 1
 GATE_MIN_PROB = 0.45
+LATIN_RECHECK_MIN_PROB = 0.20
+LATIN_RECHECK_MAX_FOREIGN = 0.75
+LATIN_RECHECK_MIN_CONF = 0.70
+LATIN_RECHECK_MIN_SHARE = 0.85
+LATIN_RECHECK_MIN_AGREEMENT = 0.55
+CJK_READERS = ("chinese", "japanese_vertical")
+CJK_MIN_AGREEMENT = 0.35
+CJK_MIN_MATCHED_TRIGRAMS = 5
+CJK_MIN_BODY_CONF = 0.55
+GREEK_CYRILLIC_MIN_PROB = 0.18
 GATE_LOW_CONF_PROB = 0.35
 GATE_LOW_CONF_MAX_LATN = 0.25
 GATE_LOW_CONF_INDRA = 0.70
@@ -144,6 +159,9 @@ CODE_TO_SCRIPT = {
     "Jpan": "japanese_vertical",
 }
 
+SCRIPT_LETTERS = {script: (code,) for code, script in CODE_TO_SCRIPT.items()}
+SCRIPT_LETTERS["japanese_vertical"] = ("Hani", "Hira", "Kana")
+
 CLASSIFIER_MODEL = "page_script_id.onnx"
 CLASSIFIER_SHA256 = MODELS[CLASSIFIER_MODEL]["sha256"]
 DET_MODEL = "PP-OCRv5_mobile_det.onnx"
@@ -155,12 +173,53 @@ def min_conf_for(script: str | None) -> float:
 
 
 def is_readable(candidate: dict | None) -> bool:
-    """Whether a ``script_reader`` candidate clears its script's confidence floor."""
+    """Whether a reader saw mostly letters from its script and cleared its confidence floor."""
     if not isinstance(candidate, dict):
         return False
-    if not candidate.get("reader") or not (candidate.get("text") or "").strip():
+    script = candidate.get("script")
+    confidence = float(candidate.get("conf") or 0.0)
+    return bool(candidate.get("reader")) and confidence >= min_conf_for(script) and has_script_letters(candidate)
+
+
+def has_script_letters(candidate: dict) -> bool:
+    letters = letter_scripts(candidate.get("text") or "")
+    codes = SCRIPT_LETTERS.get(candidate.get("script"), ())
+    return sum(letters[code] for code in codes) * 2 > letters.total()
+
+
+def can_recheck_latin(gate: dict) -> bool:
+    script = gate.get("routed")
+    return script in CJK_READERS or (
+        script not in (None, "multi")
+        and gate.get("latn_prob", 0.0) >= LATIN_RECHECK_MIN_PROB
+        and gate.get("top_prob", 1.0) < LATIN_RECHECK_MAX_FOREIGN
+    )
+
+
+def latin_agrees(probe: dict, indra_text: str, *, cjk: bool = False) -> bool:
+    """An independent reader must corroborate Indra's letters to overrule the classifier."""
+    letters = letter_scripts(probe["text"])
+    if not letters["Latn"] or letters["Latn"] < LATIN_RECHECK_MIN_SHARE * letters.total():
         return False
-    return float(candidate.get("conf") or 0.0) >= min_conf_for(candidate.get("script"))
+
+    def trigrams(text):
+        text = "".join(char for char in unicodedata.normalize("NFKC", text).casefold() if char.isalpha())
+        return Counter(text[i:i + 3] for i in range(len(text) - 2))
+
+    probe_grams, indra_grams = trigrams(probe["text"]), trigrams(indra_text)
+    total = probe_grams.total() + indra_grams.total()
+    if not total:
+        return False
+    agreement = 2 * (probe_grams & indra_grams).total() / total
+    if (letters["Latn"] >= 20 and probe["conf"] >= LATIN_RECHECK_MIN_CONF
+            and agreement >= LATIN_RECHECK_MIN_AGREEMENT):
+        return True
+    # Sparse map labels can be well read even when the decorative marks around
+    # them make page confidence low. Require a confidently matching printed line.
+    return cjk and agreement >= CJK_MIN_AGREEMENT and any(
+        line["conf"] >= MIN_CONF and (trigrams(line["text"]) & indra_grams).total() >= CJK_MIN_MATCHED_TRIGRAMS
+        for line in probe.get("lines", ())
+    )
 
 
 def load_tesseract_lib() -> ctypes.CDLL:
@@ -541,19 +600,16 @@ class ScriptReaderSuite:
         self.ppocr = PPOCRScriptReader(self.models_dir, threads=threads)
         self.tesseract = TesseractScriptReader(self.models_dir)
 
-    def read_page(self, gray300, *, indra_mean_conf: float = 0.0) -> tuple[dict | None, dict]:
-        """Classify a 300 DPI gray page and run its script reader if non-Latin.
-
-        Returns ``(candidate_or_None, gate_record)``. ``candidate`` is None when the classifier
-        confirms the page is Latin/map noise; ``gate_record`` is stored beside the readings so
-        reruns do not re-fetch the page.
-        """
+    def read_page(self, gray300, *, indra_mean_conf: float = 0.0,
+                  indra_text: str = "") -> tuple[dict | None, dict]:
+        """Classify a 300 DPI page and check the script against the readers' output."""
         probs = self.classifier.predict(gray300)
         top_code, top_prob = max(probs.items(), key=lambda item: item[1])
         vertical = is_vertical_layout(gray300) if top_code in ("Hani", "Jpan") else None
         script = classify_decision(probs, indra_mean_conf=indra_mean_conf, vertical=vertical)
         gate = {
             "model_sha256": self.classifier.sha256,
+            "revision": GATE_REVISION,
             "top_script": top_code,
             "top_prob": top_prob,
             "latn_prob": probs.get("Latn", 0.0),
@@ -562,17 +618,32 @@ class ScriptReaderSuite:
         if script is None:
             return None, gate
         if script in PP_SCRIPTS:
-            return self.ppocr.read(gray300, script), gate
-        if script in TESS_SCRIPTS:
-            return self.tesseract.read(gray300, script), gate
-        return {
-            "script": script,
-            "reader": None,
-            "model_sha256": self.classifier.sha256,
-            "conf": 0.0,
-            "text": "",
-            "lines": [],
-        }, gate
+            candidate = self.ppocr.read(gray300, script)
+        elif script in TESS_SCRIPTS:
+            candidate = self.tesseract.read(gray300, script)
+        else:
+            candidate = {"script": script, "reader": None, "model_sha256": self.classifier.sha256,
+                         "conf": 0.0, "text": "", "lines": []}
+
+        # The classifier confuses Greek with Cyrillic on short titles.
+        if script == "grek" and probs.get("Cyrl", 0.0) >= GREEK_CYRILLIC_MIN_PROB:
+            alternate = self.ppocr.read(gray300, "cyrillic")
+            if is_readable(alternate):
+                gate["routed"] = "cyrillic"
+                return alternate, gate
+            candidate["alternatives"] = [alternate]
+
+        cjk = script in CJK_READERS
+        credible_cjk = cjk and candidate["conf"] >= CJK_MIN_BODY_CONF and has_script_letters(candidate)
+        if not credible_cjk and not is_readable(candidate) and indra_text and can_recheck_latin(gate):
+            # The pinned Han recognizer also reads Latin. A strong Latin reading on
+            # a map can be evidence for Indra even when the foreign script reader fails.
+            probe = candidate if script == "chinese" else self.ppocr.read(gray300, "chinese")
+            if probe is not candidate:
+                candidate.setdefault("alternatives", []).append(probe)
+            if latin_agrees(probe, indra_text, cjk=cjk):
+                gate["routed"] = None
+        return candidate, gate
 
 
 def invalid_script_reading(value: object) -> str | None:
@@ -612,4 +683,6 @@ def invalid_script_gate(value: object) -> str | None:
         return "is by another classifier model"
     if not isinstance(value.get("top_script"), str) or not isinstance(value.get("top_prob"), (int, float)):
         return "has invalid classifier summary"
+    if "revision" in value and (value["revision"] != GATE_REVISION or "routed" not in value):
+        return "has an unsupported gate decision"
     return None

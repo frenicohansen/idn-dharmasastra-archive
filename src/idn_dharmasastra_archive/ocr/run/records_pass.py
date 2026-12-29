@@ -8,8 +8,8 @@ candidates, and pages named in a GPU page list lack a render for the vLLM runner
 
 ``uv run records-pass`` plans the work from the records alone. It fetches and hash-checks the PDFs of one shard,
 does every job of every page from one render, deletes the PDFs and writes the records back. A PDF whose pages all
-have their facts and need nothing else is not fetched. Readings are only added: nothing already under
-``candidates`` changes, and a page is routed again only where Indra has just read it.
+have their facts and need nothing else is not fetched. Readings are kept under ``candidates`` and a page
+is routed again after a new Indra reading or script gate decision.
 
 Every page whose reading is Indra's also gets a second reading of its lines that hold numbers
 (``second_reader``, PP-OCRv5 on the same 300 DPI render), stored as ``page["second_reading"]`` and never in place of
@@ -59,7 +59,7 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from ..convert import apply_outcome, guided_step, page_jobs, plan_record, read_spec
+from ..convert import apply_outcome, cpu_text, guided_step, page_jobs, plan_record, read_spec
 from ..judge.mixed import YEAR_BEFORE
 from ..judge.ocr_router import load_packaged_router
 from ..read import mixed_reader, script_reader, second_reader
@@ -205,6 +205,7 @@ class Pass(Run):
                         pages[str(page["page"])]["orientation"] = page["orientation"]
                     if page["page"] in scripts:
                         confs = [line["conf"] for line in reading.get("lines", ()) if line.get("conf") is not None]
+                        pages[str(page["page"])]["indra_text"] = cpu_text(reading)
                         pages[str(page["page"])]["indra_mc"] = round(sum(confs) / len(confs), 4) if confs else 0.0
                     if page["page"] in rendered or page["page"] in mixed | guided:
                         pages[str(page["page"])]["lines"] = [

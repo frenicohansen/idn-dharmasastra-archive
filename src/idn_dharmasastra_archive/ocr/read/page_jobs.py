@@ -250,6 +250,10 @@ def check_outcome(work: dict, outcome: dict) -> None:
         for number, gate in got.get("script_gate", {}).items():
             if problem := script_reader.invalid_script_gate(gate):
                 raise ValueError(f"{file_id} page {number}: script gate {problem}")
+            candidate = got.get("script", {}).get(number) or {}
+            if gate.get("revision") == script_reader.GATE_REVISION and (script := gate["routed"]):
+                if script != candidate.get("script"):
+                    raise ValueError(f"{file_id} page {number}: gate and script reading disagree")
 
 
 def invalid_mixed(found: object) -> str | None:

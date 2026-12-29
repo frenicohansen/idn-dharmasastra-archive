@@ -8,8 +8,9 @@ from collections import Counter
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
 from ..read.page_facts import KEY
-from ..record import INDRA, MIXED, POPPLER, SCRIPT_READER, VLM, year_of
-from .digital_text import apply_script_verdict, cross_source_quality, script_doubts
+from ..record import INDRA, MIXED, POPPLER, VLM, year_of
+from .digital_text import (active_script_reading, apply_script_verdict, cross_source_quality, script_doubts,
+                           update_saved_script_gate)
 from .native import RASTER_THRESHOLD, native_quality
 from .ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
 
@@ -96,14 +97,16 @@ def needs_indra(page: dict, year: int) -> bool:
     """A page ``reroute`` counts as ``needs_ocr_pages``: no engine can take it until Indra has read it."""
     candidates = page["candidates"]
     return (page["status"] != "failed" and INDRA not in candidates and VLM not in candidates
+            and active_script_reading(page) is None
             and not any(engine in candidates for engine in office.ENGINES) and native_page(page, year) is None)
 
 
 def reroute_page(page: dict, year: int, model: tuple[DualCharLM, Router], furniture: dict[int, set[int]]) -> bool:
     """Choose a stored page's tier again from its saved readings. False means no engine can take it."""
-    if SCRIPT_READER in page["candidates"]:
-        return apply_script_verdict(page, image_body=image_body(page))
-    quality = native_page(page, year) or cross_source_quality(page, image_body=image_body(page))
+    update_saved_script_gate(page)
+    if apply_script_verdict(page, image_body=image_body(page)):
+        return True
+    quality = native_page(page, year) or cross_source_quality(page, image_body=image_body(page), engines=(INDRA,))
     if quality is not None:
         page.update(tier=1, selected_engine=POPPLER, status="auto_accepted", quality=quality)
         return True
@@ -125,13 +128,13 @@ def reroute_file(file: dict, model: tuple[DualCharLM, Router]) -> Counter:
         if VLM in page["candidates"]:
             stats["preserved_vlm_pages"] += 1
         else:
-            keys = ("tier", "selected_engine", "status", "quality")
-            before = {key: page[key] for key in keys}
+            keys = ("tier", "selected_engine", "status", "quality", "script_gate")
+            before = {key: page.get(key) for key in keys}
             if not reroute_page(page, year, model, furniture):
                 stats["needs_ocr_pages"] += 1
             was_queued, is_queued = before["status"] == "tier3_queued", page["status"] == "tier3_queued"
             stats["engine_changes"] += before["selected_engine"] != page["selected_engine"]
-            stats["changed_pages"] += before != {key: page[key] for key in keys}
+            stats["changed_pages"] += before != {key: page.get(key) for key in keys}
             stats["dequeued_pages"] += was_queued and not is_queued
             stats["newly_queued_pages"] += is_queued and not was_queued
     return stats

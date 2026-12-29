@@ -2,7 +2,7 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from idn_dharmasastra_archive.ocr.read import script_reader as sr
 
@@ -46,6 +46,70 @@ class ScriptClassifierDecisionTests(unittest.TestCase):
         self.assertEqual(sr.classify_decision(probs, indra_mean_conf=0.50), "hebr")
 
 
+class ScriptReaderSuiteTests(unittest.TestCase):
+    def suite(self, probs, **readings):
+        suite = sr.ScriptReaderSuite.__new__(sr.ScriptReaderSuite)
+        suite.classifier = Mock(sha256=sr.CLASSIFIER_SHA256)
+        suite.classifier.predict.return_value = probs
+        suite.ppocr = suite.tesseract = Mock()
+        suite.ppocr.read.side_effect = lambda gray, script: readings[script]
+        return suite
+
+    def test_map_reader_confirms_latin_but_does_not_supply_the_published_text(self):
+        text = "PRESIDEN REPUBLIK INDONESIA\nPROV. PAPUA BARAT DAYA"
+        for code, prob, latn, extra in (
+            ("Hani", 0.53, 0.28, {}),
+            ("Armn", 0.64, 0.28, {}),
+            ("Mymr", 0.55, 0.46, {}),
+            ("Khmr", 0.56, 0.45, {"khmer": {"script": "khmer", "reader": "tesseract_khm",
+                                            "conf": 0.30, "text": "កម្ពុជា"}}),
+        ):
+            with self.subTest(script=code), patch.object(sr, "is_vertical_layout", return_value=False):
+                probe = {"script": "chinese", "reader": "pp_ocrv5_chinese_mobile", "conf": 0.82, "text": text}
+                suite = self.suite({code: prob, "Latn": latn}, chinese=probe, **extra)
+                candidate, gate = suite.read_page(None, indra_text=text)
+                self.assertIsNone(gate["routed"])
+                self.assertEqual(gate["revision"], sr.GATE_REVISION)
+                self.assertIn(probe, [candidate, *candidate.get("alternatives", [])])
+
+    def test_sparse_map_uses_a_matching_latin_line(self):
+        probe = {"script": "chinese", "reader": "pp_ocrv5_chinese_mobile", "conf": 0.63,
+                 "text": "II 178 2 24\nLAUT HALMAHERA\n信",
+                 "lines": [{"text": "LAUT HALMAHERA", "conf": 0.98}]}
+        suite = self.suite({"Hani": 0.81, "Latn": 0.12}, chinese=probe)
+        with patch.object(sr, "is_vertical_layout", return_value=False):
+            candidate, gate = suite.read_page(None, indra_text="II 178 2 24\nL A U T H A L M A H E R A")
+        self.assertIsNone(gate["routed"])
+        self.assertEqual(candidate, probe)
+
+    def test_uncertain_japanese_body_stays_unread_despite_latin_heading(self):
+        japanese = {"script": "japanese_vertical", "reader": "tesseract_jpn_vert",
+                    "text": "日本国とインドネシア共和国", "conf": 0.80}
+        suite = self.suite({"Jpan": 0.62, "Latn": 0.26}, japanese_vertical=japanese)
+        with patch.object(sr, "is_vertical_layout", return_value=True):
+            candidate, gate = suite.read_page(None, indra_text="REPUBLIK INDONESIA")
+        self.assertEqual(gate["routed"], "japanese_vertical")
+        self.assertFalse(sr.is_readable(candidate))
+        suite.ppocr.read.assert_called_once_with(None, "japanese_vertical")
+
+    def test_serbian_title_called_greek_is_read_as_cyrillic(self):
+        cyrillic = {"script": "cyrillic", "reader": "pp_ocrv5_cyrillic_mobile",
+                    "text": "МЕМОРАНДУМ О РАЗУМЕВАЊУ", "conf": 0.78}
+        suite = self.suite({"Grek": 0.52, "Cyrl": 0.186, "Latn": 0.20}, cyrillic=cyrillic)
+        candidate, gate = suite.read_page(None, indra_text="PEПYБЛNKA")
+        self.assertEqual(candidate, cyrillic)
+        self.assertEqual(gate["routed"], "cyrillic")
+
+    def test_latin_noise_does_not_unlock_an_unread_foreign_page(self):
+        probe = {"script": "chinese", "reader": "pp_ocrv5_chinese_mobile",
+                 "text": "SOME LATIN LETTERS FROM A HEADER", "conf": 0.93}
+        suite = self.suite({"Hani": 0.61, "Latn": 0.26}, chinese=probe)
+        with patch.object(sr, "is_vertical_layout", return_value=False):
+            candidate, gate = suite.read_page(None, indra_text="HJI LLI HLKH HKO LJKI WIIK")
+        self.assertEqual(gate["routed"], "chinese")
+        self.assertFalse(sr.is_readable(candidate))
+
+
 class ConfidenceAndValidationTests(unittest.TestCase):
     def test_confidence_thresholds_gate_readable_vs_unread(self):
         base = {"script": "arabic", "reader": "tesseract_ara", "model_sha256": "a" * 64, "text": "نص", "lines": []}
@@ -57,6 +121,13 @@ class ConfidenceAndValidationTests(unittest.TestCase):
         jp = {**base, "script": "japanese_vertical", "reader": "tesseract_jpn_vert", "text": "第六条"}
         self.assertFalse(sr.is_readable({**jp, "conf": 0.84}))
         self.assertTrue(sr.is_readable({**jp, "conf": 0.85}))
+
+    def test_script_property_majority_counts_letters_only(self):
+        candidate = {"script": "chinese", "reader": "pp_ocrv5_chinese_mobile", "conf": 0.99}
+        self.assertTrue(sr.is_readable({**candidate, "text": "中文𠀀 123 / A"}))
+        self.assertFalse(sr.is_readable({**candidate, "text": "中 A 123"}))
+        self.assertFalse(sr.is_readable({**candidate, "text": "345 678"}))
+        self.assertFalse(sr.is_readable({**candidate, "text": "MAP OF PAPUA 中文"}))
 
     def test_candidate_and_gate_validators(self):
         good = {
@@ -163,6 +234,32 @@ class ScriptPipelineIntegrationTests(unittest.TestCase):
         broken_ar = "اﻟﻤﺠﻤﻮع اﻟﻜﻠﻲ ﻟﻠﻘﺮارات واﻟﺘﻮﺻﻴﺎت اﻟﺼﺎدرة ﻋﻦ اﻟﻤﺆﺗﻤﺮ اﻟﻌﺎﻟﻤﻲ"
         dig_ar = self._page(3, poppler=broken_ar, indra=self._indra_garbage(0.91), raster=0.0)
         self.assertTrue(wants_script_gate(dig_ar, lm)[0])
+
+    def test_restore_stored_indra_and_plan_ambiguous_legacy_verdicts_again(self):
+        from idn_dharmasastra_archive.ocr.judge.digital_text import wants_script_gate
+        from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
+        from idn_dharmasastra_archive.ocr.judge.page import reroute_file
+
+        indra = self._indra_garbage(conf=0.95)
+        texts = ["PRESIDEN", "REPUBLIK INDONESIA", "PROVINSI PAPUA BARAT DAYA", "KABUPATEN RAJA AMPAT"]
+        for line, text in zip(indra["lines"], texts):
+            line["text"] = text
+        indra["markdown"] = indra["blocks"][0]["text"] = "\n".join(texts)
+        page = self._page(1, indra=indra)
+        page["script_gate"] = {"model_sha256": sr.CLASSIFIER_SHA256, "top_script": "Hani",
+                               "top_prob": 0.53, "latn_prob": 0.28, "routed": "chinese"}
+        wrong = {"script": "chinese", "reader": "pp_ocrv5_chinese_mobile", "conf": 0.85,
+                 "text": indra["markdown"]}
+        page["candidates"]["script_reader"] = wrong
+        page["selected_engine"] = "script_reader"
+        model = load_packaged_router()
+        self.assertTrue(wants_script_gate(page, model[0])[0])
+        stats = reroute_file({"id": "perpres_81_2023_3", "pages": [page]}, model)
+        self.assertEqual(stats["engine_changes"], 1)
+        self.assertEqual(page["selected_engine"], "indra_tiny")
+        self.assertEqual(page["candidates"]["script_reader"], wrong)
+        self.assertIsNone(page["script_gate"]["routed"])
+        self.assertFalse(wants_script_gate(page, model[0])[0])
 
     def test_apply_outcome_reroute_and_publish_for_readable_verified_and_unread_pages(self):
         from idn_dharmasastra_archive.ocr.convert import apply_outcome, plan_record, summarize
