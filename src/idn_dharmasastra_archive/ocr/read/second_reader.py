@@ -213,9 +213,11 @@ def crop_line(gray, box, pad_x: int = 8, pad_y: int = 4):
     return gray[max(0, int(y0) - pad_y):min(high, int(y1) + pad_y + 1), max(0, int(x0) - pad_x):min(wide, int(x1) + pad_x + 1)]
 
 
-def read_page(reader: SecondReader, gray, lines: list[dict]) -> dict[int, dict]:
-    """Second readings by line index for the lines of a 300 DPI gray page render that hold numbers."""
-    wanted = [index for index, line in enumerate(lines) if wants_second_reading(line["text"])]
+def read_page(reader: SecondReader, gray, lines: list[dict], only: list[int] | None = None) -> dict[int, dict]:
+    """Second readings by line index for the lines of a 300 DPI gray page render that hold numbers, or for the
+    lines ``only`` names."""
+    wanted = (sorted(only) if only is not None
+              else [index for index, line in enumerate(lines) if wants_second_reading(line["text"])])
     if not wanted:
         return {}
     stored = [lines[index]["text"] for index in wanted]

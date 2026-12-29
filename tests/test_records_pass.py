@@ -16,6 +16,7 @@ from unittest.mock import patch
 from idn_dharmasastra_archive.ocr import convert as conversion
 from idn_dharmasastra_archive.ocr.read import page_jobs as pagejobs
 from idn_dharmasastra_archive.ocr.convert import summarize
+from idn_dharmasastra_archive.ocr.judge import mixed as mixedjudge
 from idn_dharmasastra_archive.ocr.judge.page import native_page, reroute_file
 from idn_dharmasastra_archive.ocr.structure.view import set_view
 from idn_dharmasastra_archive.ocr.run import archive_run as archive
@@ -100,7 +101,8 @@ def second(lines, text=lambda line: line["text"]):
 
 
 def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=lambda line: line["text"],
-                during_second=lambda number: None, second_fail=(), turned=None):
+                during_second=lambda number: None, second_fail=(), turned=None, mixed_text=lambda text: text,
+                mixed_second_text=lambda text: text):
     """Stand in for the reader: a plausible result for every job the spec asks for."""
     spec = json.loads(Path(spec_file).read_text())
     out = Path(spec["out"])
@@ -127,6 +129,14 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
                     during_second(number)
                     got["second"][number] = second(got["indra"][number]["lines"] if number in got["indra"]
                                                    else job["lines"], second_text)
+                if job["mixed"]:
+                    texts = [mixed_text(line["text"]) for line in job["lines"]]
+                    other = {"markdown": "\n".join(texts), "blocks": [{"label": "Text", "text": "\n".join(texts),
+                                                                      "bbox": [0, 0, 100, 100]}],
+                             "lines": [{**line, "text": text, "conf": 0.999} for line, text in zip(job["lines"], texts)]}
+                    got["mixed"][number] = {"rotation": 0, "stock_edits": [], "reading": other, "edits": [], "second": {
+                        str(i): mixed_second_text(other["lines"][i]["text"])
+                        for i in mixedjudge.disputed_lines(job["lines"], other["lines"])}}
                 if job["facts"]:
                     got["facts"][number] = facts(ink_layer=0.5 if number in image_body else 0.0)
                 if job["saved"] is not None:
@@ -268,11 +278,11 @@ class PlanTests(Setup):
 
     def test_what_is_left_after_an_outcome(self):
         work = {"f": {"entry": {}, "facts": [1, 7], "indra": [1, 2], "tables": [3, 4], "gpu": [5, 6],
-                      "second": [8, 9]}}
+                      "second": [8, 9], "mixed": []}}
         got = {"f": {**pagejobs.empty_outcome(), "indra": {1: {}}, "ruled": {3: None}, "png": {6}, "facts": {1: {}},
                      "second": {8: {}}}}
         self.assertEqual(pagejobs.remaining(work, got),
-                         {"f": {"entry": {}, "facts": [7], "indra": [2], "tables": [4], "gpu": [5], "second": [9]}})
+                         {"f": {"entry": {}, "facts": [7], "indra": [2], "tables": [4], "gpu": [5], "second": [9], "mixed": []}})
         full = {"f": {**pagejobs.empty_outcome(), "indra": {1: {}, 2: {}}, "ruled": {3: None, 4: None}, "png": {5, 6},
                       "facts": {1: {}, 7: {}}, "second": {8: {}, 9: {}}}}
         self.assertIsNone(pagejobs.remaining(work, full))
@@ -280,7 +290,7 @@ class PlanTests(Setup):
 
 class OutcomeTests(unittest.TestCase):
     def work(self):
-        return {"f": {"entry": {}, "facts": [1, 4], "indra": [1], "tables": [2], "gpu": [3], "second": [5]}}
+        return {"f": {"entry": {}, "facts": [1, 4], "indra": [1], "tables": [2], "gpu": [3], "second": [5], "mixed": []}}
 
     def outcome(self, **changes):
         got = {**pagejobs.empty_outcome(), "indra": {1: reading(SCAN)}, "ruled": {2: RULED}, "png": {3},
@@ -658,7 +668,7 @@ class LaneTests(Setup):
         return path
 
     def test_a_result_with_anything_unexpected_is_refused_whole(self):
-        wanted = {1: {"f": {"entry": {}, "facts": [1], "indra": [1], "tables": [], "gpu": [3], "second": []}}}
+        wanted = {1: {"f": {"entry": {}, "facts": [1], "indra": [1], "tables": [], "gpu": [3], "second": [], "mixed": []}}}
         good = json.dumps(pagejobs.outcome_to_json({"f": {**pagejobs.empty_outcome(), "indra": {1: reading(SCAN)},
                                                     "facts": {1: facts()}, "png": {3}}})).encode()
         failures = b"[]"
@@ -677,6 +687,113 @@ class LaneTests(Setup):
                 rp.read_pass_result(self.archive(members), wanted, self.base / "other")
         with self.assertRaises(colab.ResultError):
             rp.read_pass_result(self.base / "missing.tgz", wanted, self.base / "other")
+
+
+class MixedTests(Setup):
+    """The mixed reading of pages of early laws, beside the Indra readings."""
+
+    SHA = "a" * 64
+    LM = "language model of the guided reading"
+
+    def setUp(self):
+        super().setUp()
+        self.lm = self.base / "lm.npz"
+        self.lm.write_bytes(self.LM.encode())
+        self.early = make_record(1, [scanned(1), scanned(2, queued=True)], file_id="pp_1_1970")
+        self.late = make_record(2, [scanned(1)], file_id="pp_2_2001")
+        self.write("pp", self.early, self.late)
+
+    def runner(self, gpu=(), cls=rp.LocalPass, **options):
+        return super().runner(gpu, cls, second_model=self.model, lm_model=self.lm, lm_sha256=self.SHA, mixed=True,
+                              **options)
+
+    def pages(self, bpk_id=1):
+        return self.read("pp", bpk_id)["files"][0]["pages"]
+
+    def mixed_pages(self, bpk_id=1):
+        return {page["page"]: page.get("candidates", {}).get("indra_mixed") for page in self.pages(bpk_id)}
+
+    def test_only_indonesian_pages_of_laws_before_the_limit_are_planned_and_a_finished_page_is_not_again(self):
+        work = conversion.plan_record(self.early, set(), set(), None, self.SHA)
+        self.assertEqual([1, 2], work["pp_1_1970"]["mixed"])   # a page queued for the GPU reader has its Indra text still
+        self.assertIsNone(conversion.plan_record(self.late, set(), set(), None, self.SHA))
+        self.assertEqual([], conversion.plan_record(self.early, set(), set(), "0" * 64)["pp_1_1970"]["mixed"]
+                         if conversion.plan_record(self.early, set(), set(), "0" * 64) else [])
+        with patch.object(mixedjudge, "page_label", lambda reading: "en"):
+            self.assertIsNone(conversion.plan_record(self.early, set(), set(), None, self.SHA))
+        with patch.object(mixedjudge, "YEAR_BEFORE", 1970):
+            self.assertIsNone(conversion.plan_record(self.early, set(), set(), None, self.SHA))
+        self.early["files"][0]["pages"][0]["candidates"]["indra_mixed"] = {
+            "recognizer_sha256": mixedjudge.RECOGNIZER_SHA256, "model_sha256": self.SHA, "edits": []}
+        self.assertEqual([2], conversion.plan_record(self.early, set(), set(), None, self.SHA)["pp_1_1970"]["mixed"])
+
+    def test_the_job_needs_the_flag(self):
+        self.go(super().runner(second_model=self.model, lm_model=self.lm, lm_sha256=self.SHA))
+        self.assertEqual({1: None, 2: None}, self.mixed_pages())
+
+    def test_a_page_gets_a_mixed_candidate_and_nothing_else_about_it_changes(self):
+        self.reader = lambda spec: fake_reader(
+            spec, mixed_text=lambda text: text.replace("Pasal 2", "Pasal 3").replace("berlaku.", "berlaku,"))
+        before = self.read("pp", 1)
+        self.go(self.runner())
+        after = self.read("pp", 1)
+        candidate = self.mixed_pages()[1]
+        self.assertEqual(["3", "berlaku,"], [edit["new"] for edit in candidate["edits"]])
+        self.assertEqual(["2", "berlaku."], [edit["old"] for edit in candidate["edits"]])
+        self.assertEqual(mixedjudge.RECOGNIZER_SHA256, candidate["recognizer_sha256"])
+        self.assertEqual(self.SHA, candidate["model_sha256"])
+        self.assertTrue(candidate["lines"][0]["text"].endswith("3"))
+        self.assertEqual([{"line": 0, "box": [10, 0, 500, 40], "stock": "Pasal 2", "mixed": "Pasal 3",
+                           "words": [["2", "3"]], "second": "Pasal 3", "taken": True}], candidate["disputed"])
+        for old, new in zip(before["files"][0]["pages"], after["files"][0]["pages"]):
+            self.assertEqual(old["candidates"]["indra_tiny"], new["candidates"]["indra_tiny"])
+            other = ("candidates", "second_reading", "orientation", "ruled_tables")   # what the other jobs of the pass add
+            self.assertEqual({k: v for k, v in old.items() if k not in other}, {k: v for k, v in new.items() if k not in other})
+            self.assertEqual(set(old["candidates"]), set(new["candidates"]) - {"indra_mixed"})
+        self.assertEqual(self.mixed_pages(2), {1: None})
+
+    def test_the_second_reader_settles_a_disputed_line_only_when_it_prints_the_same_numbers(self):
+        self.reader = lambda spec: fake_reader(spec, mixed_text=lambda text: text.replace("Pasal 2", "Pasal 3"),
+                                               mixed_second_text=lambda text: text.replace("3", "2"))
+        self.go(self.runner())
+        candidate = self.mixed_pages()[1]
+        self.assertEqual([], candidate["edits"])
+        self.assertEqual([("Pasal 2", "Pasal 3", "Pasal 2", False)],
+                         [(d["stock"], d["mixed"], d["second"], d["taken"]) for d in candidate["disputed"]])
+
+    def test_a_mixed_reading_that_fails_costs_nothing_else_and_is_tried_again(self):
+        def broken(spec):
+            fake_reader(spec)
+            for path in Path(json.loads(Path(spec).read_text())["out"]).glob("*.json"):
+                data = json.loads(path.read_text())
+                for got in data.values():
+                    got["mixed"] = {}
+                    got["errors"].append("pp_1_1970 page 1: mixed reading failed: boom")
+                path.write_text(json.dumps(data))
+        self.reader = broken
+        run = self.runner()
+        self.go(run)
+        self.assertEqual({1: None, 2: None}, self.mixed_pages())
+        self.assertEqual(set(run.attempts()), {1})
+        self.reader = fake_reader
+        again = self.runner()
+        again.db.execute("DELETE FROM failures")
+        self.go(again)
+        self.assertTrue(all(self.mixed_pages().values()))
+
+    def test_an_outcome_may_hold_mixed_readings_only_for_planned_pages_and_only_whole_ones(self):
+        work = {"f": {"entry": {}, "facts": [], "indra": [], "tables": [], "gpu": [], "second": [], "mixed": [3]}}
+        found = {"rotation": 0, "stock_edits": [], "reading": reading(SCAN), "edits": [], "second": {"0": "Pasal 2"}}
+        got = {"f": {**pagejobs.empty_outcome(), "mixed": {3: found}}}
+        pagejobs.check_outcome(work, got)
+        self.assertEqual(pagejobs.outcome_from_json(json.loads(json.dumps(pagejobs.outcome_to_json(got)))), got)
+        for bad in ({9: found}, {3: {**found, "rotation": 45}}, {3: {**found, "edits": "x"}},
+                    {3: {**found, "reading": {"lines": []}}}, {3: {**found, "second": {"x": "1"}}},
+                    {3: {k: v for k, v in found.items() if k != "second"}}, {3: None}):
+            with self.assertRaises(ValueError, msg=bad):
+                pagejobs.check_outcome(work, {"f": {**got["f"], "mixed": bad}})
+        self.assertEqual(pagejobs.remaining(work, {"f": pagejobs.empty_outcome()})["f"]["mixed"], [3])
+        self.assertIsNone(pagejobs.remaining(work, got))
 
 
 class SecondTests(Setup):
@@ -723,7 +840,7 @@ class SecondTests(Setup):
         self.assertIsNone(jobs["2"]["lines"])
 
     def test_an_outcome_may_hold_second_readings_for_planned_pages_and_pages_read_in_the_same_visit(self):
-        work = {"f": {"entry": {}, "facts": [], "indra": [1], "tables": [], "gpu": [], "second": [5]}}
+        work = {"f": {"entry": {}, "facts": [], "indra": [1], "tables": [], "gpu": [], "second": [5], "mixed": []}}
         lines = reading(SCAN)["lines"]
         got = {"f": {**pagejobs.empty_outcome(), "indra": {1: reading(SCAN)}, "second": {1: second(lines), 5: second(lines)}}}
         pagejobs.check_outcome(work, got)
@@ -945,7 +1062,7 @@ class CommandTests(Setup):
         with patch.object(Path, "cwd", return_value=self.repo), patch("builtins.print"), \
                 patch.object(rp, "log") as log:
             self.assertEqual(rp.main(["--plan", "--second-model", str(self.model), "--scan", str(self.scan), "--work", str(self.work)]), 0)
-        self.assertIn("1 regulations, 1 PDFs, 0 pages for facts, 1 Indra pages, 0 table pages, 0 second readings, 0 GPU renders",
+        self.assertIn("1 regulations, 1 PDFs, 0 pages for facts, 1 Indra pages, 0 table pages, 0 second readings, 0 mixed readings, 0 GPU renders",
                       log.call_args_list[0][0][0])
         self.assertEqual(self.fetches, [])
         self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)

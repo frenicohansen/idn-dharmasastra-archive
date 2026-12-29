@@ -13,6 +13,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from .judge import mixed
 from .judge.native import RASTER_THRESHOLD, native_quality
 from .judge.ocr_router import DualCharLM, Router, ocr_furniture, route_ocr
 from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file
@@ -20,11 +21,12 @@ from .judge.vlm_guard import check_page, selection
 from .read import guided_reading, office, orientation, page_facts, second_reader
 from .read.indra import invalid_page, run_indra
 from .read.indra_worker import gray_like_png, read_page
-from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, pdf_frame_boxes,
-                             reading_strength, render_gray, ruled_strip, second_engine, turn_upright)
+from .read.mixed_reader import RECOGNIZER_SHA256
+from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, mixed_engine,
+                             pdf_frame_boxes, reading_strength, render_gray, ruled_strip, second_engine, turn_upright)
 from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
-from .record import INDRA, OFFICE_FORMATS, POPPLER, VLM, matching_record, reusable_file, write_record, year_of
+from .record import INDRA, MIXED, OFFICE_FORMATS, POPPLER, VLM, matching_record, reusable_file, write_record, year_of
 from .sources import source_file
 from .structure.outline import attach_legal_structure, possible_unmapped_annex
 from .structure.tables import attach_tables
@@ -197,14 +199,16 @@ def wants_second(page: dict, model_sha256: str) -> bool:
 
 
 def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]],
-                second: str | None = None) -> dict | None:
+                second: str | None = None, mixed_with: str | None = None) -> dict | None:
     """Work by file id for the PDFs of ``record`` that need rereading, or None when nothing does.
 
     ``facts`` lists pages without ``pdf_facts``, ``indra`` pages with no engine to take them, ``tables`` pages with
     a saved Table block, no ruled candidate and no note that the ruled reader looked, and ``gpu`` pages of the GPU
     list that are queued, or will be once Indra has read them, and have no render yet. ``second``, the SHA-256 of the second
-    reader's model, lists pages whose Indra reading is their text and that lack a second reading by that model. ``examined`` holds
-    ``("gpu", sha256, page)`` for renders already bundled."""
+    reader's model, lists pages whose Indra reading is their text and that lack a second reading by that model.
+    ``mixed_with``, the SHA-256 of the language model of the guided reading, lists the pages the mixed reader takes
+    (``judge.mixed.wants``) and that lack its reading. ``examined`` holds ``("gpu", sha256, page)`` for renders already
+    bundled."""
     work = {}
     for file in record["files"]:
         if file.get("format") != "pdf" or file.get("status") != "processed":
@@ -223,6 +227,8 @@ def plan_record(record: dict, gpu: set[str], examined: set[tuple[str, str, int]]
                 lists["tables"].append(number)
             if second and wants_second(page, second):
                 lists["second"].append(number)
+            if mixed_with and mixed.wants(page, year, mixed_with):
+                lists["mixed"].append(number)
             if (f"{file['id']}:p{number}" in gpu and ("gpu", sha, number) not in examined and VLM not in candidates
                     and page["status"] != "failed" and (wants_indra or page["status"] == "tier3_queued")):
                 lists["gpu"].append(number)
@@ -248,8 +254,27 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "gpu": number in lists["gpu"], "flag": bool(extra.get("flag")),
                              "boxes": extra.get("boxes"), "second": number in lists["second"],
                              "lines": extra.get("lines"), "orient": bool(extra.get("orient")),
-                             "orientation": extra.get("orientation")}
+                             "orientation": extra.get("orientation"), "mixed": number in lists["mixed"]}
     return jobs
+
+
+def mixed_candidate(raw: dict, found: dict, lm_sha256: str, protected: set[str]) -> dict:
+    """The ``indra_mixed`` candidate of a page, from its raw Indra reading and what the mixed job read.
+
+    Both readings take the guided edits that are not about a protected word. ``judge.mixed`` then chooses the line
+    texts, and the candidate is the raw reading with the words that differ written in: a reading like any other, with
+    ``edits`` (the changed words, as in ``indra_tiny_lm``) and ``disputed``, the lines where the mixed reader read other
+    digits, with the second reader's text and whether the line took the mixed digits."""
+    stock = guided_reading.apply_edits(raw, found["stock_edits"], lm_sha256, protected)
+    other = guided_reading.apply_edits(found["reading"], found["edits"], lm_sha256, protected)
+    texts, disputed = mixed.combine(stock["lines"], other["lines"], {int(n): text for n, text in found["second"].items()})
+    by_line: dict[int, list[dict]] = {}
+    for edit in mixed.edits(raw["lines"], texts):
+        by_line.setdefault(edit["line"], []).append(edit)
+    candidate = guided_reading.rewrite(raw, by_line, lm_sha256)
+    for line in disputed:   # an edit that did not fit leaves the line as it was
+        line["taken"] = line["taken"] and candidate["lines"][line["line"]]["text"] == line["mixed"]
+    return {**candidate, "recognizer_sha256": RECOGNIZER_SHA256, "disputed": disputed}
 
 
 def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = None) -> tuple[Counter, list[tuple[dict, dict]]]:
@@ -300,6 +325,16 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
             if INDRA in pages[number]["candidates"]:   # beside the reading it is about, never in its place
                 pages[number]["second_reading"] = reading
                 stats["second_pages"] += 1
+        if got["mixed"]:
+            if not lm_sha256:
+                raise ValueError(f"{file['id']}: mixed readings need the language model of the guided reading")
+            protected = (guided_reading.bpk_protected_tokens(file["id"], file.get("bpk_detail_url"))
+                         | guided_reading.law_words(file["pages"]))
+            for number, found in got["mixed"].items():
+                if mixed.covered(pages[number], year_of(file["id"])):
+                    pages[number]["candidates"][MIXED] = mixed_candidate(pages[number]["candidates"][INDRA], found,
+                                                                         lm_sha256, protected)
+                    stats["mixed_pages"] += 1
         for number, reading in got["ruled"].items():
             stats["ruled_candidates"] += add_candidate(pages[number], reading)
             pages[number]["ruled_tables"] = {RULED: len(reading["tables"]) if reading else 0}
@@ -373,6 +408,30 @@ def read_chunk(task: dict) -> dict:
                         result["errors"].append(f"{task['file_id']} page {number}: second reading failed: "
                                                 f"{type(exc).__name__}: {exc}")
 
+                def read_mixed(gray, stored):
+                    """The reading of a page with the mixed recognizer, and what the guided reading and the second
+                    reader add to it. The page is read with stock again, because its guided edits and its turn are
+                    needed, and that reading must be the one the record keeps."""
+                    if not (task["lm_model"] and task["second_model"]):
+                        raise ValueError("the mixed reader needs the language model and the second reader")
+                    begun = cpu()
+                    turn, stock_edits, edits = {}, [], []
+                    again = read_page(engines()["read"], gray, turn, lm_model=lm_engine(task), edits_out=stock_edits)
+                    if [(line["text"], line["box"]) for line in again["lines"]] != [(l["text"], l["box"]) for l in stored]:
+                        raise ValueError("the stored Indra reading is not the one read now")
+                    found = read_page(mixed_engine(), gray, rotation=turn["rotation"], lm_model=lm_engine(task),
+                                      edits_out=edits)
+                    if problem := invalid_page(found):
+                        raise ValueError(f"mixed reading {problem}")
+                    second = {}
+                    if wanted := mixed.disputed_lines(again["lines"], found["lines"]):
+                        frame = np.ascontiguousarray(np.rot90(gray, -turn["rotation"] // 90))
+                        second = {str(number): reading["text"] for number, reading in second_reader.read_page(
+                            second_engine(task["second_model"]), frame, again["lines"], only=wanted).items()}
+                    seconds["mixed"] += cpu() - begun
+                    result["mixed"] = {"rotation": turn["rotation"], "stock_edits": stock_edits, "reading": found,
+                                       "edits": edits, "second": second}
+
                 def facts_of(boxes):
                     begun = cpu()
                     gray = small.get(number)
@@ -387,7 +446,7 @@ def read_chunk(task: dict) -> dict:
                     seconds["facts"] += cpu() - begun
                     return found
 
-                if job["indra"] or job["second"] or job["orient"] or reading is not None:
+                if job["indra"] or job["second"] or job["mixed"] or job["orient"] or reading is not None:
                     gray300 = render300()
                 if job["indra"]:
                     reading, turn, edits = read_indra(gray300)
@@ -396,6 +455,12 @@ def read_chunk(task: dict) -> dict:
                         result["guided"] = edits
                 elif job["second"]:
                     read_second(gray300, job["lines"])
+                if job["mixed"]:   # kept apart like the second reading: its failure costs nothing else
+                    try:
+                        read_mixed(gray300, job["lines"])
+                    except Exception as exc:
+                        result["errors"].append(f"{task['file_id']} page {number}: mixed reading failed: "
+                                                f"{type(exc).__name__}: {exc}")
                 if job["orient"] and not job["indra"] and job["lines"]:   # a reading made before orientations were kept
                     result["orientation"] = orientation.derive(gray300, job["lines"])
                     if result["orientation"]["rotation"]:   # the boxes point at a turn: only Indra's own report counts
@@ -445,7 +510,7 @@ def read_chunk(task: dict) -> dict:
                                                        markdown_rows(reading["markdown"]), reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                for key in ("indra", "guided", "facts", "ruled", "second", "orientation"):
+                for key in ("indra", "guided", "facts", "ruled", "second", "mixed", "orientation"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             if job["gpu"]:
@@ -501,7 +566,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "guided", "ruled", "facts", "second", "orientation"):
+                for key in ("indra", "guided", "ruled", "facts", "second", "mixed", "orientation"):
                     if key in one:
                         got[key][number] = one[key]
                 if one.get("png"):

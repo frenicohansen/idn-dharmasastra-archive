@@ -16,6 +16,12 @@ Every page whose reading is Indra's also gets a second reading of its lines that
 a text. The model file is read by path and checked against its pinned SHA-256 (``--second-model``, or
 ``--no-second-reading`` to leave the job out). A page that already has a second reading by that model is skipped.
 
+With ``--mixed`` (and the language model of the guided reading, and the second reader) a page of a law before
+``judge.mixed.YEAR_BEFORE`` whose Indra reading is Indonesian is read again with the mixed recognizer
+(``read/mixed_reader.py``) and gets an ``indra_mixed`` candidate: the words that differ from the raw reading, and the
+lines where the mixed reader read other digits. Nothing else about the page changes. Pages that Indra reads in the same
+pass get their mixed reading in the next one.
+
 It reuses ``archive_run.Run`` for shards, scratch, retries and the failure ledger, and ``colab_run``'s driver
 and lanes with ``--lanes N``. A lane's session gets the plan, not the records, and returns facts, readings and page
 renders that the driver checks and applies exactly as the local run does.
@@ -49,8 +55,9 @@ from dataclasses import asdict
 from pathlib import Path
 
 from ..convert import apply_outcome, page_jobs, plan_record, read_spec
+from ..judge.mixed import YEAR_BEFORE
 from ..judge.ocr_router import load_packaged_router
-from ..read import second_reader
+from ..read import mixed_reader, second_reader
 from ..read.indra_worker import verify_lm_file
 from ..read.page_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
                              remaining)
@@ -76,14 +83,15 @@ uv run python -u -m {__spec__.name} --remote {colab_run.REMOTE_REPO}/unit.json -
 _planning: dict = {}
 
 
-def start_planning(gpu: set[str], examined: set[tuple[str, str, int]], second: str | None = None) -> None:
-    _planning.update(gpu=gpu, examined=examined, second=second)
+def start_planning(gpu: set[str], examined: set[tuple[str, str, int]], second: str | None = None,
+                   mixed_with: str | None = None) -> None:
+    _planning.update(gpu=gpu, examined=examined, second=second, mixed_with=mixed_with)
 
 
 def plan_path(path: str) -> tuple[int, str, dict | None]:
     """``plan_record`` of one record file, with what the regulation needs besides its work."""
     record = json.loads(Path(path).read_text(encoding="utf-8"))
-    work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"])
+    work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"], _planning["mixed_with"])
     return record["bpk_id"], record["files"][0]["id"] if record["files"] else "", work
 
 
@@ -101,10 +109,10 @@ class Pass(Run):
 
     def __init__(self, repo: Path, root: Path, work: Path, scan: Path, *, gpu: set[str] = frozenset(),
                  source_cache: Path | None = None, second_model: Path | None = None, lm_model: Path | None = None,
-                 lm_sha256: str | None = None, **options):
+                 lm_sha256: str | None = None, mixed: bool = False, **options):
         super().__init__(repo, root, work, scan, **options)
         self.gpu, self.source_cache, self.second_model = gpu, source_cache, second_model
-        self.lm_model, self.lm_sha256 = lm_model, lm_sha256
+        self.lm_model, self.lm_sha256, self.mixed = lm_model, lm_sha256, mixed
         self.works: dict[int, dict] = {}
         self.finished: set[int] = set()
         self.directories: dict[str, Path] = {}
@@ -126,7 +134,8 @@ class Pass(Run):
         second = second_reader.verify_model(self.second_model) if self.second_model else None
         with concurrent.futures.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2), mp_context=context,
                                                     initializer=start_planning,
-                                                    initargs=(self.gpu, self.examined(), second)) as pool:
+                                                    initargs=(self.gpu, self.examined(), second,
+                                                              self.lm_sha256 if self.mixed else None)) as pool:
             for directory in sorted(record_directories(self.scan)):
                 paths = sorted((directory / "regulations").glob("*.json"), key=lambda p: int(p.stem))
                 members = []
@@ -168,8 +177,8 @@ class Pass(Run):
             item = work.get(file["id"])
             if item is None:
                 continue
-            tables, second, gpu = set(item["tables"]), set(item["second"]), set(item["gpu"])
-            wanted = set(item["facts"]) | tables | second | gpu
+            tables, second, gpu, mixed = set(item["tables"]), set(item["second"]), set(item["gpu"]), set(item["mixed"])
+            wanted = set(item["facts"]) | tables | second | gpu | mixed
             rendered = tables | second | gpu   # these pages are rendered at 300 DPI, so their turn can be derived
             pages = info[file["id"]] = {}
             for page in file["pages"]:
@@ -180,11 +189,11 @@ class Pass(Run):
                     pages[str(page["page"])] = {"boxes": line_boxes(reading)}
                     if "orientation" in page:
                         pages[str(page["page"])]["orientation"] = page["orientation"]
-                    if page["page"] in rendered:
+                    if page["page"] in rendered or page["page"] in mixed:
                         pages[str(page["page"])]["lines"] = [
                             {"text": line["text"], "conf": line.get("conf", 0.0), "box": line["box"]}
                             for line in reading["lines"]]
-                        if "orientation" not in page:
+                        if "orientation" not in page and page["page"] in rendered:
                             pages[str(page["page"])]["orient"] = True
                     if page["page"] in tables:
                         pages[str(page["page"])]["saved"] = {"markdown": reading["markdown"],
@@ -510,7 +519,7 @@ class PassLane(colab_run.Lane):
             if bpk_id not in {item["bpk_id"] for item in failures}:
                 driver.fail(by_id[bpk_id], error)
         return (counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
-                + counts["second_pages"])
+                + counts["second_pages"] + counts["mixed_pages"])
 
 
 def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None = None) -> int:
@@ -518,7 +527,7 @@ def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None =
     items = json.loads(unit_file.read_text())
     members = [Regulation(**item["reg"]) for item in items]
     second_model = unit_file.parent / "models" / second_reader.MODEL_NAME   # sent with the code, see main
-    planned = any(work["second"] for item in items for work in item["work"].values())
+    planned = any(work["second"] or work["mixed"] for item in items for work in item["work"].values())
     if planned or second_model.exists():
         try:
             second_reader.verify_model(second_model)
@@ -585,7 +594,7 @@ def describe(run: Pass, members: list[Regulation]) -> str:
             counts.update({key: len(item[key]) for key in JOBS})
     return (f"{len(members)} regulations, {counts['files']} PDFs, {counts['facts']} pages for facts, "
             f"{counts['indra']} Indra pages, {counts['tables']} table pages, {counts['second']} second readings, "
-            f"{counts['gpu']} GPU renders")
+            f"{counts['mixed']} mixed readings, {counts['gpu']} GPU renders")
 
 
 def lock(path: Path, message: str):
@@ -614,6 +623,9 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
                                                       "indra_tiny_lm candidate. Needs --lm-sha256")
     parser.add_argument("--lm-sha256", help="the pinned SHA-256 of --lm-model, also sent to the Colab sessions")
     parser.add_argument("--no-second-reading", action="store_true", help="leave the second reading of numbers out")
+    parser.add_argument("--mixed", action="store_true",
+                        help=f"read the Indonesian pages of laws before {YEAR_BEFORE} again with the mixed recognizer: they get an "
+                             "indra_mixed candidate. Needs --lm-model and the second reader")
     parser.add_argument("--read", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--remote", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--result", type=Path, help=argparse.SUPPRESS)
@@ -638,6 +650,13 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
                                     f"--no-second-reading.\n")
     if bool(args.lm_model) != bool(args.lm_sha256):
         parser.error("--lm-model and --lm-sha256 go together")
+    if args.mixed and not (args.lm_model and second_model):
+        parser.error("--mixed needs --lm-model and --lm-sha256, and the second reader")
+    if args.mixed:
+        try:
+            mixed_reader.verify()
+        except (OSError, ValueError) as exc:
+            parser.exit(EXIT_MODEL, f"mixed recognizer: {exc}\n")
     if args.lm_model:
         try:
             verify_lm_file(args.lm_model, args.lm_sha256)
@@ -657,7 +676,7 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
             stack.enter_context(lock(archive / ".colab.lock", "The Colab driver holds the lock"))
         run = LocalPass(repo, root, work, scan, gpu=gpu, limit=args.limit, source_cache=args.source_cache, workers=4,
                         second_model=second_model, lm_model=args.lm_model and args.lm_model.resolve(),
-                        lm_sha256=args.lm_sha256)
+                        lm_sha256=args.lm_sha256, mixed=args.mixed)
         stack.callback(run.db.close)
         if args.retry:
             run.db.execute("DELETE FROM failures")

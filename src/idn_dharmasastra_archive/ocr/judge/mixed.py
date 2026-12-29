@@ -17,13 +17,13 @@ The words that differ from the raw Indra reading, in the form of the guided edit
 
 from __future__ import annotations
 
+from ..read.mixed_reader import RECOGNIZER_SHA256
 from ..read.second_reader import numbers
 from ..record import INDRA, MIXED
 from . import language
 
 YEAR_BEFORE = 1986   # laws of an earlier year: 1986 to 1998 failed the test on tables
 LANGUAGE = "id"      # the language label of the raw reading's lines; any other label, "undetermined" too, keeps stock
-RECOGNIZER_SHA256 = "88a80b802149af0b429c5b855723e0b8e1c78b548d6ad12e7d94c141992d54d6"
 MATCH = 0.5          # two lines are the same line when their boxes overlap this much (intersection over union)
 
 

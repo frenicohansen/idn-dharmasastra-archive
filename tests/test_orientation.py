@@ -128,7 +128,7 @@ class Confirmation(unittest.TestCase):
 
     def chunk(self, pointed, reports, fail=False):
         job = {"page": 3, "facts": False, "indra": False, "saved": None, "gpu": False, "flag": False, "boxes": None,
-               "second": False, "lines": lines(), "orient": True, "orientation": None}
+               "second": False, "mixed": False, "lines": lines(), "orient": True, "orientation": None}
         task = {"pdf": "a.pdf", "file_id": "f", "pages_dir": "unused", "second_model": None, "sizes": {}, "pages": [job]}
         calls = []
 

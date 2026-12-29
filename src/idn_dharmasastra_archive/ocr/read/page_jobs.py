@@ -7,14 +7,14 @@ import os
 from pathlib import Path
 
 from ..record import INDRA_VERSION
-from . import orientation, page_facts, second_reader
+from . import mixed_reader, orientation, page_facts, second_reader
 from .indra import invalid_page
 from .indra_worker import GuidedLM
 from .poppler import capture
 
 KEY = page_facts.KEY
 PNG = b"\x89PNG\r\n\x1a\n"
-JOBS = ("facts", "indra", "tables", "gpu", "second")
+JOBS = ("facts", "indra", "tables", "gpu", "second", "mixed")
 
 
 _engines: dict = {}
@@ -37,6 +37,16 @@ def second_engine(model: str) -> second_reader.SecondReader:
     if "second" not in _engines:
         _engines["second"] = second_reader.SecondReader(Path(model), threads=2)
     return _engines["second"]
+
+
+def mixed_engine():
+    """Indra tiny with the mixed recognizer in its place, loaded once per process."""
+    if "mixed" not in _engines:
+        import indra_ocr
+
+        folder = mixed_reader.model_folder(indra_ocr.model_dir(variant="tiny"))
+        _engines["mixed"] = indra_ocr.load(path=folder, variant="tiny", threads=2, math=False, furniture=True)
+    return _engines["mixed"]
 
 
 def lm_engine(task: dict) -> GuidedLM | None:
@@ -119,7 +129,7 @@ def turn_upright(png: Path, result: dict, job: dict) -> int:
 
 
 def empty_outcome() -> dict:
-    return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "orientation": {}, "turn": {},
+    return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "mixed": {}, "orientation": {}, "turn": {},
             "poppler": None, "errors": []}
 
 
@@ -132,7 +142,8 @@ def remaining(work: dict, outcome: dict) -> dict | None:
                 "indra": [n for n in item["indra"] if n not in got["indra"]],
                 "tables": [n for n in item["tables"] if n not in got["ruled"]],
                 "gpu": [n for n in item["gpu"] if n not in got["png"]],
-                "second": [n for n in item["second"] if n not in got["second"]]}
+                "second": [n for n in item["second"] if n not in got["second"]],
+                "mixed": [n for n in item["mixed"] if n not in got["mixed"]]}
         if any(rest[job] for job in JOBS):
             left[file_id] = rest
     return left or None
@@ -146,6 +157,7 @@ def merge_outcome(total: dict, new: dict) -> dict:
         have["ruled"].update(got["ruled"])
         have["facts"].update(got["facts"])
         have["second"].update(got["second"])
+        have["mixed"].update(got["mixed"])
         have["orientation"].update(got["orientation"])
         have["turn"].update(got["turn"])
         have["png"] |= got["png"]
@@ -171,6 +183,8 @@ def check_outcome(work: dict, outcome: dict) -> None:
             raise ValueError(f"{file_id}: guided edits for pages without a new Indra reading")
         if not set(got["second"]) <= set(item["second"]) | asked:
             raise ValueError(f"{file_id}: second readings for pages that were not planned")
+        if not set(got["mixed"]) <= set(item["mixed"]):
+            raise ValueError(f"{file_id}: mixed readings for pages that were not planned")
         if not set(got["orientation"]) <= set().union(*(item[job] for job in JOBS)) | asked:
             raise ValueError(f"{file_id}: orientations for pages that were not planned")
         for number, value in got["orientation"].items():
@@ -192,6 +206,27 @@ def check_outcome(work: dict, outcome: dict) -> None:
         for number, reading in got["second"].items():
             if problem := second_reader.invalid_second_reading(reading):
                 raise ValueError(f"{file_id} page {number}: second reading {problem}")
+        for number, found in got["mixed"].items():
+            if problem := invalid_mixed(found):
+                raise ValueError(f"{file_id} page {number}: mixed reading {problem}")
+
+
+def invalid_mixed(found: object) -> str | None:
+    """Why ``found`` is not what the mixed job hands back for a page, or None: the rotation, the guided edits of the
+    stock and of the mixed reading, the mixed reading, and the second reader's text for the lines it looked at."""
+    if not isinstance(found, dict) or set(found) != {"rotation", "stock_edits", "reading", "edits", "second"}:
+        return "is not a mixed reading"
+    if found["rotation"] not in (0, 90, 180, 270):
+        return "has a rotation that is not a quarter turn"
+    if not all(isinstance(found[key], list) and all(isinstance(edit, dict) for edit in found[key])
+               for key in ("stock_edits", "edits")):
+        return "has edits that are not a list of objects"
+    if not isinstance(found["reading"], dict) or (problem := invalid_page(found["reading"])):
+        return f"has a reading that {problem or 'is not an object'}"
+    if not (isinstance(found["second"], dict) and all(
+            isinstance(key, str) and key.isdigit() and isinstance(text, str) for key, text in found["second"].items())):
+        return "has second readings that are not {line: text}"
+    return None
 
 
 def outcome_to_json(outcome: dict) -> dict:
@@ -200,6 +235,7 @@ def outcome_to_json(outcome: dict) -> dict:
                       "ruled": {str(n): v for n, v in got["ruled"].items()},
                       "facts": {str(n): v for n, v in got["facts"].items()},
                       "second": {str(n): v for n, v in got["second"].items()},
+                      "mixed": {str(n): v for n, v in got["mixed"].items()},
                       "orientation": {str(n): v for n, v in got["orientation"].items()},
                       "turn": {str(n): v for n, v in got["turn"].items()}, "poppler": got["poppler"],
                       "png": sorted(got["png"]), "errors": got["errors"]} for file_id, got in outcome.items()}
@@ -212,6 +248,7 @@ def outcome_from_json(data: object) -> dict:
                             "ruled": {int(n): v for n, v in got["ruled"].items()},
                             "facts": {int(n): v for n, v in got["facts"].items()},
                             "second": {int(n): v for n, v in got.get("second", {}).items()},
+                            "mixed": {int(n): v for n, v in got.get("mixed", {}).items()},
                             "orientation": {int(n): v for n, v in got.get("orientation", {}).items()},
                             "turn": {int(n): v for n, v in got.get("turn", {}).items()}, "poppler": got["poppler"],
                             "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}
