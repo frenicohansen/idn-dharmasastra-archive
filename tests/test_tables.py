@@ -87,7 +87,8 @@ class TableStructureTests(unittest.TestCase):
 
     def test_a_rate_is_an_amount_then_a_slash_and_letters_whatever_the_unit(self):
         for text, amount, unit in (("350.000 /hari", "350.000", "/hari"), ("Rp. 1.250.000,50 /orang", "Rp. 1.250.000,50", "/orang"),
-                                   ("20.000 /m²", "20.000", "/m²")):
+                                   ("20.000 /m²", "20.000", "/m²"), ("IDR 20.000 /m²", "IDR 20.000", "/m²"),
+                                   ("Rp20.000 /m²", "Rp20.000", "/m²")):
             with self.subTest(text=text):
                 self.assertEqual(COMBINED_RATE.fullmatch(text).groups(), (amount, unit))
         for text in ("350.000", "350 /hari", "350.000 /2", "350.000 per hari", "350.000 /"):

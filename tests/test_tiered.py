@@ -154,11 +154,11 @@ class TieredPipelineTests(unittest.TestCase):
                          ["perda_1_1990:p2", "perda_2_1990:p1", "perda_1_1990:p3", "perda_1_1990:p1"])
 
     def test_merge_keeps_cpu_reading_and_follows_the_guard(self):
-        ocr = "retribusi daerah kabupaten\nRp. 100\nretribusi daerah kabupaten\nRp. 200\npasar\nRp. 300"
+        ocr = "retribusi daerah kabupaten\nRp. 100.000\nretribusi daerah kabupaten\nRp. 200.000\npasar\nRp. 300.000"
         table = ("<table><tr><th>Jenis</th><th>Tarif</th></tr>"
-                 "<tr><td>retribusi daerah kabupaten</td><td>Rp. 100</td></tr>"
-                 "<tr><td>retribusi daerah kabupaten</td><td>Rp. 200</td></tr>"
-                 "<tr><td>pasar</td><td>Rp. 900</td></tr></table>")
+                 "<tr><td>retribusi daerah kabupaten</td><td>Rp. 100.000</td></tr>"
+                 "<tr><td>retribusi daerah kabupaten</td><td>Rp. 200.000</td></tr>"
+                 "<tr><td>pasar</td><td>Rp. 900.000</td></tr></table>")
         cases = {"needs_review": table, "reject_fallback_to_ocr": "> **Note**: I am unable to read this."}
         for status, vlm in cases.items():
             with self.subTest(status=status):

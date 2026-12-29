@@ -10,8 +10,9 @@ NS = {name: f"urn:oasis:names:tc:opendocument:xmlns:{name}:1.0"
 NS.update(draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0",
           loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0",
           xml="http://www.w3.org/XML/1998/namespace")
-# An amount grouped in thousands, then a slash and letters: the shape of a rate, whichever unit follows.
-COMBINED_RATE = re.compile(r"((?:rp\.?\s*)?\d{1,3}(?:\.\d{3})+(?:,\d+)?)\s+(/[^\W\d_]{1,12}[²³]?)", re.IGNORECASE)
+# An amount grouped in thousands, then a slash and letters: the shape of a rate, whichever unit follows,
+# and whichever short run of letters (or none) stands before the amount.
+COMBINED_RATE = re.compile(r"((?:[^\W\d_]{1,4}\.?\s*)?\d{1,3}(?:\.\d{3})+(?:,\d+)?)\s+(/[^\W\d_]{1,12}[²³]?)")
 
 
 def q(name: str) -> str:
