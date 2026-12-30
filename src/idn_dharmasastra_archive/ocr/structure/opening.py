@@ -18,37 +18,10 @@ BLOCK = "pembuka"   # a labelled block of the opening; its level puts it under t
 WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 
 
-def opening(found: list[list]) -> dict[int, list[tuple]]:
-    """The labelled blocks of the opening of a file, before its first heading, from the print's own form.
-
-    A block opens with a row at the left edge of the opening that starts with a label and a colon
-    ("Menimbang : a. bahwa ..."); its items hang beside it. A label whose colon was misread or lost counts when it
-    is one word alone on its row, not in capitals, when its text hangs at a column of its own (a word in capitals
-    there is a title that runs over two lines), or when the first mark of a list stands behind it and the next mark
-    follows it ("Mengingat • 1. ...", then "2."). A row is a paragraph, or a printed line of a layout block
-    (``pre``), where no other rule finds the marks. A printed line at the left edge that holds only a label and its
-    colon ("Mengingat :") opens a block also at the end of the paragraph it was joined to; one in the middle, away
-    from the paragraph's column ("Memutuskan :"), closes the block there.
-
-    A block closes at anything but such a row, at a row in the middle of the opening ("Dengan persetujuan ...")
-    unless it stands where the block's text or marks do (a mark lost: "d bahwa", a title over two lines), and at a
-    row that stands at the label's column again. The first row under a label alone on its line ("Menimbang:",
-    "Menetapkan :", "Kedua : Menetapkan :") is its text wherever it stands, and only a colon makes it a label. A
-    list that goes on after such a row (the rest of a letterhead) keeps its block open. A row that starts with the
-    next letter or number of an open list without its sign ("d bahwa" after "c."), or of a list that goes on behind
-    the label ("Menimbang a bahwa", then "b."), is its item. A mark that starts no list, follows none of its kind
-    in the block or before it, is not followed by the next one and looks cut from the line before (a number in
-    brackets past 9 or after a line that ends in a word: "Nomor / 23)", "ayat / (2)") is no item. A label whose text starts with
-    a number is none ("NOMOR : 17 TAHUN 1990").
-
-    Returns, by paragraph, what its rows hold: ("close", row, offset), ("block", row, offset, label) and
-    ("item", row, offset, mark, line or None), with offsets into a printed line of the paragraph or layout block.
-    A paragraph with an empty list holds a mark that is no item."""
-    head = next((at for at, (kind, _, _) in enumerate(found) if isinstance(kind, tuple)), None)
-    if head is None or found[head][1][0][0] > found[0][1][0][0] + OPENING:
-        return {}   # no heading follows soon: an annex or a treaty without the six headings, not an opening
+def _opening_rows(found: list[list]) -> list[tuple]:
+    """The first and last printed rows of paragraphs, and all rows of layout blocks."""
     rows = []   # paragraph, row, kind, text, where its words start, line
-    for at, (kind, segments, line) in enumerate(found[:head]):
+    for at, (kind, segments, line) in enumerate(found):
         if kind == "pre":
             for row, (page, raw) in enumerate(segments):
                 indent = len(raw) - len(raw.lstrip())
@@ -58,6 +31,40 @@ def opening(found: list[list]) -> dict[int, list[tuple]]:
             if kind == "p" and line.last:   # its last printed line, which may belong to the next row
                 raw = segments[-1][1]
                 rows.append((at, len(segments) - 1, "last", raw, len(raw) - len(raw.lstrip()), line.last))
+    return rows
+
+
+def _opening_label(printed_row: tuple, width: float, waiting_for_text: bool,
+                   later_marks: list) -> tuple[str, int] | None:
+    """Read the label and the offset just after it, including labels with a lost colon."""
+    _, _, _, text, base, line = printed_row
+    if (printed := LABEL.match(text, base)) and printed[1][0].isupper() and (
+            not text[printed.end():][:1].isdigit() or MARK.match(text, printed.end())):   # not "NOMOR : 17 TAHUN"
+        return printed[1], printed.end()
+    if waiting_for_text:
+        return None   # the text under a label alone on its line
+    if WORD.fullmatch(lone := text[base:].strip()) and lone[0].isupper() and not lone.isupper():
+        return lone, len(text)   # "Menetapkan" alone on its line, its colon lost
+    if (word := re.compile(r"([^\W\d_]+) ?[^\w\s]? ").match(text, base)) and word[1][0].isupper():
+        inner, after = MARK.match(text, word.end()), next((m for m in later_marks if m), None)
+        listed = inner and after and item(inner[1])[1] in ("a", "1") and item(after[1])[0] == item(inner[1])[0] \
+            and follows(item(inner[1])[1], item(after[1])[1])
+        if listed or not word[1].isupper() and line.hang is not None and line.hang - line.x0 >= 0.15 * width:
+            return word[1], word.end()
+    return None
+
+
+def opening(found: list[list]) -> dict[int, list[tuple]]:
+    """Find labelled blocks before the first heading and the list items that hang beside them.
+
+    Events by paragraph are ("close", row, offset), ("block", row, offset, label), and
+    ("item", row, offset, mark, line or None). Offsets are into printed lines. An empty
+    event list means the paragraph holds a mark that is no item.
+    """
+    head = next((at for at, (kind, _, _) in enumerate(found) if isinstance(kind, tuple)), None)
+    if head is None or found[head][1][0][0] > found[0][1][0][0] + OPENING:
+        return {}   # no heading follows soon: an annex or a treaty without the six headings, not an opening
+    rows = _opening_rows(found[:head])
     edges = defaultdict(list)
     for _, _, kind, _, _, line in rows:
         if kind in ("p", "centred", "pre"):
@@ -76,7 +83,8 @@ def opening(found: list[list]) -> dict[int, list[tuple]]:
         before = found[rows[index - 1][0]][1][-1][1].rstrip() if index else ""
         return kind not in ("ayat", "angka-kurung", "huruf-kurung") or not (place(number) > 9 or before[-1:].isalnum())
 
-    for index, (at, row, kind, text, base, line) in enumerate(rows):
+    for index, printed_row in enumerate(rows):
+        at, row, kind, text, base, line = printed_row
         mark = marks[index]
         left, right = edge.get(getattr(line, "page", None), (0, 0))
         if kind == "last":
@@ -91,21 +99,8 @@ def opening(found: list[list]) -> dict[int, list[tuple]]:
                 closing = at, row, base
             continue
         if kind in ("p", "pre") and not mark and line.x0 <= left + 0.1 * (right - left):
-            name, behind = None, None
-            if (printed := LABEL.match(text, base)) and printed[1][0].isupper() and (
-                    not text[printed.end():][:1].isdigit() or MARK.match(text, printed.end())):   # not "NOMOR : 17 TAHUN"
-                name, behind = printed[1], printed.end()
-            elif label and label[1]:
-                pass   # the text under a label alone on its line
-            elif WORD.fullmatch(lone := text[base:].strip()) and lone[0].isupper() and not lone.isupper():
-                name, behind = lone, len(text)   # "Menetapkan" alone on its line, its colon lost
-            elif (word := re.compile(r"([^\W\d_]+) ?[^\w\s]? ").match(text, base)) and word[1][0].isupper():
-                inner, after = MARK.match(text, word.end()), next((m for m in marks[index + 1:] if m), None)
-                listed = inner and after and item(inner[1])[1] in ("a", "1") and item(after[1])[0] == item(inner[1])[0] \
-                    and follows(item(inner[1])[1], item(after[1])[1])
-                if listed or not word[1].isupper() and line.hang is not None and line.hang - line.x0 >= 0.15 * (right - left):
-                    name, behind = word[1], word.end()
-            if name:
+            if named := _opening_label(printed_row, right - left, bool(label and label[1]), marks[index + 1:]):
+                name, behind = named
                 if closing:
                     events[closing[0]].append(("close", *closing[1:]))
                 events[at].append(("block", row, base, name))

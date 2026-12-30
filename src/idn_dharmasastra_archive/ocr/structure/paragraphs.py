@@ -63,6 +63,34 @@ def is_reference(l: Line, p: Line, clause: int) -> bool:
     return not after or after[0].islower() or int(mark[1]) <= clause
 
 
+def _heading_lookahead(pages: dict[int, list[Line]]) -> tuple[dict, dict]:
+    """The clean heading at each line and the next clean article number after it."""
+    strict, next_article = {}, {}
+    ordered = [l for n in sorted(pages) for l in pages[n] if not l.table and not l.pre]
+    ahead = None
+    for l in reversed(ordered):
+        strict[id(l)] = found = heading(l.text)
+        next_article[id(l)] = ahead
+        if found and found[0] == "pasal" and found[1].isdigit():
+            ahead = int(found[1])
+    return strict, next_article
+
+
+def _append_joined_line(paragraph: list, l: Line, n: int, joiner: Joiner) -> None:
+    """Extend the active paragraph, tracking its hanging indent and last printed line."""
+    _, segments, first = paragraph
+    page, text = segments[-1]
+    if re.search(r"[^\W\d_]-$", text):
+        text = joiner.join(text, l.text, n)
+    elif not (script(text[-1:]) in UNSPACED and script(l.text[:1]) in UNSPACED):
+        text += " "
+    segments[-1] = page, text
+    if len(segments) == 1 and first.page == n:
+        first.hang = l.x0
+    first.last = l
+    segments.append((n, l.text))
+
+
 def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list],
                joiner: Joiner) -> tuple[list[list], dict[int, list[tuple[int, Line]]]]:
     """[kind, [(page, text)], line]: kind is "p", "centred", "table", "pre", or ("h", heading, number).
@@ -78,14 +106,7 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list],
         if body:
             margins[body[0].height == 1].append(right_margin(body))
     article = 0
-    strict, next_article = {}, {}   # the clean heading of each line, and the number of the next clean article heading
-    ordered = [l for n in sorted(pages) for l in pages[n] if not l.table and not l.pre]
-    ahead = None
-    for l in reversed(ordered):
-        strict[id(l)] = heading(l.text)
-        next_article[id(l)] = ahead
-        if strict[id(l)] and strict[id(l)][0] == "pasal" and strict[id(l)][1].isdigit():
-            ahead = int(strict[id(l)][1])
+    strict, next_article = _heading_lookahead(pages)
     for n in sorted(pages):
         lines = pages[n]
         if starts.get(n):
@@ -143,17 +164,7 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list],
                 elif fresh:
                     joined = not ended and not centred and not p_centred
             if joined:
-                segments = out[-1][1]
-                page, text = segments[-1]
-                if re.search(r"[^\W\d_]-$", text):
-                    text = joiner.join(text, l.text, n)
-                elif not (script(text[-1:]) in UNSPACED and script(l.text[:1]) in UNSPACED):
-                    text += " "
-                segments[-1] = page, text
-                if len(segments) == 1 and out[-1][2].page == n:
-                    out[-1][2].hang = l.x0
-                out[-1][2].last = l
-                segments.append((n, l.text))
+                _append_joined_line(out[-1], l, n, joiner)
             else:
                 out.append([("h", *found) if found else "centred" if centred else "p", [(n, l.text)], l])
                 mark = CLAUSE.match(l.text)

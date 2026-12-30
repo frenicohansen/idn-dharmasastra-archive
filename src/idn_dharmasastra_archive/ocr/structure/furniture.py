@@ -77,6 +77,45 @@ def kept_lines(taken: list[Line], facts: tuple[list[Line], float, tuple[float, f
     return kept
 
 
+def _page_number_offsets(zones: dict[int, tuple[list[Line], list[Line]]]) -> tuple[dict[int, int], Counter]:
+    """The difference between printed and PDF page numbers, and how often that difference appears."""
+    number, offsets = {}, Counter()
+    for n, zone in zones.items():
+        for l in (*zone[0], *zone[1]):
+            if match := re.fullmatch(r"[\W_]*(?:[IVXLCDM]+\s?[-–.]\s?)?(\d{1,4})[\W_]*(?:/\s*\d+[\W_]*)?", l.text):
+                offset = number[id(l)] = int(match[1]) - n
+                offsets[offset] += 1
+    return number, offsets
+
+
+def _strip_catchwords(lines: list[Line], following: list[Line]) -> list[Line]:
+    """Take off the lines that repeat the next printed page's first words."""
+    taken = []
+    for l in lines[::-1]:   # one PDF page can hold the end of one printed page and the start of the next
+        if l.table or l.pre or len(l.text) > 45 or not DOTTED.search(l.text):
+            continue
+        at = next(i for i, x in enumerate(lines) if x is l)
+        words = solid(l.text).rstrip(".…")
+        near = (lines[at + 1:] + following)[:6]
+        if words and any(solid(x.text).startswith(words) for x in (near[:1] if not at else near)):   # the first line only repeats the next
+            taken.append(lines.pop(at))
+    if len(lines) < 2 or not following:
+        return taken
+    l, key = lines[-1], letters(lines[-1].text)
+    left, right = min(x.x0 for x in lines), max(x.x1 for x in lines)
+    if not key or l.table or len(l.text) > 45 or l.x0 < (left + right) / 2:
+        return taken
+    if (named := heading(l.text)) and (opens := heading(following[0].text)) and named != opens:
+        return taken   # a heading left alone at the foot, and another opens the next page: not a catchword
+    first = letters("".join(x.text for x in following[:2]))
+    numbers = re.findall(r"\d+", l.text)   # a map coordinate ("124° 55' 15" BT") has three numbers of its own; a catchword one or two
+    if len(numbers) >= 3 and not re.sub(r"\D", "", "".join(x.text for x in following[:2])).startswith("".join(numbers)):
+        return taken
+    if alike(first[:len(key)], key) or DOTTED.search(l.text) and key in first[:300]:
+        taken.append(lines.pop())
+    return taken
+
+
 def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, str]]]:
     """Take page furniture off the edges of each page. Returns what was taken, with the reason, by page."""
     zones = {n: (lines[:5], lines[::-1][:4]) for n, lines in pages.items()}
@@ -105,12 +144,7 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
         return single + [(a, one + two) for (a, one), (_, two) in zip(single, single[1:])]
 
     top_down = {n: (list(top), foot[::-1]) for n, (top, foot) in zones.items()}
-    number, offsets = {}, Counter()
-    for n, zone in zones.items():
-        for l in (*zone[0], *zone[1]):
-            if match := re.fullmatch(r"[\W_]*(?:[IVXLCDM]+\s?[-–.]\s?)?(\d{1,4})[\W_]*(?:/\s*\d+[\W_]*)?", l.text):
-                number[id(l)] = int(match[1]) - n
-                offsets[int(match[1]) - n] += 1
+    number, offsets = _page_number_offsets(zones)
     removed = defaultdict(list)
     for n, zone in zones.items():
         text, echo, measured = set(), {}, {}   # lines found to be text on a second look; for a line, whether other pages print it; its share
@@ -176,29 +210,7 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
         for l, _ in removed[n]:
             pages[n].remove(l)
     order = sorted(pages)
-    for a, b in zip(order, [*order[1:], None]):   # a catchword repeats the next page's first words at the foot
+    for a, b in zip(order, [*order[1:], None]):
         lines, following = pages[a], pages[b][:6] if b else []
-        for l in lines[::-1]:   # one PDF page can hold the end of one printed page and the start of the next
-            if l.table or l.pre or len(l.text) > 45 or not DOTTED.search(l.text):
-                continue
-            at = next(i for i, x in enumerate(lines) if x is l)
-            words = solid(l.text).rstrip(".…")
-            near = (lines[at + 1:] + following)[:6]
-            if words and any(solid(x.text).startswith(words) for x in (near[:1] if not at else near)):   # the first line only repeats the next
-                lines.pop(at)
-                removed[a].append((l, "catchword_of_next_page"))
-        if len(lines) < 2 or not following:
-            continue
-        l, key = lines[-1], letters(lines[-1].text)
-        left, right = min(x.x0 for x in lines), max(x.x1 for x in lines)
-        if not key or l.table or len(l.text) > 45 or l.x0 < (left + right) / 2:
-            continue
-        if (named := heading(l.text)) and (opens := heading(following[0].text)) and named != opens:
-            continue   # a heading left alone at the foot, and another opens the next page: not a catchword
-        first = letters("".join(x.text for x in following[:2]))
-        numbers = re.findall(r"\d+", l.text)   # a map coordinate ("124° 55' 15" BT") has three numbers of its own; a catchword one or two
-        if len(numbers) >= 3 and not re.sub(r"\D", "", "".join(x.text for x in following[:2])).startswith("".join(numbers)):
-            continue
-        if alike(first[:len(key)], key) or DOTTED.search(l.text) and key in first[:300]:
-            removed[a].append((lines.pop(), "catchword_of_next_page"))
+        removed[a].extend((l, "catchword_of_next_page") for l in _strip_catchwords(lines, following))
     return removed
