@@ -10,7 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from idn_dharmasastra_archive.ocr.publish import certification, dataset
-from idn_dharmasastra_archive.ocr.structure import text
+from idn_dharmasastra_archive.ocr.structure import headings, lines, opening, tree
+from idn_dharmasastra_archive.ocr.structure.geometry import Line
 
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
 FILL = "yang diatur menurut ketentuan peraturan ini di seluruh wilayah daerah"   # makes a printed line full
@@ -191,7 +192,7 @@ class TextLayer(unittest.TestCase):
             ("Angka 2 yang", 2, 3, False),
         ):
             with self.subTest(line=line):
-                self.assertEqual(found, text.misread_numbered(line, "pasal", expected, next_article) is not None)
+                self.assertEqual(found, headings.misread_numbered(line, "pasal", expected, next_article) is not None)
 
     def test_centred_misreads_fill_chapter_and_article_gaps_in_structure(self):
         article = "                                {}\n\n" + FILL + ".\n\n"
@@ -338,10 +339,10 @@ class TextLayer(unittest.TestCase):
     def test_a_title_line_that_goes_on_after_the_word_is_a_heading_a_sentence_is_not(self):
         for line in ("PENJELASAN UMUM.", "PENJELASAN PASAL DEMI PASAL", "LAMPIRAN I : PERATURAN MENTERI DALAM NEGERI",
                      "LAMPIRAN : Peraturan Daerah Tingkat I Kalimantan Barat"):
-            self.assertIsNotNone(text.heading(line), line)
+            self.assertIsNotNone(headings.heading(line), line)
         for line in ("Penjelasan pasal demi pasal kiranya tidak diperlukan.", "Lampiran II Undang-undang ini.",
                      "lampiran A-1, A-2, A-3 dan A-4."):
-            self.assertIsNone(text.heading(line), line)
+            self.assertIsNone(headings.heading(line), line)
 
     def test_a_heading_after_a_closing_quotation_mark_is_a_heading(self):
         regulation, _ = build(digital(1, "\n".join((
@@ -989,7 +990,7 @@ Isi pasal ini.
     def test_a_layout_block_is_read_row_by_row(self):
         def line(raw, page=1):
             indent = len(raw) - len(raw.lstrip())
-            return text.Line(raw, indent, 0, len(raw), 1, page)
+            return Line(raw, indent, 0, len(raw), 1, page)
 
         rows = ["Menimbang    : bahwa perlu menetapkan peraturan;",
                 "Mengingat    : 1. Pasal   5   ayat   (2)   Undang-Undang Dasar;",
@@ -999,7 +1000,7 @@ Isi pasal ini.
         found = [["centred", [(1, "PERATURAN PEMERINTAH")], line("          PERATURAN PEMERINTAH")],
                  ["pre", [(1, raw) for raw in rows], line(rows[0])],
                  [("h", "pasal", "1"), [(1, "Pasal 1")], line("                    Pasal 1")]]
-        held = text.opening(found)[1]
+        held = opening.opening(found)[1]
         self.assertEqual([("block", 0, 0, "Menimbang"), ("block", 1, 0, "Mengingat"), ("item", 1, 15, "1.", None),
                           ("item", 2, 15, "2."), ("close", 3, 30), ("block", 4, 0, "Menetapkan")],
                          [event[:4] if event[0] == "item" and event[4] else event for event in held])
@@ -1022,7 +1023,7 @@ class ListItems(unittest.TestCase):
                  {"type": "pasal", "label": "Pasal 5", "number": "5", "level": 5, "start": 3, "page": 1, "file": "f"},
                  {"type": "ayat", "label": "(1)", "number": "1", "level": 6, "start": 4, "page": 1, "file": "f"},
                  {"type": "angka", "label": "2.", "number": "2", "level": 6, "start": 5, "page": 2, "file": "f"}]
-        self.assertEqual("f/pasal-I", text.tree(nodes, 6)[-1]["parent"])
+        self.assertEqual("f/pasal-I", tree.tree(nodes, 6)[-1]["parent"])
 
 
 class AmendingLaw(unittest.TestCase):
@@ -1124,15 +1125,15 @@ class AmendingLaw(unittest.TestCase):
         for law in laws:   # the second "Pasal I" stands alone: a misread "Pasal 1"
             with self.subTest(law=law[:30]):
                 with_rule = self.parents(digital(1, law))
-                with patch.object(text, "amended", lambda stack, node, later=(): None):
+                with patch.object(tree, "amended", lambda stack, node, later=(): None):
                     self.assertEqual(self.parents(digital(1, law)), with_rule)
 
 
 class NoLostCharacters(unittest.TestCase):
     def test_a_dropped_line_stops_the_build(self):
-        whole = text.page_lines
+        whole = lines.page_lines
         with patch.object(dataset, "page_lines", lambda page, doubts: whole(page, doubts)[1:]):
-            with self.assertRaises(text.LostCharacters):
+            with self.assertRaises(lines.LostCharacters):
                 build(digital(1, "Kalimat pertama.\n\nKalimat kedua."))
 
 

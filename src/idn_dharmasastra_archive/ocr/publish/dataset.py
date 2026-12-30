@@ -46,10 +46,13 @@ from ..judge.page import (article_gaps, clause_gaps, page_doubts, shown_engine, 
                           stamped, touches)
 from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
-from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, Line, LostCharacters, block_text, column,
-                             item, letters, likely_picture, missing_chapters, opening, page_lines, paragraphs, recovered_headings,
-                             restore_letter_l, scripts, solid, squash,
-                             strip_furniture, tree)
+from ..structure.furniture import strip_furniture
+from ..structure.geometry import Line, column, solid, squash
+from ..structure.headings import LEVEL, letters, missing_chapters, recovered_headings, restore_letter_l
+from ..structure.lines import KIND, MARK, UNREADABLE, LostCharacters, block_text, item, likely_picture, page_lines, scripts
+from ..structure.opening import BLOCK, WORD, opening
+from ..structure.paragraphs import Joiner, paragraphs
+from ..structure.tree import tree
 from ..structure.view import annotate
 from . import certification
 

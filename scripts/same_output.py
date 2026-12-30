@@ -235,7 +235,7 @@ def classify(record, audit, sought):
                     if export.search_text(text, year) != export.search_text(text, 1973):
                         tags.add("old_search_spelling")
                 if "other_script" in sought and not text.isascii():
-                    scripts = ocr_attr("scripts", "structure.text", "dataset_text")(Counter(text))
+                    scripts = ocr_attr("scripts", "structure.lines", "structure.text", "dataset_text")(Counter(text))
                     if scripts and scripts[0] != "LATIN":
                         tags.add("other_script")
     return tags, former, gpu
@@ -249,7 +249,7 @@ def published_evidence(path):
     facts = dataset.facts_of(*ocr_attr("scope", "publish.dataset", "dataset", "dataset_text")(record)).get(record["bpk_id"])
     try:
         _, pages = ocr_attr("build", "publish.dataset", "dataset", "dataset_text")(record, facts)
-    except ocr_attr("LostCharacters", "structure.text", "dataset_text"):
+    except ocr_attr("LostCharacters", "structure.lines", "structure.text", "dataset_text"):
         return {"lost_characters"}
     except ValueError:
         return set()

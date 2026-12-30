@@ -10,7 +10,9 @@ from statistics import median
 import unicodedata
 from zlib import crc32
 
-from ..structure.text import MARK, Line, heading, likely_picture
+from ..structure.geometry import Line
+from ..structure.headings import heading
+from ..structure.lines import MARK, likely_picture
 
 MODEL = Path(__file__).with_name("certification_weights.json")
 SIZE = 32768

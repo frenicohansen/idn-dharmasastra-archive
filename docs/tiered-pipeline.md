@@ -23,7 +23,7 @@ The code under `src/idn_dharmasastra_archive/ocr/` is one stage per folder, in t
 | `sources` | `sources.py` | finds and fetches the original files |
 | `read` | `poppler`, `indra`, `indra_worker`, `second_reader`, `guided_reading`, `mixed_reader`, `colour_ink`, `ruled_tables`, `orientation`, `page_facts`, `page_jobs`, `office`, `office_odf` | one engine reads one page and stores its raw reading under `candidates` |
 | `judge` | `native`, `ocr_router`, `vlm_guard`, `file_owner`, `page`, `language`, `mixed`, `faded` | decides whether a reading is accepted, doubtful or must be read again |
-| `structure` | `text`, `view`, `tables`, `reading_order` | builds text, structure, tables and views from the candidates. `text` is the only program that finds headings |
+| `structure` | `geometry`, `lines`, `furniture`, `headings`, `paragraphs`, `opening`, `tree`, `view`, `tables`, `reading_order` | builds text, structure, tables and views from the candidates. `headings` finds and recovers headings |
 | `convert` | `convert.py` | turns one PDF into one record: the loop of read, judge, read again, and `apply_outcome` for pages read later |
 | `evaluate` | `evaluate.py` | scores readings against stored ones (`evaluate-ocr`) |
 | `publish` | `export`, `search`, `dataset` | the open dataset (`build-dataset`), chunks cut from it (`export-laws`), the search index (`search-laws`) |

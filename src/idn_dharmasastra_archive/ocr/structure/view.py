@@ -11,7 +11,7 @@ from ..read.indra_worker import GUIDED_ENGINE
 from ..record import FADED, INDRA, MIXED, SCRIPT_READER, VLM
 from .reading_order import restore_order
 from .tables import attach_tables, parse_table
-from .text import heading
+from .headings import heading
 
 VLM_TABLE = re.compile(r"(?is)<table\b.*?</table>")
 
