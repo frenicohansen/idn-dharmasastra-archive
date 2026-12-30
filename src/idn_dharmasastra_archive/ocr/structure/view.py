@@ -85,20 +85,20 @@ def set_view(file_id: str, page: dict, engine: str | None = None, *, candidate: 
         for block in page["blocks"]:
             if block["label"] == "Text" and is_heading(block["text"].strip()):
                 block["label"] = "Section-Header"
-            if table := block.get("table"):
-                for row in table["rows"]:
-                    for cell in row:
-                        if "text_without_nested_tables" in cell:
-                            cell["text"] = cell.pop("text_without_nested_tables")
-                block["text"] = "\n".join(" | ".join(cell["text"] for cell in row) for row in table["rows"] if row)
     elif engine == SCRIPT_READER:
         page.update(markdown=candidate["text"], lines=copy.deepcopy(candidate.get("lines", [])),
                     blocks=text_blocks(candidate["text"]))
     else:
         build = vlm_blocks if engine == VLM else text_blocks
         page.update(markdown=candidate["text"], lines=[], blocks=build(candidate["text"]))
-    page["blocks"] = [{**block, "id": f"{file_id}:p{page['page']}:b{number}"}
-                      for number, block in enumerate(page["blocks"], 1)]
+    blocks: list[dict] = []
+    for number, block in enumerate(page["blocks"], 1):
+        block = {**block, "id": f"{file_id}:p{page['page']}:b{number}"}
+        if block.get("nested_table"):   # its text is already printed inside the cell of the table before it
+            blocks[-1].setdefault("nested", []).append(block)
+        else:
+            blocks.append(block)
+    page["blocks"] = blocks
 
 
 def annotate(file: dict, *, reading: Callable[[dict], tuple[str | None, dict | None]] | None = None) -> list[dict]:

@@ -192,8 +192,10 @@ class OfficeTests(unittest.TestCase):
         regulation, _ = dataset.build({"bpk_id": 42, "files": [file]}, None)
         self.assertEqual(regulation["text"].count("Jenis Unik"), 1)
         self.assertEqual([table.get("nested", False) for table in regulation["tables"]], [False, True])
-        self.assertEqual(regulation["tables"][0]["rows"][0][0]["text"], "Sebelum\nSesudah")
-        self.assertEqual(sum(row["search_text"].count("jenis unik") for row in export.regulation_chunks(regulation)), 1)
+        self.assertEqual(regulation["tables"][0]["rows"][0][0]["text"], "Sebelum\nJenis Unik | Tarif\nSesudah")
+        self.assertLess(regulation["text"].index("Jenis Unik"), regulation["text"].index("Sesudah"))
+        self.assertIn(f"42:{regulation['tables'][1]['id']}:r1",
+                      [chunk["id"] for chunk in export.regulation_chunks(regulation)])
 
     def test_writer_master_page_text_stays_in_the_candidate_outside_the_body(self):
         body = odf("<text:p>Pasal 1</text:p>").replace(b"<office:body>", b"""

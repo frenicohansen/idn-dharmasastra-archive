@@ -349,8 +349,6 @@ class Reading:
                         raise ValueError("Office table exceeds extraction limits")
                     self.use_text(len(text) * (repeat - 1))
                     cell = {"text": text, "header": header, "colspan": colspan, "rowspan": rowspan}
-                    if any("table" in block for block in parts):
-                        cell["text_without_nested_tables"] = "\n".join(block["text"] for block in parts if "table" not in block)
                     if rate := COMBINED_RATE.fullmatch(text):
                         cell["review"] = {"reason": "amount_and_rate_unit_in_one_cell", "status": "needs_review",
                                           "amount": rate[1], "unit": rate[2]}

@@ -316,7 +316,7 @@ Notes on `structure`:
 | `columns` | `integer \| null` | Number of columns, or `null` for digital-PDF aligned layout blocks | `null` (or `10`) |
 | `continues` | `string \| null` | `id` of the previous page's table when a scanned table continues across pages, else `null` | `null` |
 | `rows` | `array \| null` | Array of rows (each row is an array of `{text, column, colspan, rowspan, header}` cells), or `null` for digital-PDF aligned layout blocks kept inside fenced code blocks (` ``` `) in `text` | `null` (or `[[{"text": "118°BT", "column": 0, "colspan": 1, "rowspan": 1, "header": true}, ...]]`) |
-| `nested` | `true` (optional) | The grid came from a table inside an Office table cell. The grid appears once in `text` and is indexed there | `true` |
+| `nested` | `true` (optional) | The grid came from a table inside an Office table cell. Its text is printed in place in that cell, and `start` and `end` are those of the surrounding table | `true` |
 
 #### `automatic_tables[]`
 

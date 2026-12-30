@@ -176,7 +176,7 @@ class Chunker:
         by_page = {(page["file"], page["page"]): page for page in self.regulation["pages"]}
         known: dict[str, tuple[list[str], list[int]]] = {}   # the column labels and pages of each table
         for table in self.regulation["tables"]:
-            if table["rows"] is None or table.get("nested"):   # already in the text chunks
+            if table["rows"] is None:   # a layout kept as printed: its text is in the chunks of the text
                 continue
             labels, header = column_labels(table)
             pages = [table["page"]]

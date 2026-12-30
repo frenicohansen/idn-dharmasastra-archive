@@ -147,13 +147,10 @@ def same_characters(table: dict, pieces: list[Line]) -> bool:
     return Counter(cells) == Counter("".join(solid(piece.text) for piece in pieces))
 
 
-def block_text(block: dict, *, omit_nested_tables: bool = False) -> str:
+def block_text(block: dict) -> str:
     """The text of a block as printed. A reader without positions (Office, the VLM) writes a table row as
     "cell | cell": the bars are not print."""
     if "table" in block and not block.get("bbox"):
-        if omit_nested_tables:
-            return "\n".join(" ".join(cell.get("text_without_nested_tables", cell["text"]) for cell in row)
-                             for row in block["table"]["rows"] if row)
         return "\n".join(" ".join(cell["text"] for cell in row) for row in block["table"]["rows"] if row)
     return block["text"]
 

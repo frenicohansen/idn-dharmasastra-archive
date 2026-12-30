@@ -43,7 +43,8 @@ class Block(TypedDict):
     bbox: NotRequired[list[float]]  # Indra and Office blocks; a VLM block has none
     table: NotRequired[dict]        # parsed rows, with the position of each cell
     table_warning: NotRequired[str]
-    nested_table: NotRequired[bool]
+    nested_table: NotRequired[bool]    # Office: printed inside a cell of the table before it
+    nested: NotRequired[list[dict]]    # structure: those tables, held by the table they are printed in
     role: NotRequired[str]          # Office print header or footer
 
 

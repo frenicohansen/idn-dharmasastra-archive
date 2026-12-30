@@ -48,7 +48,6 @@ from ..judge import file_owner, language, mixed, office
 from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import (article_gaps, clause_gaps, page_doubts, shown_engine, shown_reading, sound_scan, stamp_boxes,
                           stamped, touches)
-from ..read.office import ENGINES as OFFICE_ENGINES
 from ..read.second_reader import disagreements
 from ..read.table_cells import ENGINE as TABLE_CELLS
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
@@ -159,12 +158,13 @@ class Writer:
                 rows.insert(1, "|" + " --- |" * table["column_count"])
                 self.add(file, n, "\n".join(rows))
                 place(n, start, len(self.text))
-                self.tables.append({
-                    "id": line.table["id"], "file": file, "page": n, "start": start, "end": len(self.text),
-                    "columns": table["column_count"], "continues": links.get(line.table["id"]),
-                    **({"nested": True} if line.table.get("nested_table") else {}),
-                    "rows": [[{k: cell[k] for k in ("text", "column", "colspan", "rowspan", "header")}
-                              for cell in row] for row in table["rows"]]})
+                for block in (line.table, *line.table.get("nested", ())):   # a nested grid lies inside this text
+                    self.tables.append({
+                        "id": block["id"], "file": file, "page": n, "start": start, "end": len(self.text),
+                        "columns": block["table"]["column_count"], "continues": links.get(block["id"]),
+                        **({"nested": True} if block.get("nested_table") else {}),
+                        "rows": [[{k: cell[k] for k in ("text", "column", "colspan", "rowspan", "header")}
+                                  for cell in row] for row in block["table"]["rows"]]})
             elif kind == "pre":
                 cut = min(len(text) - len(text.lstrip()) for _, text in segments)
                 self.add(file, n, "```\n" + "\n".join(text[cut:] for _, text in segments) + "\n```")
@@ -364,9 +364,8 @@ def reading_characters(page: dict, candidate: dict | None = None) -> Counter:
     if page["selected_engine"] == POPPLER:
         return Counter(solid(page["candidates"][POPPLER]["text"]))
     candidate = (page["candidates"].get(shown_engine(page)) or {}) if candidate is None else candidate
-    omit_nested = page["selected_engine"] in OFFICE_ENGINES
-    return Counter(solid("".join(block_text(block, omit_nested_tables=omit_nested)
-                                 for block in candidate.get("blocks", page["blocks"]))))
+    return Counter(solid("".join(block_text(block) for block in candidate.get("blocks", page["blocks"])
+                                 if not block.get("nested_table"))))
 
 
 def raw_mark(page: dict, line) -> tuple[int, dict] | None:
