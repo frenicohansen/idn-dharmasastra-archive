@@ -52,6 +52,17 @@ class ReadingResults(unittest.TestCase):
                 result = self.run_step(step, directory)["pages"][1]
                 self.assertEqual({"errors": ["f page 1: RuntimeError: failed reading"]}, result)
 
+    def test_a_new_job_reaches_the_page_and_resumes_without_another_job_list(self):
+        item = {"entry": {}, **{name: [] for name in pass_jobs.JOBS}, "extra_reading": [2]}
+        self.assertTrue(convert.page_jobs(item, {})["2"]["extra_reading"])
+        self.assertEqual([2], pass_jobs.remaining({"f": item}, {})["f"]["extra_reading"])
+        got = {"f": {**pass_jobs.empty_outcome(), "extra_reading": {2: {"raw": "reading"}}}}
+        pass_jobs.check_outcome({"f": item}, got)
+        self.assertIsNone(pass_jobs.remaining({"f": item}, got))
+        got["f"]["extra_reading"][3] = {"raw": "unplanned"}
+        with self.assertRaisesRegex(ValueError, "results for pages that were not planned"):
+            pass_jobs.check_outcome({"f": item}, got)
+
     def test_old_checkpoints_supply_defaults_for_later_readings(self):
         old = {"f": {"indra": {}, "ruled": {}, "facts": {}, "poppler": None, "png": [], "errors": []}}
         self.assertEqual({"f": pass_jobs.empty_outcome()}, pass_jobs.outcome_from_json(old))

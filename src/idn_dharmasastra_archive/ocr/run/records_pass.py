@@ -196,6 +196,7 @@ class Pass(Run):
             tables, second, gpu, mixed = set(item["tables"]), set(item["second"]), set(item["gpu"]), set(item["mixed"])
             scripts, guided, cells = set(item["script"]), set(item["guided"]), set(item["cells"])
             wanted = set(item["facts"]) | tables | second | gpu | mixed | scripts | guided | cells
+            wanted.update(n for key in item.keys() - {"entry"} - set(JOBS) for n in item[key])
             rendered = tables | second | gpu | cells   # these pages are rendered at 300 DPI, so their turn can be derived
             pages = info[file["id"]] = {}
             for page in file["pages"]:

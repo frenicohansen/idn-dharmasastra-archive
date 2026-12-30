@@ -176,7 +176,9 @@ def remaining(work: dict, outcome: dict) -> dict | None:
         if "script" in item:
             rest["script"] = [n for n in item["script"]
                               if n not in got.get("script", {}) and n not in got.get("script_gate", {})]
-        if any(rest.get(job) for job in JOBS):
+        for job in item.keys() - {"entry"} - set(JOBS):
+            rest[job] = [n for n in item[job] if n not in got.get(job, {})]
+        if any(pages for key, pages in rest.items() if key != "entry"):
             left[file_id] = rest
     return left or None
 
@@ -205,6 +207,10 @@ def check_outcome(work: dict, outcome: dict) -> None:
         item = work.get(file_id)
         if item is None:
             raise ValueError(f"unplanned file {file_id}")
+        for key in got.keys() - empty_outcome().keys():
+            value = got[key]
+            if not isinstance(value, dict) or not set(value) <= set(item.get(key, ())):
+                raise ValueError(f"{file_id}: {key} results for pages that were not planned")
         asked = set(item["facts"]) | set(item["indra"])
         if (not set(got["facts"]) <= set(item["facts"]) or not set(got["indra"]) <= asked
                 or not set(got["ruled"]) <= asked | set(item["tables"])):

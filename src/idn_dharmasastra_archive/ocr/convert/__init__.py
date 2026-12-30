@@ -276,7 +276,7 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
     page that gets ruled tables) of a page with an Indra reading, ``lines`` (its lines, for a second reading and
     the turn), ``orient`` when the page has no ``orientation`` yet and ``orientation`` when it has, ``flag`` for a
     Tier 1 page without a reading, ``indra_mc`` for the visual script classifier."""
-    lists = {job: set(item.get(job, ())) for job in JOBS}
+    lists = {job: set(item.get(job, ())) for job in dict.fromkeys((*JOBS, *item)) if job != "entry"}
     jobs = {}
     for number in sorted(set().union(*lists.values())):
         extra = info.get(str(number), {})
@@ -290,6 +290,8 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "cells": number in lists["cells"],
                              "faded": bool(extra.get("faded")),
                              "indra_mc": float(extra.get("indra_mc", 0.0))}
+        for job in lists.keys() - set(JOBS):
+            jobs[str(number)][job] = number in lists[job]
         if number in lists["script"]:
             jobs[str(number)]["indra_text"] = extra.get("indra_text", "")
     return jobs
