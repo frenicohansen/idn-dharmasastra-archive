@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from difflib import SequenceMatcher
 from functools import lru_cache
-from itertools import groupby, islice
+from itertools import groupby, islice, pairwise
 from statistics import median
 
 from ..record import FURNITURE, POPPLER
@@ -52,6 +52,9 @@ WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 UNSPACED = {"CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC"}   # Unicode names of scripts without word spaces
 SAME_ROW = 0.5     # centres closer than this many line heights share a printed line
 REPEATED = 0.8    # share of the nearby pages that print a line in its place: a running header or footer
+GUTTER = 1.5      # the strip between two texts printed side by side, in line heights
+OVER = 1.5        # a line that runs over two texts side by side reaches this far past the strip between them, in line heights
+HOLE = 6          # the most a line of such a text may stand from the one before it, in line heights
 TOUCH = 1.5        # a line within this many usual gaps between lines of a line of the text stands in its flow
 
 
@@ -272,10 +275,11 @@ def block_pieces(page: dict) -> list[tuple[dict, list[Line]]]:
     return out
 
 
-def rejoin_rows(blocks: list[tuple[dict, list[Line]]]) -> list[tuple[dict, list[Line]]]:
+def rejoin_rows(blocks: list[tuple[dict, list[Line]]], apart: dict[int, tuple[int, int]]) -> list[tuple[dict, list[Line]]]:
     """Bring the pieces of one printed line together when the reader put them in two text blocks.
 
-    The piece that stands further from the rest of its own block moves to the other one."""
+    The piece that stands further from the rest of its own block moves to the other one. Pieces that ``side_by_side``
+    found in two texts (``apart``) stay on their own side."""
     text = [pieces for block, pieces in blocks if block["label"] != "Table" and block.get("bbox")]
 
     def alone(piece, pieces):
@@ -283,7 +287,7 @@ def rejoin_rows(blocks: list[tuple[dict, list[Line]]]) -> list[tuple[dict, list[
 
     def beside(a, b):
         return (abs(a.middle - b.middle) < SAME_ROW * min(a.height, b.height)
-                and -a.height < max(a.x0 - b.x1, b.x0 - a.x1) < 2 * a.height)
+                and -a.height < max(a.x0 - b.x1, b.x0 - a.x1) < 2 * a.height and apart.get(id(a)) == apart.get(id(b)))
 
     moved = False
     for here in text:
@@ -306,6 +310,67 @@ def rejoin_rows(blocks: list[tuple[dict, list[Line]]]) -> list[tuple[dict, list[
         if pieces:
             out.append((block, pieces))
     return out
+
+
+def side_by_side(blocks: list[tuple[dict, list[Line]]]) -> tuple[list[tuple[dict, list[Line]]], dict[int, tuple[int, int]]]:
+    """Two texts printed side by side (two officials who sign next to each other): each one whole, the left one first.
+
+    Take a vertical line through a strip of at least ``GUTTER`` line heights between two pieces on one row. The pieces
+    between the nearest pieces that cross the line, over and under, are one text on its left and one on its right when
+    a piece runs well over both above them (a spread of two printed pages has none), the strip stays that wide over all of
+    them, each side holds two pieces or more and is a third of the page wide or more, no piece stands more than ``HOLE``
+    heights from the one before it in its text, the two share two rows or more and open on one row, and no
+    block lies on both sides or holds a table. A footer or a bare number is left where it was. A text is never cut: each is
+    read whole, top to bottom, the left one first, unless the right one starts more than a line higher than the left
+    one (it prints a date over itself): then the right one. Returns the blocks and, for each piece of the
+    texts, (text, side), so that ``rejoin_rows`` does not put a printed line together
+    over the strip."""
+    pieces = [piece for _, row in blocks for piece in row]
+    if len(blocks) < 4 or any(not block.get("bbox") for block, _ in blocks):
+        return blocks, {}
+    unit = median([p.height for p in pieces]) or 1
+    span = max(p.x1 for p in pieces) - min(p.x0 for p in pieces)
+    home = {id(p): at for at, (_, row) in enumerate(blocks) for p in row}
+    furniture = lambda p: blocks[home[id(p)]][0]["label"] in FURNITURE or bool(re.fullmatch(r"\W*\d{1,4}\W*", p.text))   # a page number stays where it was
+    found, sides, tried = [], {}, set()
+    for a in pieces:
+        for b in pieces:
+            line = (a.x1 + b.x0) / 2
+            if b.x0 - a.x1 < GUTTER * unit or abs(a.middle - b.middle) >= SAME_ROW * unit or round(line / unit) in tried:
+                continue
+            tried.add(round(line / unit))
+            cross = [p for p in pieces if p.x0 < line - OVER * unit and p.x1 > line + OVER * unit]
+            row = (a.middle + b.middle) / 2
+            top = max((p.y1 for p in cross if p.middle < row), default=-float("inf"))   # a line that only reaches over the strip is the edge of a page, not a text over both
+            end = min((p.y0 for p in cross if p.middle > row), default=float("inf"))
+            wide = {home[id(p)] for p in cross}   # blocks that run over the strip belong to neither text
+            inside = [p for p in pieces if top < p.middle < end and home[id(p)] not in wide and not furniture(p)]
+            left, right = [p for p in inside if p.x0 + p.x1 < 2 * line], [p for p in inside if p.x0 + p.x1 >= 2 * line]
+            blocked = {home[id(p)] for p in inside}
+            if (top == -float("inf") or len(left) < 2 or len(right) < 2 or len(left) + len(right) != len(inside) or any(sides.get(id(p)) for p in inside)
+                    or any(blocks[at][0]["label"] == "Table" or any(not top < q.middle < end for q in blocks[at][1])
+                           or len({q.x0 + q.x1 < 2 * line for q in blocks[at][1]}) > 1 for at in blocked)):
+                continue
+            shared = sorted(p.middle for p in left if any(abs(p.middle - q.middle) < SAME_ROW * unit for q in right))
+            rows = len(shared) and 1 + sum(b - a >= SAME_ROW * unit for a, b in pairwise(shared))
+            over = min(blocks[home[id(p)]][0]["bbox"][1] for p in left)
+            abreast = abs(min((blocks[home[id(q)]][0]["bbox"][1] for q in right if blocks[home[id(q)]][0]["bbox"][3] > over),
+                              default=-float("inf")) - over) <= SAME_ROW * unit
+            clear = min(p.x0 for p in right) - max(p.x1 for p in left) >= unit
+            apart = all(max(p.x1 for p in side) - min(p.x0 for p in side) >= span / 3 for side in (left, right))
+            held = all(q.y0 - p.y1 <= HOLE * unit for side in (left, right) for p, q in pairwise(sorted(side, key=lambda p: p.y0)))
+            joined = end - max(p.y1 for p in inside) < GUTTER * unit   # a line over both right under them: the two texts go on as one
+            if rows >= 2 and abreast and clear and apart and held and not joined:
+                found.append((sorted({home[id(p)] for p in left}), sorted({home[id(p)] for p in right})))
+                sides.update({id(p): (len(found), int(p in right)) for p in inside})
+    order = list(range(len(blocks)))
+    for lefts, rights in found:
+        higher = min(q.y0 for at in lefts for q in blocks[at][1]) - min(q.y0 for at in rights for q in blocks[at][1])   # by the printed lines: a block's box can reach up over a signature
+        first = (rights, lefts) if higher > unit else (lefts, rights)   # a ragged top is no start above: it takes a whole line
+        group = [at for side in first for at in sorted(side, key=lambda at: blocks[at][0]["bbox"][1])]   # a side is never cut
+        for slot, at in zip(sorted(order.index(at) for at in group), group):
+            order[slot] = at
+    return [blocks[at] for at in order], sides
 
 
 def printed_order(blocks: list[tuple[dict, list[Line]]], doubts: list[str]) -> list[tuple[dict, list[Line]]]:
@@ -475,7 +540,7 @@ def page_lines(page: dict, doubts: list[str]) -> list[Line]:
         out = text_layer_lines(page)
     else:
         out = []
-        for block, pieces in printed_order(rejoin_rows(block_pieces(page)), doubts):
+        for block, pieces in printed_order(rejoin_rows(*side_by_side(block_pieces(page))), doubts):
             placed = bool(page["lines"]) and bool(block.get("bbox"))
             rows = printed_rows(pieces) if placed else [[piece] for piece in pieces]
             seen = columns_seen(rows) if placed else (0, 0, 0)

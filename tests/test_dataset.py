@@ -522,6 +522,57 @@ class LetterL(unittest.TestCase):
         self.assertEqual([], evidence[0]["changed_words"])
 
 
+class SideBySide(unittest.TestCase):
+    def signing(self, order, lift=0):
+        """Two officials who sign next to each other, the left one and the right one, in the reader's ``order``; the right
+        one stands ``lift`` pixels higher."""
+        left = plain([("Diundangkan di Pekalongan", 100, 800, 900), ("SEKRETARIS DAERAH,", 100, 900, 800), ("ttd", 300, 1000, 400)])
+        right = plain([("Ditetapkan di Pekalongan", 1300, 800 - lift, 2000), ("WALIKOTA PEKALONGAN,", 1300, 900 - lift, 2000),
+                       ("ttd", 1500, 1000 - lift, 1600)])
+        names = plain([("SRI RUMININGSIH", 150, 1200, 850)]), plain([("ACHMAD AFZAN", 1400, 1200, 1900)])
+        blocks = {"left": left, "right": right, "sri": names[0], "achmad": names[1]}
+        return build(scanned(1, [plain(body_lines(3, 300)), *(blocks[name] for name in order)]))
+
+    def test_each_official_is_read_whole_before_the_other(self):
+        regulation, _ = self.signing(["left", "right", "achmad", "sri"])
+        words = ("Diundangkan", "SEKRETARIS", "SRI RUMININGSIH", "Ditetapkan", "WALIKOTA", "ACHMAD")
+        places = [regulation["text"].index(word) for word in words]
+        self.assertEqual(sorted(places), places)
+
+    def test_the_order_the_reader_gave_does_not_matter(self):
+        texts = {tuple(order): self.signing(order)[0]["text"] for order in (
+            ["left", "right", "achmad", "sri"], ["left", "sri", "right", "achmad"], ["right", "achmad", "left", "sri"])}
+        self.assertEqual(1, len(set(texts.values())))
+
+    def test_a_right_text_that_starts_higher_is_read_whole_before_the_left_one(self):
+        """The date and the title of the right official stand above the left text: none of them is parted from the name."""
+        date = plain([("Ditetapkan di Pekalongan pada tanggal 1 Mei 2020", 1300, 700, 2000)])
+        title = plain([("PRESIDEN REPUBLIK INDONESIA,", 1300, 790, 2000)])
+        left = plain([("DEWAN PERWAKILAN RAKYAT DAERAH", 100, 800, 900), ("KETUA,", 100, 900, 500), ("ttd", 300, 1000, 400)])
+        right = plain([("ttd", 1500, 1000, 1600), ("ACHMAD AFZAN", 1400, 1200, 1900)])
+        names = plain([("SRI RUMININGSIH", 150, 1200, 850)])
+        regulation, _ = build(scanned(1, [plain(body_lines(3, 300)), date, left, title, names, right]))
+        words = ("Ditetapkan", "PRESIDEN", "ACHMAD", "DEWAN", "KETUA", "SRI RUMININGSIH")
+        places = [regulation["text"].index(word) for word in words]
+        self.assertEqual(sorted(places), places)
+
+    def test_a_ragged_top_is_not_a_start_above(self):
+        """The right text stands a few pixels higher than the left one: the left one is read first, as printed."""
+        regulation, _ = self.signing(["right", "achmad", "left", "sri"], lift=10)
+        words = ("Diundangkan", "SEKRETARIS", "SRI RUMININGSIH", "Ditetapkan", "WALIKOTA", "ACHMAD")
+        places = [regulation["text"].index(word) for word in words]
+        self.assertEqual(sorted(places), places)
+
+    def test_a_label_beside_its_text_is_not_two_texts(self):
+        labels = plain([("Menimbang :", 100, 800, 600)]), plain([("Mengingat :", 100, 1300, 600)])
+        texts = plain([(f"a. {BODY}", 900, 800, 2000), (f"b. {BODY}", 900, 860, 2000)]), plain(
+            [(f"1. {BODY}", 900, 1300, 2000), (f"2. {BODY}", 900, 1360, 2000)])
+        regulation, _ = build(scanned(1, [plain(body_lines(3, 300)), labels[0], texts[0], labels[1], texts[1]]))
+        words = ("Menimbang", "a. yang", "Mengingat", "1. yang")
+        places = [regulation["text"].index(word) for word in words]
+        self.assertEqual(sorted(places), places)
+
+
 class GuidedReading(unittest.TestCase):
     """The guided reading of an Indra page is the text of the page; the raw reading stays as evidence."""
 
