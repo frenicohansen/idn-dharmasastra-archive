@@ -52,6 +52,18 @@ class ReadingResults(unittest.TestCase):
                 result = self.run_step(step, directory)["pages"][1]
                 self.assertEqual({"errors": ["f page 1: RuntimeError: failed reading"]}, result)
 
+    def test_a_failed_gpu_move_does_not_deliver_the_turn(self):
+        chunk = {"pages": {1: {"errors": ["render failed"], "turn": 90}}, "seconds": {}}
+        pool = SimpleNamespace(map=lambda *args, **kwargs: [chunk])
+        with tempfile.TemporaryDirectory() as directory:
+            spec = {"out": directory, "workers": 1, "regulations": {
+                "7": {"f": {"pdf": "unused.pdf", "pages": {"1": {"facts": False}}}}}}
+            with patch.object(convert.concurrent.futures, "ProcessPoolExecutor") as executor, \
+                    patch.object(convert.page_facts, "poppler_version", return_value="test"):
+                executor.return_value.__enter__.return_value = pool
+                got = convert.read_spec(spec)["7"]["f"]
+        self.assertEqual(({}, set(), ["render failed"]), (got["turn"], got["png"], got["errors"]))
+
     def test_a_new_job_reaches_the_page_and_resumes_without_another_job_list(self):
         item = {"entry": {}, **{name: [] for name in pass_jobs.JOBS}, "extra_reading": [2]}
         self.assertTrue(convert.page_jobs(item, {})["2"]["extra_reading"])
