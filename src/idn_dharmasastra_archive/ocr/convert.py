@@ -486,7 +486,8 @@ def read_chunk(task: dict) -> dict:
                     ppm = render_page(pdf, number, temp, png=False)
                     bgr300 = cv2.imread(str(ppm), cv2.IMREAD_COLOR)
                     gray = gray_like_png(bgr300)
-                    if gray.size > colour_ink.MAX_PIXELS:   # a map or poster: no colour step, and no colour copy kept
+                    if bgr300 is not None and bgr300.shape[0] * bgr300.shape[1] > colour_ink.MAX_PIXELS:
+                        # a map or poster: no colour step, and no colour copy kept
                         bgr300 = None
                     seconds["render"] += cpu() - begun
                     seconds["renders"] += 1

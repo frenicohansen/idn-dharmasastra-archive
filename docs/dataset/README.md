@@ -106,7 +106,7 @@ for kind, count in by_type_regs.most_common():
 4. Scanned pages and pages with broken or incomplete text layers were rendered at 300 DPI and read on CPU with Indra 1.3.1 `tiny`.
 5. A machine-learning router checked each scanned page and queued hard pages (such as degraded scans and dense tables) for LightOnOCR-2-1B, whose reading was cross-checked against Indra before replacing it.
 6. Every scanned line containing a digit or Roman numeral was read a second time with PP-OCRv5 mobile Latin so number disagreements could be flagged without silently changing digits.
-7. Indonesian scanned pages could also receive conservative word-level edits from a character language model (`indra_tiny_lm`) and, for laws before 1986, a recognizer further trained on old scans (`indra_mixed`), while keeping every raw reading untouched.
+7. Indonesian scanned pages could also receive conservative word-level edits from a character language model (`indra_tiny_lm`) and, for laws before 1986, a recognizer further trained on old scans (`indra_mixed`), and scanned pages with coloured ink (stamps, signatures) over black print could be read once more with the ink faded (`indra_tiny_faded`), taken only for lines the ink touches, while keeping every raw reading untouched.
 8. Pages printed in non-Latin scripts were classified and read with dedicated CPU script readers (PP-OCRv5 and Tesseract 5), or left unread with a link to the scan when confidence was too low.
 9. The dataset builder joined lines, stripped repeated headers, footers, page numbers and catchwords, checked whether each file belongs to its listed law, labelled page and block languages, and built a tree of official Indonesian headings (`BAB`, `Bagian`, `Paragraf`, `Pasal`, `Lampiran`, `Penjelasan`) and list items.
 10. Every non-space character from the chosen reading appears either in the published `text` or in the page evidence `removed` list, and every page keeps a direct link to its scan on `archive.org`.
@@ -363,8 +363,8 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `quality` | `string` | `"no_problem_found"`, `"doubtful"`, or `"unread"` | `"no_problem_found"` |
 | `doubts` | `array[object]` | Checks and their locations | `[{"reason": "reader_check", "start": null, "end": null, "box": null}]` |
 | `readings` | `object` | Raw text per engine (`text_layer`, `indra_tiny`, `indra_tiny_lm`, `indra_mixed`, `lightonocr_2_1b`, `script_reader`, ...) | `{"text_layer": "...", "indra_tiny": "...", "indra_tiny_lm": "..."}` |
-| `changed_words` | `array` | Word edits applied by `indra_tiny_lm` or `indra_mixed` relative to raw `indra_tiny`: `{line, word, box, read, published}` | `[{"line": 14, "word": 0, "box": [2145.4, 1391.0, 2281.0, 1437.6], "read": "seria", "published": "serta"}]` |
-| `disputed_digits` | `array` | Lines where `indra_mixed` read different digits from `indra_tiny`: `{line, box, stock, mixed, words, second?, taken?}` | `[]` |
+| `changed_words` | `array` | Word edits applied by `indra_tiny_lm`, `indra_mixed` or `indra_tiny_faded` relative to raw `indra_tiny`: `{line, word, box, read, published}` | `[{"line": 14, "word": 0, "box": [2145.4, 1391.0, 2281.0, 1437.6], "read": "seria", "published": "serta"}]` |
+| `disputed_digits` | `array` | Lines where `indra_mixed` or `indra_tiny_faded` read different digits from `indra_tiny`: `{line, box, stock, mixed or faded, words, second?, taken?}` | `[]` |
 | `second_reading` | `object \| null` | PP-OCRv5 reading of numeric lines on scanned pages: `{engine, model_sha256, lines: {"<idx>": {text, conf}}, disagreements: [{line, indra, second, indra_numbers, second_numbers}]}` | `{"engine": "pp_ocrv5_latin_mobile", "model_sha256": "7888...", "lines": {"2": {"text": "- 4 -", "conf": 0.9617}}, "disagreements": []}` |
 | `removed` | `array` | Page furniture lines left out of `text`: `{text, why}` | `[{"text": "- 4 -", "why": "page_number"}]` |
 | `line_end_hyphens` | `array` | Line-break hyphen decisions: `{printed, kept_hyphen, evidence}` (`evidence`: `same_word_twice`, `document`, or `character_model`) | `[{"printed": "Undang-|undang", "kept_hyphen": true, "evidence": "same_word_twice"}]` |
@@ -378,6 +378,7 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `indra_tiny` | Scanned page read by Indra 1.3.1 `tiny` |
 | `indra_tiny_lm` | Indra 1.3.1 `tiny` reading with character-language-model word edits (digits unchanged) |
 | `indra_mixed` | Pre-1986 scanned page combining `indra_tiny` with a recognizer trained further on old scans |
+| `indra_tiny_faded` | Scanned page read a second time with coloured ink (stamps, signatures) faded out; only lines the ink touches take it |
 | `lightonocr_2_1b` | Hard scanned page read by LightOnOCR-2-1B and accepted or kept for review by the cross-check guard |
 | `script_reader` | Non-Latin script page read by PP-OCRv5 (Cyrillic, Chinese, Korean) or Tesseract 5 (Arabic/Persian, Devanagari, Khmer, Georgian, vertical Japanese) |
 | `libreoffice` | Office document (`.doc`, `.docx`, `.rtf`, `.xls`, `.xlsx`) read via sandboxed LibreOffice |
@@ -408,6 +409,7 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `ink_outside_the_text` | Accepted scan has heavy ink outside text boxes below the letterhead (often a rubber stamp over names) |
 | `two_readers_disagree_on_a_number` | Indra and PP-OCRv5 read different numbers on at least one line (both stored in `second_reading.disagreements`) |
 | `mixed_reader_disputes_digits` | Pre-1986 mixed reader read different digits from stock Indra (stored in `disputed_digits`) |
+| `faded_reader_disputes_digits` | The reading with coloured ink faded read different digits on a line the ink touches (stored in `disputed_digits`); the first reading's digits stay unless PP-OCRv5 prints the same numbers |
 | `non_latin_script_ocr` | Published text came from a non-Latin script reader (always kept doubtful) |
 | `non_latin_script_unread` | Non-Latin page fell below the confidence floor and was left unread with a scan link |
 | `reading_order` | Overlapping or contradictory OCR block boxes made printed order uncertain |
