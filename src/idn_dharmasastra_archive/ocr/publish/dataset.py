@@ -42,7 +42,8 @@ from idn_dharmasastra_archive import ocr
 from ... import facts as bpk
 from ..judge import file_owner, language, mixed
 from ..judge.native import load_packaged_native, total_bits
-from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine, sound_scan, stamp_boxes, stamped, touches
+from ..judge.page import (article_gaps, clause_gaps, page_doubts, shown_engine, shown_reading, sound_scan, stamp_boxes,
+                          stamped, touches)
 from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of, year_of
 from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, Line, LostCharacters, block_text, column,
@@ -272,11 +273,13 @@ def hyphen_bits(token: str) -> float:
     return total_bits(model, token)
 
 
-def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
+def read_file(file: dict, writer: Writer, links: list[dict],
+              resolved: dict[int, tuple[str | None, dict | None, list[dict]]] | None = None) -> list[dict]:
     """Write one PDF or Office file of the regulation; returns its page evidence."""
+    resolved = resolved if resolved is not None else {page["page"]: shown_reading(page) for page in file["pages"]}
     doubts = {page["page"]: [] for page in file["pages"]}
     pages = {page["page"]: page_lines(page, doubts[page["page"]]) for page in file["pages"]}
-    source = {page["page"]: reading_characters(page) for page in file["pages"]}
+    source = {page["page"]: reading_characters(page, resolved[page["page"]][1]) for page in file["pages"]}
     joiner = Joiner(Counter(word for lines in pages.values() for l in lines
                             for word in WORD.findall(l.text.casefold())[:-1]), hyphen_bits)
     removed = strip_furniture(pages)
@@ -307,6 +310,7 @@ def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
         if source[n] != kept[n] + taken:
             raise LostCharacters(f"{file['id']} page {n}: {source[n] - kept[n] - taken} {kept[n] + taken - source[n]}")
         used = scripts(kept[n])
+        shown, candidate, faded_disputed = resolved[n]
         disputed = mixed.disputed(page)
         second = page.get("second_reading") or {}
         indra = page["candidates"].get(INDRA) or {}   # its line indexes are those of the raw reading
@@ -315,7 +319,7 @@ def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
         why += page_doubts(page, picture=n in pictures, scripts=used,
                            skipped=[(file["id"], n) in found for found in skipped],
                            unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing,
-                           disputed=disputed)
+                           disputed=disputed, faded_disputed=faded_disputed)
         quality = "no_problem_found" if sound_scan(page) else QUALITY.get(page["status"])
         marks = located_doubts(page, why, positions[n], differing, writer.text, omitted_ink.get(n, set()))
         if not source[n] or quality is None:
@@ -324,13 +328,13 @@ def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
             quality = "doubtful"
         out.append({
             "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
-            "reader": READER.get(shown_engine(page), shown_engine(page)),
+            "reader": READER.get(shown, shown),
             "picture": "likely" if n in pictures else None, "caption": captions.get(n), "scripts": used,
             "quality": quality, "doubts": marks,
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
                          for name, reading in page["candidates"].items()},
-            "changed_words": changed_words(page),
-            "disputed_digits": disputed,
+            "changed_words": changed_words(page, candidate),
+            "disputed_digits": [*disputed, *faded_disputed],
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
                                "disagreements": differing} if second else None,
             "removed": [{"text": l.text, "why": reason} for l, reason in removed[n]],
@@ -339,18 +343,19 @@ def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
     return out
 
 
-def reading_characters(page: dict) -> Counter:
+def reading_characters(page: dict, candidate: dict | None = None) -> Counter:
     """Every non-space character of the chosen reading, taken from the reader's own output."""
     if page["selected_engine"] == POPPLER:
         return Counter(solid(page["candidates"][POPPLER]["text"]))
-    candidate = page["candidates"].get(shown_engine(page)) or {}
+    candidate = (page["candidates"].get(shown_engine(page)) or {}) if candidate is None else candidate
     return Counter(solid("".join(block_text(block) for block in candidate.get("blocks", page["blocks"]))))
 
 
-def changed_words(page: dict) -> list[dict]:
+def changed_words(page: dict, candidate: dict | None = None) -> list[dict]:
     """Every word of the published reading that the raw Indra reading printed otherwise, and where: the line and
     the word of that line in the raw reading's own numbering, and the box of the line."""
-    edits = (page["candidates"].get(shown_engine(page)) or {}).get("edits", ())
+    candidate = (page["candidates"].get(shown_engine(page)) or {}) if candidate is None else candidate
+    edits = candidate.get("edits", ())
     return [{"line": edit["line"], "word": edit["token"], "box": edit["box"], "read": edit["old"],
              "published": edit["new"]} for edit in edits]
 
@@ -385,8 +390,9 @@ def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
     writer, evidence = Writer(), []
     for file in files:
-        links = annotate(file, shown=shown_engine)
-        evidence += read_file(file, writer, links)
+        resolved = {page["page"]: shown_reading(page) for page in file["pages"]}
+        links = annotate(file, reading=lambda page, r=resolved: r[page["page"]][:2])
+        evidence += read_file(file, writer, links, resolved)
     pages = []
     identifier = language.packaged()
     for row in evidence:

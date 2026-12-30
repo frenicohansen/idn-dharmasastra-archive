@@ -105,11 +105,13 @@ def edited_lines(reading: dict, edits: list[dict], protected: set[str] | frozens
     return lines
 
 
-def rewrite(reading: dict, by_line: dict[int, list[dict]], model_sha256: str) -> dict:
-    """``reading`` with the word edits ``by_line`` written into its lines, blocks and markdown; the same reading
-    as ``apply_edits`` makes, for edits that are already chosen. An edit that does not fit is dropped."""
+def rewrite_lines(reading: dict, replacements: dict[int, str | None]) -> dict:
+    """``reading`` with whole-line text ``replacements`` written into its lines, blocks and markdown.
+
+    A replacement whose line cannot be found in ``markdown`` (or that drops a joined line-end hyphen) is
+    dropped. ``reading`` is not changed. Returns ``markdown``, ``lines``, ``blocks`` and ``kept`` (the
+    line indices that were applied)."""
     lines, blocks = reading["lines"], reading["blocks"]
-    new_text = {number: _edited_text(lines[number]["text"], found) for number, found in by_line.items()}
     ranges = _block_ranges(blocks, lines) if blocks else []
     markdown, at, spans = reading["markdown"], 0, {}
     for number, line in enumerate(lines):
@@ -120,20 +122,29 @@ def rewrite(reading: dict, by_line: dict[int, list[dict]], model_sha256: str) ->
                 at = found + len(shown)
                 spans[number] = (found, at, shown != text)
                 break
-    kept = {number for number, text in new_text.items()
+    kept = {number for number, text in replacements.items()
             if text is not None and number in spans and (not spans[number][2] or text.endswith("-"))} if ranges is not None else set()
 
     candidate_lines = copy.deepcopy(lines)
     candidate_blocks = copy.deepcopy(blocks)
     for number in sorted(kept, reverse=True):
-        candidate_lines[number]["text"] = new_text[number]
-        shown = new_text[number].strip()[:-1] if spans[number][2] else new_text[number].strip()
+        candidate_lines[number]["text"] = replacements[number]
+        shown = replacements[number].strip()[:-1] if spans[number][2] else replacements[number].strip()
         markdown = markdown[:spans[number][0]] + shown + markdown[spans[number][1]:]
     for block, (first, last) in zip(candidate_blocks, ranges or ()):
         if any(first <= number < last for number in kept):
             block["text"] = "\n".join(line["text"] for line in candidate_lines[first:last])
-    return {"markdown": markdown, "lines": candidate_lines, "blocks": candidate_blocks, "model_sha256": model_sha256,
-            "edits": [edit for number in sorted(kept) for edit in sorted(by_line[number], key=lambda e: e["token"])]}
+    return {"markdown": markdown, "lines": candidate_lines, "blocks": candidate_blocks, "kept": sorted(kept)}
+
+
+def rewrite(reading: dict, by_line: dict[int, list[dict]], model_sha256: str) -> dict:
+    """``reading`` with the word edits ``by_line`` written into its lines, blocks and markdown; the same reading
+    as ``apply_edits`` makes, for edits that are already chosen. An edit that does not fit is dropped."""
+    new_text = {number: _edited_text(reading["lines"][number]["text"], found) for number, found in by_line.items()}
+    rewritten = rewrite_lines(reading, new_text)
+    return {"markdown": rewritten["markdown"], "lines": rewritten["lines"], "blocks": rewritten["blocks"],
+            "model_sha256": model_sha256,
+            "edits": [edit for number in rewritten["kept"] for edit in sorted(by_line[number], key=lambda e: e["token"])]}
 
 
 def attach(pages: list[dict], edits: dict[int, list], model_sha256: str, file_id: str | None,

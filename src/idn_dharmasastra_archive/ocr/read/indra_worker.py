@@ -393,8 +393,8 @@ def _guided_edits(greedy: dict, captured: list[dict], model: GuidedLM) -> list[d
     return edits
 
 
-def gray_like_png(path: str):
-    """Gray pixels exactly as OpenCV's PNG decoder makes them, from a raw PPM.
+def gray_like_png(source):
+    """Gray pixels exactly as OpenCV's PNG decoder makes them, from a raw PPM path or an already-loaded BGR image.
 
     ``pdftoppm -png`` takes 5 s a page to compress, and OpenCV's PPM decoder rounds
     gray differently by one level, which changes OCR on degraded scans. An
@@ -402,9 +402,12 @@ def gray_like_png(path: str):
     """
     import cv2
 
-    ok, encoded = cv2.imencode(".png", cv2.imread(path, cv2.IMREAD_COLOR), [cv2.IMWRITE_PNG_COMPRESSION, 0])
+    image = cv2.imread(source, cv2.IMREAD_COLOR) if isinstance(source, str) else source
+    if image is None:
+        raise ValueError(f"cannot read {source}")
+    ok, encoded = cv2.imencode(".png", image, [cv2.IMWRITE_PNG_COMPRESSION, 0])
     if not ok:
-        raise ValueError(f"cannot read {path}")
+        raise ValueError(f"cannot read {source}")
     return cv2.imdecode(encoded, cv2.IMREAD_GRAYSCALE)
 
 

@@ -10,6 +10,7 @@ from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
 from ..read.page_facts import DPI as RULES_DPI, GRID, KEY, MARGIN
 from ..record import INDRA, MIXED, POPPLER, VLM, year_of
+from . import faded
 from .digital_text import (active_script_reading, apply_script_verdict, cross_source_quality, script_doubts,
                            update_saved_script_gate)
 from .native import RASTER_THRESHOLD, native_quality
@@ -44,6 +45,12 @@ def shown_engine(page: dict) -> str:
         if edited and edited.get("edits") and raw and keeps_digits(raw, edited):
             return name
     return engine
+
+
+def shown_reading(page: dict) -> tuple[str | None, dict | None, list[dict]]:
+    """The published ``(engine, candidate, faded_disputes)`` for ``page``, combining stored ``indra_tiny_faded``
+    lines onto ``shown_engine(page)`` when stored evidence says they are better."""
+    return faded.resolve(page, shown_engine(page))
 
 
 def keeps_digits(raw: dict, edited: dict) -> bool:
@@ -270,11 +277,11 @@ def clause_gaps(nodes: list[dict], text: str, marks) -> set[tuple[str, int]]:
 
 
 def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[bool], unreadable: bool,
-                differing: list, disputed: list = ()) -> list[str]:
+                differing: list, disputed: list = (), faded_disputed: list = ()) -> list[str]:
     """Why a published page is doubtful, from its stored fields and what the text builder found on it: whether it
     is probably a picture, the scripts it is printed in (the most used first), whether an article or a clause number
     is skipped on it, whether a number is unreadable, where the two readers differ on a number and the lines where the
-    mixed reader read other digits than the reading that was kept."""
+    mixed or faded reader read other digits than the reading that was kept."""
     why = []
     if picture:
         why.append("likely_picture")
@@ -300,5 +307,7 @@ def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[
         why.append("two_readers_disagree_on_a_number")
     if disputed:
         why.append("mixed_reader_disputes_digits")
+    if faded_disputed:
+        why.append("faded_reader_disputes_digits")
     why.extend(script_doubts(page))
     return why

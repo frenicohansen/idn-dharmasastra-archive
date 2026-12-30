@@ -66,7 +66,7 @@ from ..read import mixed_reader, script_reader, second_reader
 from ..read.indra_worker import verify_lm_file
 from ..read.page_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
                              remaining)
-from ..record import INDRA, INDRA_VERSION, POPPLER, jenis_of, write_record, year_of
+from ..record import FADED, INDRA, INDRA_VERSION, POPPLER, jenis_of, write_record, year_of
 from . import colab_run
 from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
                           write_atomic)
@@ -213,6 +213,9 @@ class Pass(Run):
                             for line in reading["lines"]]
                         if "orientation" not in page and page["page"] in rendered:
                             pages[str(page["page"])]["orient"] = True
+                        if (FADED not in page["candidates"] and page["selected_engine"] == INDRA
+                                and page["page"] in (tables | second | mixed | guided)):
+                            pages[str(page["page"])]["faded"] = True
                     if page["page"] in tables:
                         pages[str(page["page"])]["saved"] = {"markdown": reading["markdown"],
                                                              "lines": reading.get("lines", [])}
@@ -544,8 +547,8 @@ class PassLane(colab_run.Lane):
             if bpk_id not in {item["bpk_id"] for item in failures}:
                 driver.fail(by_id[bpk_id], error)
         return (counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
-                + counts["second_pages"] + counts["mixed_pages"] + counts["script_pages"] + counts["guided_stored_pages"]
-                + counts["guided_unedited_pages"] + counts["unlike_pages"])
+                + counts["second_pages"] + counts["mixed_pages"] + counts["faded_pages"] + counts["script_pages"]
+                + counts["guided_stored_pages"] + counts["guided_unedited_pages"] + counts["unlike_pages"])
 
 
 def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None = None) -> int:

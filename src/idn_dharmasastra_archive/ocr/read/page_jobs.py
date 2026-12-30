@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from ..record import INDRA_VERSION
-from . import mixed_reader, orientation, page_facts, script_reader, second_reader
+from . import colour_ink, mixed_reader, orientation, page_facts, script_reader, second_reader
 from .indra import invalid_page
 from .indra_worker import GuidedLM
 from .poppler import capture
@@ -146,8 +146,8 @@ def turn_upright(png: Path, result: dict, job: dict) -> int:
 
 
 def empty_outcome() -> dict:
-    return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "mixed": {}, "orientation": {}, "turn": {},
-            "script": {}, "script_gate": {}, "again": {}, "unlike": set(), "poppler": None, "errors": []}
+    return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "mixed": {}, "faded": {},
+            "orientation": {}, "turn": {}, "script": {}, "script_gate": {}, "again": {}, "unlike": set(), "poppler": None, "errors": []}
 
 
 def remaining(work: dict, outcome: dict) -> dict | None:
@@ -180,6 +180,7 @@ def merge_outcome(total: dict, new: dict) -> dict:
         have["facts"].update(got["facts"])
         have["second"].update(got["second"])
         have["mixed"].update(got["mixed"])
+        have["faded"].update(got.get("faded", {}))
         have["orientation"].update(got["orientation"])
         have["turn"].update(got["turn"])
         have["script"].update(got.get("script", {}))
@@ -211,6 +212,9 @@ def check_outcome(work: dict, outcome: dict) -> None:
             raise ValueError(f"{file_id}: second readings for pages that were not planned")
         if not set(got["mixed"]) <= set(item["mixed"]):
             raise ValueError(f"{file_id}: mixed readings for pages that were not planned")
+        faded_allowed = asked | set(item["tables"]) | set(item["second"]) | set(item["mixed"]) | set(item.get("guided", ()))
+        if not set(got.get("faded", {})) <= faded_allowed:
+            raise ValueError(f"{file_id}: faded readings for pages that were not planned")
         guided, again, unlike = set(item.get("guided", ())), got.get("again", {}), got.get("unlike", set())
         if not set(again) <= guided or not all(
                 isinstance(edits, list) and all(isinstance(edit, dict) for edit in edits) for edits in again.values()):
@@ -244,6 +248,9 @@ def check_outcome(work: dict, outcome: dict) -> None:
         for number, found in got["mixed"].items():
             if problem := invalid_mixed(found):
                 raise ValueError(f"{file_id} page {number}: mixed reading {problem}")
+        for number, reading in got.get("faded", {}).items():
+            if problem := colour_ink.invalid_faded_reading(reading):
+                raise ValueError(f"{file_id} page {number}: faded reading {problem}")
         for number, reading in got.get("script", {}).items():
             if problem := script_reader.invalid_script_reading(reading):
                 raise ValueError(f"{file_id} page {number}: script reading {problem}")
@@ -281,6 +288,7 @@ def outcome_to_json(outcome: dict) -> dict:
                       "facts": {str(n): v for n, v in got["facts"].items()},
                       "second": {str(n): v for n, v in got["second"].items()},
                       "mixed": {str(n): v for n, v in got["mixed"].items()},
+                      "faded": {str(n): v for n, v in got.get("faded", {}).items()},
                       "orientation": {str(n): v for n, v in got["orientation"].items()},
                       "turn": {str(n): v for n, v in got["turn"].items()},
                       "script": {str(n): v for n, v in got.get("script", {}).items()},
@@ -298,6 +306,7 @@ def outcome_from_json(data: object) -> dict:
                             "facts": {int(n): v for n, v in got["facts"].items()},
                             "second": {int(n): v for n, v in got.get("second", {}).items()},
                             "mixed": {int(n): v for n, v in got.get("mixed", {}).items()},
+                            "faded": {int(n): v for n, v in got.get("faded", {}).items()},
                             "orientation": {int(n): v for n, v in got.get("orientation", {}).items()},
                             "turn": {int(n): v for n, v in got.get("turn", {}).items()},
                             "script": {int(n): v for n, v in got.get("script", {}).items()},

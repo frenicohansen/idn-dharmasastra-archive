@@ -21,6 +21,7 @@ INDRA_VERSION = "1.3.1"
 DPI = 300
 VLM = "lightonocr_2_1b"
 INDRA = "indra_tiny"
+FADED = "indra_tiny_faded"
 MIXED = "indra_mixed"   # Indra's reading with the mixed recognizer for laws before 1973, see judge/mixed.py
 POPPLER = "poppler"
 SCRIPT_READER = "script_reader"

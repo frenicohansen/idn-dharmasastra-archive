@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
-from ..record import INDRA, MIXED, SCRIPT_READER, VLM
+from ..record import FADED, INDRA, MIXED, SCRIPT_READER, VLM
 from .reading_order import restore_order
 from .tables import attach_tables, parse_table
 from .text import heading
@@ -66,17 +66,17 @@ def vlm_blocks(raw: str) -> list[dict]:
     return blocks + prose(raw[end:])
 
 
-def set_view(file_id: str, page: dict, engine: str | None = None) -> None:
+def set_view(file_id: str, page: dict, engine: str | None = None, *, candidate: dict | None = None) -> None:
     """Build markdown, lines and blocks from the candidate of ``engine`` (the selected one by default), without touching it.
 
     Indra's order of split printed lines is repaired here, so the raw reading keeps what the engine said.
     """
     engine = engine or page["selected_engine"]
-    candidate = page["candidates"].get(engine)
+    candidate = page["candidates"].get(engine) if candidate is None else candidate
     if candidate is None:
         page.update(markdown="", lines=[], blocks=[])
         return
-    if engine in (INDRA, GUIDED_ENGINE, MIXED):
+    if engine in (INDRA, GUIDED_ENGINE, MIXED, FADED):
         reading = restore_order(candidate)
         page.update(markdown=reading["markdown"], lines=copy.deepcopy(reading["lines"]),
                     blocks=copy.deepcopy(reading["blocks"]))
@@ -95,11 +95,17 @@ def set_view(file_id: str, page: dict, engine: str | None = None) -> None:
                       for number, block in enumerate(page["blocks"], 1)]
 
 
-def annotate(file: dict, *, shown: Callable[[dict], str] | None = None) -> list[dict]:
+def annotate(file: dict, *, shown: Callable[[dict], str] | None = None,
+             reading: Callable[[dict], tuple[str | None, dict | None]] | None = None) -> list[dict]:
     """Rebuild the reading views from the candidates and return the table links; neither is stored in a record.
 
-    ``shown`` names the engine whose reading a page shows; without it that is the page's selected engine.
+    ``shown`` names the engine whose reading a page shows; ``reading`` yields ``(engine, candidate)`` when the
+    view is composed from multiple stored candidates; without either, the page's selected engine is used.
     """
     for page in file["pages"]:
-        set_view(file["id"], page, shown(page) if shown else None)
+        if reading is not None:
+            engine, candidate = reading(page)
+            set_view(file["id"], page, engine, candidate=candidate)
+        else:
+            set_view(file["id"], page, shown(page) if shown else None)
     return attach_tables(file["pages"])

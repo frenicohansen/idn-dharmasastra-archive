@@ -20,7 +20,7 @@ from .judge.native import RASTER_THRESHOLD, native_quality
 from .judge.ocr_router import DualCharLM, Router, load_packaged_router, ocr_furniture, route_ocr
 from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file, reroute_page
 from .judge.vlm_guard import check_page, selection
-from .read import guided_reading, office, orientation, page_facts, second_reader
+from .read import colour_ink, guided_reading, office, orientation, page_facts, second_reader
 from .read.indra import invalid_page, run_indra
 from .read.indra_worker import GUIDED_ENGINE, gray_like_png, read_page
 from .read.mixed_reader import RECOGNIZER_SHA256
@@ -29,7 +29,7 @@ from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_b
                              second_engine, turn_upright)
 from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
 from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
-from .record import (INDRA, MIXED, OFFICE_FORMATS, POPPLER, SCRIPT_READER, VLM, matching_record, reusable_file,
+from .record import (FADED, INDRA, MIXED, OFFICE_FORMATS, POPPLER, SCRIPT_READER, VLM, matching_record, reusable_file,
                      write_record, year_of)
 from .sources import source_file
 from .structure.tables import attach_tables
@@ -291,6 +291,7 @@ def page_jobs(item: dict, info: dict) -> dict[str, dict]:
                              "lines": extra.get("lines"), "orient": bool(extra.get("orient")),
                              "orientation": extra.get("orientation"), "mixed": number in lists["mixed"],
                              "script": number in lists["script"], "guided": number in lists["guided"],
+                             "faded": bool(extra.get("faded")),
                              "indra_mc": float(extra.get("indra_mc", 0.0))}
         if number in lists["script"]:
             jobs[str(number)]["indra_text"] = extra.get("indra_text", "")
@@ -377,6 +378,10 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
             if INDRA in pages[number]["candidates"]:   # beside the reading it is about, never in its place
                 pages[number]["second_reading"] = reading
                 stats["second_pages"] += 1
+        for number, reading in got.get("faded", {}).items():
+            if INDRA in pages[number]["candidates"] and FADED not in pages[number]["candidates"]:
+                pages[number]["candidates"][FADED] = reading
+                stats["faded_pages"] += 1
         if got["mixed"]:
             if not lm_sha256:
                 raise ValueError(f"{file['id']}: mixed readings need the language model of the guided reading")
@@ -473,13 +478,14 @@ def read_chunk(task: dict) -> dict:
             result = results[number] = {"errors": []}
             ppm = None   # the 300 DPI render of this visit, which the GPU image is made from too
             try:
-                reading, gray300 = job["saved"], None
+                reading, gray300, bgr300 = job["saved"], None, None
 
                 def render300():
-                    nonlocal ppm
+                    nonlocal ppm, bgr300
                     begun = cpu()
                     ppm = render_page(pdf, number, temp, png=False)
-                    gray = gray_like_png(str(ppm))
+                    bgr300 = cv2.imread(str(ppm), cv2.IMREAD_COLOR)
+                    gray = gray_like_png(bgr300)
                     seconds["render"] += cpu() - begun
                     seconds["renders"] += 1
                     return gray
@@ -550,6 +556,29 @@ def read_chunk(task: dict) -> dict:
                     seconds["mixed"] += cpu() - begun
                     result["mixed"] = {"rotation": turn["rotation"], "stock_edits": stock_edits, "reading": found,
                                        "edits": edits, "second": second}
+
+                def read_faded(bgr, gray, indra_lines, degrees):
+                    """Read the page once more with coloured ink faded when genuine coloured ink touches black print."""
+                    try:
+                        begun = cpu()
+                        if not colour_ink.has_colour_fast(bgr):
+                            seconds["colour_check"] += cpu() - begun
+                            return
+                        col_clean, black, tiles = colour_ink.colour_masks(bgr)
+                        touched = colour_ink.touched_lines(col_clean, black, indra_lines, gray.shape[:2], rotation=degrees)
+                        seconds["colour_check"] += cpu() - begun
+                        if not touched:
+                            return
+                        begun = cpu()
+                        faded_gray = colour_ink.fade_image(bgr, gray, col_clean, tiles)
+                        found = read_page(engines()["read"], faded_gray, rotation=degrees)
+                        seconds["faded"] += cpu() - begun
+                        if problem := invalid_page(found):
+                            raise ValueError(f"faded reading {problem}")
+                        result["faded"] = {**found, "touched": touched, "version": colour_ink.VERSION}
+                    except Exception as exc:
+                        result["errors"].append(f"{task['file_id']} page {number}: faded reading failed: "
+                                                f"{type(exc).__name__}: {exc}")
 
                 def facts_of(boxes):
                     begun = cpu()
@@ -640,6 +669,13 @@ def read_chunk(task: dict) -> dict:
                 if "indra" in result and not (result.get("script_gate") or {}).get("routed"):
                     frame = np.ascontiguousarray(np.rot90(gray300, -turn["rotation"] // 90))
                     read_second(frame, reading["lines"])
+                if bgr300 is not None and not (result.get("script_gate") or {}).get("routed"):
+                    if "indra" in result and reading.get("lines"):
+                        read_faded(bgr300, gray300, reading["lines"], turn["rotation"])
+                    elif job.get("faded") and job["lines"]:
+                        known = result.get("orientation") or job["orientation"]
+                        degrees = (known["rotation"] if known else orientation.quarter_turns(gray300, job["lines"])[0] * 90)
+                        read_faded(bgr300, gray300, job["lines"], degrees)
                 if reading is not None and (job["saved"] is not None or has_table(reading)):
                     begun = cpu()
                     degrees = (result.get("orientation") or job["orientation"] or {}).get("rotation", 0)
@@ -648,7 +684,7 @@ def read_chunk(task: dict) -> dict:
                                                        markdown_rows(reading["markdown"]), reading.get("lines", ()))
                     seconds["ruled"] += cpu() - begun
             except Exception as exc:  # one bad page must not end the shard
-                for key in ("indra", "guided", "facts", "ruled", "second", "mixed", "orientation", "script",
+                for key in ("indra", "guided", "facts", "ruled", "second", "mixed", "faded", "orientation", "script",
                             "script_gate", "again", "unlike"):
                     result.pop(key, None)
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
@@ -707,7 +743,7 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "guided", "ruled", "facts", "second", "mixed", "orientation", "script",
+                for key in ("indra", "guided", "ruled", "facts", "second", "mixed", "faded", "orientation", "script",
                             "script_gate", "again"):
                     if key in one:
                         got[key][number] = one[key]

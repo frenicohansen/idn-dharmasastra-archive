@@ -15,6 +15,7 @@
         "indra_tiny",
         "indra_tiny_lm",
         "indra_mixed",
+        "indra_tiny_faded",
         "lightonocr_2_1b",
         "script_reader",
         "libreoffice",
@@ -48,6 +49,7 @@
         "ink_outside_the_text",
         "two_readers_disagree_on_a_number",
         "mixed_reader_disputes_digits",
+        "faded_reader_disputes_digits",
         "non_latin_script_ocr",
         "non_latin_script_unread",
         "reading_order",
@@ -401,26 +403,52 @@
       }
     },
     "disputed_digit": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["line", "box", "stock", "mixed", "words"],
-      "properties": {
-        "line": { "type": "integer", "minimum": 0 },
-        "box": { "$ref": "#/$defs/bbox" },
-        "stock": { "type": "string" },
-        "mixed": { "type": "string" },
-        "words": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": { "type": "string" },
-            "minItems": 2,
-            "maxItems": 2
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["line", "box", "stock", "mixed", "words"],
+          "properties": {
+            "line": { "type": "integer", "minimum": 0 },
+            "box": { "$ref": "#/$defs/bbox" },
+            "stock": { "type": "string" },
+            "mixed": { "type": "string" },
+            "words": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": { "type": "string" },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "second": { "type": ["string", "null"] },
+            "taken": { "type": "boolean" }
           }
         },
-        "second": { "type": ["string", "null"] },
-        "taken": { "type": "boolean" }
-      }
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["line", "box", "stock", "faded", "words"],
+          "properties": {
+            "line": { "type": "integer", "minimum": 0 },
+            "box": { "$ref": "#/$defs/bbox" },
+            "stock": { "type": "string" },
+            "faded": { "type": "string" },
+            "words": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": { "type": "string" },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "second": { "type": ["string", "null"] },
+            "taken": { "type": "boolean" }
+          }
+        }
+      ]
     },
     "second_reading_line": {
       "type": "object",
