@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from difflib import SequenceMatcher
 from functools import lru_cache
 from itertools import groupby, islice
@@ -883,6 +883,25 @@ def paragraphs(pages: dict[int, list[Line]], starts: dict[int, list],
             previous = None if found or entry else (l, full, centred)
             fresh = False
     return out, centred_lines
+
+
+def restore_letter_l(found: list[list], known: Callable[[Line], bool]) -> list[tuple[Line, str]]:
+    """Put the letter l back where a list of letters has "1." or "I." between "k." and "m." in one column.
+
+    Only a mark that stands alone as a paragraph between the two, not under a "k." that ends in a colon (the
+    list under it is another list), counts, and ``known`` says whether the reading still holds the line, so that
+    its change can be told. Returns the lines changed, with the mark they held."""
+    changed = []
+    for at in range(1, len(found) - 1):
+        (before, one, _), (kind, segments, line), (after, two, _) = found[at - 1:at + 2]
+        mark = re.match(r"([1I])\.\s", segments[0][1])
+        if not (mark and kind == before == after == "p" and re.match(r"k\.\s", one[0][1]) and re.match(r"m\.\s", two[0][1])):
+            continue
+        near = [other for other in (found[at - 1][2], found[at + 1][2]) if other.page == line.page]
+        if one[-1][1].rstrip()[-1:] != ":" and all(abs(other.x0 - line.x0) <= column(line) for other in near) and known(line):
+            segments[0] = segments[0][0], "l" + segments[0][1][1:]
+            changed.append((line, mark[1] + "."))
+    return changed
 
 
 def recovered_headings(

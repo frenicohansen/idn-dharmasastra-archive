@@ -33,7 +33,7 @@ import json
 import os
 import re
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict
@@ -48,7 +48,7 @@ from ..read.second_reader import disagreements
 from ..record import INDRA, POPPLER, base_jenis, jenis_of, year_of
 from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, Line, LostCharacters, block_text, column,
                              heading, item, letters, likely_picture, missing_chapters, opening, page_lines, paragraphs, recovered_headings,
-                             scripts, solid, squash,
+                             restore_letter_l, scripts, solid, squash,
                              strip_furniture, tree)
 from ..structure.view import annotate
 
@@ -307,6 +307,11 @@ def read_file(file: dict, writer: Writer, links: list[dict],
     first_node = len(writer.nodes)
     writer.node("file", file["id"], "", 0, 1, file["id"])
     found, centred_lines = paragraphs(pages, starts, joiner)
+    by_page = {page["page"]: page for page in file["pages"]}
+    restored = defaultdict(list)   # page -> the marks put right, as changed words
+    for line, old in restore_letter_l(found, lambda l: raw_mark(by_page[l.page], l) is not None):
+        number, raw = raw_mark(by_page[line.page], line)
+        restored[line.page].append({"line": number, "word": 0, "box": raw["box"], "read": old, "published": "l."})
     positions = writer.write(file["id"], found, urls, {link["to"]: link["from"] for link in links},
                              recovered_headings(found, centred_lines), pages)
     nodes = writer.nodes[first_node:]
@@ -342,7 +347,7 @@ def read_file(file: dict, writer: Writer, links: list[dict],
             "quality": quality, "doubts": marks,
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
                          for name, reading in page["candidates"].items()},
-            "changed_words": changed_words(page, candidate),
+            "changed_words": [*changed_words(page, candidate), *restored[n]],
             "disputed_digits": [*disputed, *faded_disputed],
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
                                "disagreements": differing} if second else None,
@@ -358,6 +363,17 @@ def reading_characters(page: dict, candidate: dict | None = None) -> Counter:
         return Counter(solid(page["candidates"][POPPLER]["text"]))
     candidate = (page["candidates"].get(shown_engine(page)) or {}) if candidate is None else candidate
     return Counter(solid("".join(block_text(block) for block in candidate.get("blocks", page["blocks"]))))
+
+
+def raw_mark(page: dict, line) -> tuple[int, dict] | None:
+    """The line of the raw Indra reading that starts where the printed ``line`` does with the mark "1." or "I."."""
+    if page["selected_engine"] != INDRA:
+        return None
+    for number, raw in enumerate((page["candidates"].get(INDRA) or {}).get("lines", ())):
+        x0, y0, _, y1 = raw["box"]
+        if abs(x0 - line.x0) < 1 and line.y0 - 1 <= y0 and y1 <= line.y1 + 1 and raw["text"].split()[:1] in (["1."], ["I."]):
+            return number, raw
+    return None
 
 
 def changed_words(page: dict, candidate: dict | None = None) -> list[dict]:

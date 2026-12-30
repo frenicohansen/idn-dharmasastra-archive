@@ -475,6 +475,53 @@ class Furniture(unittest.TestCase):
         word, evidence = build(page(1, "Agar", "Pasal 1"), page(2, "x", "Agar setiap orang mengetahuinya"))
         self.assertEqual([{"text": "Agar", "why": "catchword_of_next_page"}], evidence[0]["removed"])
 
+def listed(*marks, x0=100):
+    return plain([(f"{mark} Kecamatan {mark[:1]}{mark[:1]}", x0, 800 + 60 * i, 900) for i, mark in enumerate(marks)])
+
+
+def article(*blocks):
+    """A page of Pasal 3 with a full line of text first, so that the page has a right margin."""
+    return scanned(1, [plain([("Pasal 3", 900, 200, 1100)]), plain(body_lines(3, 300)), *blocks])
+
+
+class LetterL(unittest.TestCase):
+    def build(self, *marks, **place):
+        return build(article(listed(*marks, **place)))
+
+    def test_the_one_between_k_and_m_is_the_letter_l(self):
+        regulation, evidence = self.build("k.", "1.", "m.")
+        self.assertIn("\n\nl. Kecamatan 11\n\n", regulation["text"])
+        self.assertEqual(["k", "l", "m"], [n["number"] for n in regulation["structure"] if n["type"] == "huruf"])
+        self.assertNotIn("clause_number_skipped", doubts(evidence)[0])
+        self.assertEqual([{"line": 5, "word": 0, "box": [100, 860, 900, 900], "read": "1.", "published": "l."}],
+                         evidence[0]["changed_words"])
+        self.assertIn("1. Kecamatan 11", evidence[0]["readings"]["indra_tiny"])   # the raw reading is as it was
+
+    def test_a_capital_i_is_read_as_the_letter_too(self):
+        regulation, evidence = self.build("k.", "I.", "m.")
+        self.assertIn("l. Kecamatan II", regulation["text"])
+        self.assertEqual("I.", evidence[0]["changed_words"][0]["read"])
+
+    def test_the_one_stays_and_the_page_stays_in_doubt_when_no_m_follows(self):
+        regulation, evidence = self.build("k.", "1.", "n.")
+        self.assertIn("1. Kecamatan 11", regulation["text"])
+        self.assertEqual([], evidence[0]["changed_words"])
+        self.assertIn("clause_number_skipped", doubts(evidence)[0])
+
+    def test_a_list_under_a_k_that_ends_in_a_colon_is_left_alone(self):
+        board = plain([("k. Hal berikut ini:", 100, 800, 900), ("1. Kecamatan 11", 100, 860, 900),
+                       ("m. Kecamatan mm", 100, 920, 900)])
+        regulation, evidence = build(article(board))
+        self.assertIn("1. Kecamatan 11", regulation["text"])
+        self.assertEqual([], evidence[0]["changed_words"])
+
+    def test_a_one_standing_in_another_column_is_left_alone(self):
+        lines = [("k. Kecamatan kk", 100, 800, 900), ("1. Kecamatan 11", 300, 860, 900), ("m. Kecamatan mm", 100, 920, 900)]
+        regulation, evidence = build(article(plain(lines)))
+        self.assertIn("1. Kecamatan 11", regulation["text"])
+        self.assertEqual([], evidence[0]["changed_words"])
+
+
 class GuidedReading(unittest.TestCase):
     """The guided reading of an Indra page is the text of the page; the raw reading stays as evidence."""
 

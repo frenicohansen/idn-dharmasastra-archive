@@ -363,7 +363,7 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `quality` | `string` | `"no_problem_found"`, `"doubtful"`, or `"unread"` | `"no_problem_found"` |
 | `doubts` | `array[object]` | Checks and their locations | `[{"reason": "reader_check", "start": null, "end": null, "box": null}]` |
 | `readings` | `object` | Raw text per engine (`text_layer`, `indra_tiny`, `indra_tiny_lm`, `indra_mixed`, `lightonocr_2_1b`, `script_reader`, ...) | `{"text_layer": "...", "indra_tiny": "...", "indra_tiny_lm": "..."}` |
-| `changed_words` | `array` | Word edits applied by `indra_tiny_lm`, `indra_mixed` or `indra_tiny_faded` relative to raw `indra_tiny`: `{line, word, box, read, published}` | `[{"line": 14, "word": 0, "box": [2145.4, 1391.0, 2281.0, 1437.6], "read": "seria", "published": "serta"}]` |
+| `changed_words` | `array` | Word edits applied by `indra_tiny_lm`, `indra_mixed` or `indra_tiny_faded` relative to raw `indra_tiny`, and the mark `1.` or `I.` published as `l.` between the marks `k.` and `m.` of one column: `{line, word, box, read, published}` | `[{"line": 14, "word": 0, "box": [2145.4, 1391.0, 2281.0, 1437.6], "read": "seria", "published": "serta"}]` |
 | `disputed_digits` | `array` | Lines where `indra_mixed` or `indra_tiny_faded` read different digits from `indra_tiny`: `{line, box, stock, mixed or faded, words, second?, taken?}` | `[]` |
 | `second_reading` | `object \| null` | PP-OCRv5 reading of numeric lines on scanned pages: `{engine, model_sha256, lines: {"<idx>": {text, conf}}, disagreements: [{line, indra, second, indra_numbers, second_numbers}]}` | `{"engine": "pp_ocrv5_latin_mobile", "model_sha256": "7888...", "lines": {"2": {"text": "- 4 -", "conf": 0.9617}}, "disagreements": []}` |
 | `removed` | `array` | Page furniture lines left out of `text`: `{text, why}` | `[{"text": "- 4 -", "why": "page_number"}]` |
@@ -403,7 +403,7 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `image_body_partly_unread` | Even after OCR, at least half of the image body's ink sits outside text boxes |
 | `other_script` | Most letters in the published reading are not Latin script |
 | `article_number_skipped` | A `Pasal` number jumped in the main run of the law (a heading may have been missed) |
-| `clause_number_skipped` | A list item or `ayat` number jumped or repeated (including `l.` misread as `1.`) |
+| `clause_number_skipped` | A list item or `ayat` number jumped or repeated (including `l.` misread as `1.` where no `m.` follows) |
 | `unreadable_number` | A digit sequence contains `?` or a garbled symbol (`©`, `®`) |
 | `reader_check` | Router or VLM guard marked the page for review or queued it for Tier 3 |
 | `ink_outside_the_text` | Accepted scan has heavy ink outside text boxes below the letterhead (often a rubber stamp over names) |
