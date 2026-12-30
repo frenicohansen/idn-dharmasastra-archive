@@ -330,7 +330,7 @@ def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str
 
 
 def process(session, listing, jenis: str, region: str | None, done: dict[str, str],
-            store: facts.Store | None = None) -> tuple[list[str], str]:
+            store: facts.Store) -> tuple[list[str], str]:
     """Archive the files of one regulation; returns (log lines, tag).
 
     The facts on its page go to ``store`` first (see facts.py), whatever happens to its files; a
@@ -351,11 +351,10 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
     if not d["meta"].get("Nomor"):
         return [f"skip {listing.path}: no metadata"], "no-metadata"
     lines: list[str] = []
-    if store is not None:
-        try:
-            store.save(jenis, region, listing.path, page, d, datetime.now(UTC).isoformat(timespec="seconds"))
-        except Exception as e:   # noqa: BLE001 - the facts are extra: the archiving goes on without them
-            lines.append(f"facts FAIL {listing.path}: {type(e).__name__}: {e}")
+    try:
+        store.save(jenis, region, listing.path, page, d, datetime.now(UTC).isoformat(timespec="seconds"))
+    except Exception as e:   # noqa: BLE001 - the facts are extra: the archiving goes on without them
+        lines.append(f"facts FAIL {listing.path}: {type(e).__name__}: {e}")
     work = bpk.work_id(d["meta"], jenis, region)
     if not d["files"]:
         return lines + [f"skip {work}: no files on BPK"], "no-files"

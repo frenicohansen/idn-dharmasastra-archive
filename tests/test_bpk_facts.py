@@ -203,10 +203,10 @@ class FakeSession:
 
 
 class ProcessTests(unittest.TestCase):
-    def run_process(self, text, jenis="pp", region=None, store=True, key="207827", done=None):
+    def run_process(self, text, jenis="pp", region=None, key="207827", done=None):
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
             session = FakeSession({PATHS[key]: text})
-            facts_store = facts.Store() if store else None
+            facts_store = facts.Store()
             with mock.patch.object(archive_bpk, "upload_batch", lambda j, y, files: (f"peraturan-indonesia-{j}-{y}", set())), \
                  mock.patch.object(archive_bpk, "item_is_dark", lambda item: False):
                 lines, tag = archive_bpk.process(session, bpk.Listing(PATHS[key], int(key)), jenis, region, done or {}, facts_store)
@@ -241,10 +241,6 @@ class ProcessTests(unittest.TestCase):
         self.assertEqual((tag, list(mappings), saved), ("", ["perpres_72_2022"], {}))
         self.assertTrue(any(l.startswith("facts FAIL") for l in lines), lines)
         self.assertTrue(any(l.startswith("ok") for l in lines), lines)
-
-    def test_without_a_store_nothing_is_written_and_the_archiving_is_the_same(self):
-        _, tag, mappings, saved = self.run_process(page("207827"), "perpres", store=False)
-        self.assertEqual((tag, list(mappings), saved), ("", ["perpres_72_2022"], {}))
 
     def test_a_number_with_a_slash_is_archived_under_its_id_next_to_its_exact_number(self):
         text = re.sub(r'(<div class="col-lg-3 fw-bold">Nomor</div>\s*<div class="col-lg-9">)72(</div>)',
