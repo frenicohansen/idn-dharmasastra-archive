@@ -45,9 +45,9 @@ from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import (article_gaps, clause_gaps, page_doubts, shown_engine, shown_reading, sound_scan, stamp_boxes,
                           stamped, touches)
 from ..read.second_reader import disagreements
-from ..record import INDRA, POPPLER, base_jenis, jenis_of, year_of
+from ..record import INDRA, POPPLER, base_jenis, jenis_of
 from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, Line, LostCharacters, block_text, column,
-                             heading, item, letters, likely_picture, missing_chapters, opening, page_lines, paragraphs, recovered_headings,
+                             item, letters, likely_picture, missing_chapters, opening, page_lines, paragraphs, recovered_headings,
                              restore_letter_l, scripts, solid, squash,
                              strip_furniture, tree)
 from ..structure.view import annotate
@@ -190,6 +190,10 @@ class Writer:
         return positioned
 
 
+def on_a_line(box: tuple, lines: list[Line]) -> bool:
+    return any(touches(box, (line.x0, line.y0, line.x1, line.y1), padding=line.height / 2) for line in lines)
+
+
 def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: list[dict], text: str,
                    omitted_ink: set[tuple], faded: list[dict]) -> list[Doubt]:
     """Locate a doubt only when its evidence identifies particular characters in the published reading."""
@@ -244,40 +248,18 @@ def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: 
 
 
 def copy_furniture(file: dict, pages: dict[int, list[Line]], removed: dict) -> dict[int, set[tuple]]:
-    """Omit copy certifications and return ink boxes assigned to national certifications."""
-    data = {}
+    """Omit copy certifications and return, by page, the ink boxes that touch their lines and no published line."""
     kind = jenis_of(file["id"])
-    if base_jenis(kind) not in ("perpres", "pp", "uu", "perppu"):
-        if base_jenis(kind) == "perda" or "-menteri-" in kind:
-            certification.omit(file, pages, removed)
-        return data
-    year = str(year_of(file["id"]))
+    if base_jenis(kind) not in ("perpres", "pp", "uu", "perppu", "perda") and "-menteri-" not in kind:
+        return {}
+    certification.omit(file, pages, removed)
+    omitted = {}
     for page in file["pages"]:
-        n = page["page"]
-        if page["status"] != "auto_accepted" or not stamped(page):
-            continue
-        boxes = stamp_boxes(page)
-        if not boxes:
-            continue
-        lines = sorted(pages[n], key=lambda line: line.y0)
-        for at, gazette in enumerate(lines):
-            words = gazette.text.split()
-            suffix = lines[at + 1:]
-            if (not 3 <= len(suffix) <= 10 or len(words) < 8 or words[-3] != year or not words[-1].isdigit()
-                    or not gazette.text.isupper() or any(not word.isalpha() for word in (*words[:-3], words[-2]))
-                    or suffix[0].y0 - gazette.y1 < gazette.height or any(
-                        line.table or line.pre or heading(line.text) or any(char.isdigit() for char in line.text)
-                        or line.x1 > gazette.x0 + (gazette.x1 - gazette.x0) * 0.65 for line in suffix)):
-                continue
-            marked = {box for box in boxes if box[1] > gazette.y1 and any(
-                touches(box, (line.x0, line.y0, line.x1, line.y1)) for line in suffix)}
-            if marked and any(b.y0 - a.y1 >= 2 * gazette.height for a, b in zip(suffix, suffix[1:])):
-                for line in suffix:
-                    pages[n].remove(line)
-                    removed[n].append((line, "copy_certification"))
-                data[n] = marked
-                break
-    return data
+        copied = [line for line, why in removed[page["page"]] if why == "copy_certification"]
+        if copied and page["status"] == "auto_accepted" and stamped(page):
+            omitted[page["page"]] = {
+                box for box in stamp_boxes(page) or () if on_a_line(box, copied) and not on_a_line(box, pages[page["page"]])}
+    return omitted
 
 
 def hyphen_bits(token: str) -> float:

@@ -588,6 +588,41 @@ BAGAN STRUKTUR ORGANISASI
         self.assertNotIn(kept_copy_signing_line, chosen)
         self.assertNotIn(13, chosen)
 
+    def test_a_name_far_below_the_seal_goes_with_a_national_copy(self):
+        page = digital(1, """Pasal 3
+Peraturan Presiden ini mulai berlaku pada tanggal diundangkan.
+                         Ditetapkan di Jakarta
+                         pada tanggal 19 Mei 2019
+                         PRESIDEN REPUBLIK INDONESIA,
+                                    ttd.
+                         ANITA BAHARI
+LEMBARAN NEGARA REPUBLIK INDONESIA TAHUN 2019 NOMOR 40
+
+    Salinan sesuai dengan aslinya
+    SEKRETARIAT KABINET RI
+    Deputi Bidang Perekonomian,""" + "\n" * 9 + "        Rina Saputri")
+        law, _ = dataset.build(record(page, file_id="perpres_4_2019"), None)
+        self.assertNotIn("Salinan sesuai", law["text"])
+        self.assertNotIn("Rina Saputri", law["text"])
+        for published in ("ANITA BAHARI", "TAHUN 2019 NOMOR 40"):
+            self.assertIn(published, law["text"])
+
+    def test_the_number_of_an_annex_is_no_closing(self):
+        page = digital(1, """LAMPIRAN
+PERATURAN MENTERI DALAM NEGERI
+NOMOR 4 TAHUN 2017
+TENTANG BAGAN ORGANISASI
+
+Uraian tugas setiap bagian disusun oleh sekretaris jenderal.
+
+                                    MENTERI DALAM NEGERI,
+                                    ttd
+Salinan sesuai dengan aslinya       ANITA BAHARI
+Kepala Biro Hukum,
+Rina Saputri""")
+        law, _ = dataset.build(record(page, file_id="peraturan-menteri-dalam-negeri_4_2017"), None)
+        self.assertIn("ANITA BAHARI", law["text"])
+
     def test_a_second_disconnected_block_is_not_part_of_the_copy(self):
         rows = [["RINA SAPUTRI", 19, 52, 33, 53], ["Paraf :", 0, 54, 7, 55], ["Kabag Bankum", 0, 55, 12, 56]]
         self.assertEqual([0], certification.connected_prefix([0, 1, 2], rows))

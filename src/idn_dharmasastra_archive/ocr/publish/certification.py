@@ -186,9 +186,16 @@ def features(i, layout, reader):
     yield from text_features(text, 0)
 
 
+def under_gazette(i, layout):
+    """A gazette line closes the law above row ``i``: below the signing date, or right above when no date is read.
+    The number and year at the head of an annex have the same shape and close nothing."""
+    first = layout.dates[0] if layout.dates else i - 4
+    return any(first < k < i for k in layout.gazettes)
+
+
 def starts(layout, previous=False):
-    if not layout.dates and not previous:
-        return []
+    if not layout.dates and not previous:   # the date is unread: the gazette line right above shows the closing
+        return [i for i in range(len(layout.rows)) if under_gazette(i, layout)]
     start = 0
     if layout.dates:
         start = layout.dates[0]
@@ -243,7 +250,7 @@ def cut(i, layout):
     rows = layout.rows
     opener = rows[i]
     date_rows = [rows[k] for k in layout.dates if k < i or abs(rows[k][2] - opener[2]) <= layout.unit * 4]
-    before_gazette = not any(k < i for k in layout.gazettes)
+    before_gazette = not under_gazette(i, layout)
     distinct = [r for r in date_rows[-2:] if overlap(r, opener) < 0.35] if before_gazette else []
     mixed_open = mixed(opener, layout, distinct) or (before_gazette and COLUMNS.search(opener[8]))
     if mixed_open and before_gazette and not distinct:
@@ -291,7 +298,8 @@ def cut(i, layout):
             if distinct or width(row) < 0.20 * layout.width:
                 continue
             break
-        if distance(previous, row) > layout.unit * (12 if staff(row[0]) else 7):
+        # Under the gazette line only the copy is left, and a seal can push its name far down.
+        if distance(previous, row) > layout.unit * (7 if before_gazette and not staff(row[0]) else 12):
             break
         if (
             mixed(row, layout, distinct)
