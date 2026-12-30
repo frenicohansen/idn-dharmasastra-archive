@@ -49,13 +49,6 @@ def parse_listing(text: str) -> list[Listing]:
     return [Listing(p, int(p.split("/")[2])) for p in paths]
 
 
-def cite_to_id(citation: str) -> str | None:
-    """'UU No. 2 Tahun 2025' -> 'uu_2_2025'; 'PERPU No. 2 Tahun 2022' -> 'perppu_2_2022'."""
-    m = re.match(r"\s*(UU|PERPU|PERPPU|PP|PERPRES)\s+No\.?\s*([0-9]+[A-Za-z]?)\s+Tahun\s+(\d{4})\s*$",
-                 citation, re.IGNORECASE)
-    return f"{BENTUK[m[1].lower()]}_{m[2].lower()}_{m[3]}" if m else None
-
-
 def _attrs(tag: str) -> dict[str, str]:
     return {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', tag)}
 
@@ -99,11 +92,11 @@ def parse_detail(text: str) -> dict:
             if link:
                 citation = clean(link[2])
                 tentang = clean(body.split("</a>", 1)[1]).removeprefix("tentang").strip()
-                entries.append({"id": cite_to_id(citation), "citation": citation,
+                entries.append({"citation": citation,
                                 "tentang": tentang or None, "url": BASE + link[1],
                                 "note": (clean(note[1]) or None) if note else None})
             else:
-                entries.append({"id": None, "citation": clean(body), "tentang": None,
+                entries.append({"citation": clean(body), "tentang": None,
                                 "url": None, "note": (clean(note[1]) or None) if note else None})
         status[clean(heading).rstrip(" :")] = entries
     return {"meta": meta, "files": files, "uji_materi": uji_materi, "status_peraturan": status}
