@@ -11,7 +11,7 @@ try:
 except ImportError:
     cv2 = None
 
-from idn_dharmasastra_archive.ocr import convert as conversion
+from idn_dharmasastra_archive.ocr.convert import readings as conversion
 from idn_dharmasastra_archive.ocr.convert.pass_jobs import PNG
 
 STORED = [{"text": "Pasal 2", "conf": 0.99, "box": [10, 0, 500, 40]},

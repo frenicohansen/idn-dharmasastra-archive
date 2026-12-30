@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr import convert as conversion
+from idn_dharmasastra_archive.ocr.convert import readings as conversion
 from idn_dharmasastra_archive.ocr.convert import pass_jobs as pagejobs
 from idn_dharmasastra_archive.ocr.read import orientation as turn
 

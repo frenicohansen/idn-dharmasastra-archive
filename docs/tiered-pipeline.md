@@ -24,10 +24,12 @@ The code under `src/idn_dharmasastra_archive/ocr/` is one stage per folder, in t
 | `read` | `poppler`, `indra`, `indra_worker`, `second_reader`, `guided_reading`, `mixed_reader`, `colour_ink`, `ruled_tables`, `table_cells`, `orientation`, `page_facts`, `office`, `office_odf` | one engine reads one page and stores its raw reading under `candidates` |
 | `judge` | `native`, `ocr_router`, `vlm_guard`, `file_owner`, `page`, `language`, `mixed`, `faded` | decides whether a reading is accepted, doubtful or must be read again |
 | `structure` | `geometry`, `lines`, `furniture`, `headings`, `paragraphs`, `opening`, `tree`, `view`, `tables`, `reading_order` | builds text, structure, tables and views from the candidates. `headings` finds and recovers headings |
-| `convert` | `convert/__init__.py`, `pass_jobs` | turns one PDF into one record: the loop of read, judge, read again, and `apply_outcome` for pages read later |
+| `convert` | `convert/__init__.py`, `readings`, `pass_jobs` | turns one PDF into one record: the loop of read, judge, read again, and `apply_outcome` for pages read later |
 | `evaluate` | `evaluate.py` | scores readings against stored ones (`evaluate-ocr`) |
 | `publish` | `export`, `search`, `dataset` | the open dataset (`build-dataset`), chunks cut from it (`export-laws`), the search index (`search-laws`) |
 | `run` | `tiered`, `state`, `records_pass`, `archive_run`, `colab_run` | the commands, the ledger, scheduling, the whole-archive run and the Colab lanes |
+
+`convert/readings.py` owns the ordered reading functions for a page visit. The current render, reading, and turn pass between these functions; facts may replace the reading, and the script gate precedes the second and faded readings. GPU rendering stays outside that loop because it runs even after a reading failure. `convert/pass_jobs.py` owns process-local engines and outcome transport. Planning and record application stay in `convert/__init__.py`, where they can use the judges and the complete file.
 
 `ocr/data/` holds the packaged models. `read/indra_worker.py` runs inside `uv run --with indra-ocr`, so it imports only the standard library and `indra_ocr`.
 
