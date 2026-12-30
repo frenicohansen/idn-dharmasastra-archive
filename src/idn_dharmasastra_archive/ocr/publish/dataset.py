@@ -249,9 +249,6 @@ def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: 
 
 def copy_furniture(file: dict, pages: dict[int, list[Line]], removed: dict) -> dict[int, set[tuple]]:
     """Omit copy certifications and return, by page, the ink boxes that touch their lines and no published line."""
-    kind = jenis_of(file["id"])
-    if base_jenis(kind) not in ("perpres", "pp", "uu", "perppu", "perda") and "-menteri-" not in kind:
-        return {}
     certification.omit(file, pages, removed)
     omitted = {}
     for page in file["pages"]:

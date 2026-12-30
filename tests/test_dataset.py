@@ -588,6 +588,24 @@ BAGAN STRUKTUR ORGANISASI
         self.assertNotIn(kept_copy_signing_line, chosen)
         self.assertNotIn(13, chosen)
 
+    def test_every_type_of_law_loses_its_copy(self):
+        page = digital(1, """Pasal 3
+Peraturan ini mulai berlaku pada tanggal diundangkan.
+                         Ditetapkan di Jakarta
+                         pada tanggal 19 Mei 2019
+                         KETUA KOMISI PEMILIHAN UMUM,
+                                    ttd.
+                         ANITA BAHARI
+
+    Salinan sesuai dengan aslinya
+    SEKRETARIAT JENDERAL
+    Kepala Biro Hukum,
+    Rina Saputri""")
+        for kind in ("peraturan-komisi-pemilihan-umum", "instruksi-presiden-inpres", "keputusan-presiden-keppres"):
+            law, _ = dataset.build(record(page, file_id=f"{kind}_4_2019"), None)
+            self.assertIn("ANITA BAHARI", law["text"])
+            self.assertNotIn("Rina Saputri", law["text"])
+
     def test_a_name_far_below_the_seal_goes_with_a_national_copy(self):
         page = digital(1, """Pasal 3
 Peraturan Presiden ini mulai berlaku pada tanggal diundangkan.
