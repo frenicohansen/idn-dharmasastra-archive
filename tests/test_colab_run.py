@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -98,6 +99,35 @@ class FakeColab:
         if self.garble:
             (remote / "result.tgz").write_bytes(self.garble)
         return f"COLAB-EXIT {code}\n"
+
+
+class UploadTests(unittest.TestCase):
+    def test_a_large_file_goes_in_parts_and_a_failed_part_is_sent_again(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(colab, "PART_BYTES", 10):
+            local, remote = Path(directory) / "code.tgz", Path(directory) / "session" / "code.tgz"
+            remote.parent.mkdir()
+            local.write_bytes(bytes(range(35)))
+            sent, failures = [], [1]
+
+            def call(command, source, target, *_, timeout):
+                sent.append((Path(target).name, Path(source).stat().st_size))
+                if len(sent) in failures:
+                    raise colab.ColabError("the write operation timed out")
+                Path(target).write_bytes(Path(source).read_bytes())
+
+            def run(name, command):
+                return f"COLAB-EXIT {subprocess.run(['bash', '-c', command]).returncode}\n"
+
+            client = colab.Colab()
+            with patch.object(client, "call", call), patch.object(client, "run", run):
+                client.upload(local, str(remote), "lane")
+                self.assertEqual([10, 10, 10, 10, 5], [size for _, size in sent])
+                self.assertEqual(local.read_bytes(), remote.read_bytes())
+                self.assertEqual([remote], list(remote.parent.iterdir()))
+                sent.clear()
+                failures[:] = [1, 2, 3]
+                with self.assertRaises(colab.ColabError):
+                    client.upload(local, str(remote), "lane")
 
 
 class DriverTests(Tree):

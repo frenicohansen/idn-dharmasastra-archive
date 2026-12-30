@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import sqlite3
@@ -51,6 +52,8 @@ BACKOFF = (30, 120, 300, 900)
 MAX_STRIKES = 12   # halving a unit down to one bad regulation and charging it three times takes 8
 IDLE_TIMEOUT = 120   # the session prints a heartbeat every 20 s, so silence means it is gone
 CALL_TIMEOUT = 7200
+PART_BYTES = 40 * 2**20   # the colab command sends a file in one request, and 115 MB often timed out
+PART_TRIES = 3
 MAX_MEMBER_BYTES = 2**30   # one PP 28/2025 record is 802 MB
 MAX_RESULT_BYTES = 2 * 2**30
 TIER_KEYS = ("tier1", "tier2", "tier3_merged", "tier3_queued", "failed")
@@ -159,7 +162,27 @@ class Colab:
         self.call("stop", "-s", name, timeout=120)
 
     def upload(self, local: Path, remote: str, name: str) -> None:
-        self.call("upload", str(local), remote, "-s", name, timeout=900)
+        """Send a file, a large one in parts, so that a request that fails costs one part."""
+        if local.stat().st_size <= PART_BYTES:
+            self.call("upload", str(local), remote, "-s", name, timeout=900)
+            return
+        parts = []
+        with local.open("rb") as source, tempfile.TemporaryDirectory(dir=local.parent) as directory:
+            while data := source.read(PART_BYTES):
+                parts.append(f"{remote}.part{len(parts):03d}")
+                part = Path(directory) / "part"
+                part.write_bytes(data)
+                for attempt in range(1, PART_TRIES + 1):
+                    try:
+                        self.call("upload", str(part), parts[-1], "-s", name, timeout=900)
+                        break
+                    except ColabError:
+                        if attempt == PART_TRIES:
+                            raise
+        names = " ".join(map(shlex.quote, parts))
+        joined = f"set -e; cat {names} > {shlex.quote(remote)}; rm {names}; test $(stat -c %s {shlex.quote(remote)}) = {local.stat().st_size}"
+        if exit_code(self.run(name, joined)) != 0:
+            raise ColabError(f"the parts of {local.name} did not make the file again")
 
     def download(self, remote: str, local: Path, name: str) -> None:
         self.call("download", remote, str(local), "-s", name, timeout=900)
