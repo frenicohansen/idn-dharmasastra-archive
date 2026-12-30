@@ -13,28 +13,28 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .judge import mixed
-from .judge.digital_text import (apply_script_verdict, cross_source_quality, wants_script_gate,
+from ..judge import mixed
+from ..judge.digital_text import (apply_script_verdict, cross_source_quality, wants_script_gate,
                                  wants_script_gate_from_reading)
-from .judge.native import RASTER_THRESHOLD, native_quality
-from .judge.ocr_router import DualCharLM, Router, load_packaged_router, ocr_furniture, route_ocr
-from .judge.page import image_body, image_body_remaining, needs_indra, reroute_file, reroute_page
-from .judge.vlm_guard import check_page, selection
-from .read import colour_ink, guided_reading, office, orientation, page_facts, second_reader, table_cells
-from .read.indra import invalid_page, run_indra
-from .read.indra_worker import GUIDED_ENGINE, gray_like_png, read_page
-from .read.mixed_reader import RECOGNIZER_SHA256
-from .read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, mixed_engine,
+from ..judge.native import RASTER_THRESHOLD, native_quality
+from ..judge.ocr_router import DualCharLM, Router, load_packaged_router, ocr_furniture, route_ocr
+from ..judge.page import image_body, image_body_remaining, needs_indra, reroute_file, reroute_page
+from ..judge.vlm_guard import check_page, selection
+from ..read import colour_ink, guided_reading, office, orientation, page_facts, second_reader, table_cells
+from ..read.indra import invalid_page, run_indra
+from ..read.indra_worker import GUIDED_ENGINE, gray_like_png, read_page
+from ..read.mixed_reader import RECOGNIZER_SHA256
+from ..read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, mixed_engine,
                              pdf_frame_boxes, reading_strength, render_gray, ruled_strip, save_png, script_engine,
                              second_engine, table_engine, turn_upright)
-from .read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
-from .read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
-from .record import (FADED, INDRA, MIXED, OFFICE_FORMATS, POPPLER, SCRIPT_READER, VLM, matching_record, reusable_file,
+from ..read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
+from ..read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
+from ..record import (FADED, INDRA, MIXED, OFFICE_FORMATS, POPPLER, SCRIPT_READER, VLM, matching_record, reusable_file,
                      write_record, year_of)
-from .sources import source_file
-from .structure.tables import attach_tables
-from .structure.tables import markdown_rows
-from .structure.view import annotate, set_view
+from ..sources import source_file
+from ..structure.tables import attach_tables
+from ..structure.tables import markdown_rows
+from ..structure.view import annotate, set_view
 
 
 def cpu_text(reading: dict) -> str:
