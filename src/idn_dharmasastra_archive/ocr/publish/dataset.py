@@ -51,6 +51,7 @@ from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner
                              restore_letter_l, scripts, solid, squash,
                              strip_furniture, tree)
 from ..structure.view import annotate
+from . import certification
 
 COLUMNS = ("id", "bpk_id", "type", "region", "number", "year", "title", "status", "date_enacted", "pages",
            "pages_no_problem_found", "pages_doubtful", "pages_unread", "pages_likely_picture",
@@ -243,9 +244,12 @@ def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: 
 
 
 def copy_furniture(file: dict, pages: dict[int, list[Line]], removed: dict) -> dict[int, set[tuple]]:
-    """Find a stamp in a detached block beneath the national gazette line."""
+    """Omit copy certifications and return ink boxes assigned to national certifications."""
     data = {}
-    if base_jenis(jenis_of(file["id"])) not in ("perpres", "pp", "uu", "perppu"):
+    kind = jenis_of(file["id"])
+    if base_jenis(kind) not in ("perpres", "pp", "uu", "perppu"):
+        if base_jenis(kind) == "perda" or "-menteri-" in kind:
+            certification.omit(file, pages, removed)
         return data
     year = str(year_of(file["id"]))
     for page in file["pages"]:
@@ -464,7 +468,8 @@ def code_version() -> str:
     """Changes with every module that shapes the published text."""
     folder = Path(ocr.__file__).parent
     version = hashlib.sha256()
-    files = [*sorted(folder.rglob("*.py")), *(language.MODEL / name for name in language.MODEL_FILES)]
+    files = [*sorted(folder.rglob("*.py")), *(language.MODEL / name for name in language.MODEL_FILES),
+             certification.MODEL]
     for path in files:
         version.update(path.relative_to(folder).as_posix().encode() + b"\0")
         version.update(hashlib.sha256(path.read_bytes()).digest())

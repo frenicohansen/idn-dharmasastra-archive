@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from idn_dharmasastra_archive.ocr.publish import dataset
+from idn_dharmasastra_archive.ocr.publish import certification, dataset
 from idn_dharmasastra_archive.ocr.structure import text
 
 QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
@@ -512,6 +512,86 @@ class Furniture(unittest.TestCase):
         self.assertEqual([], evidence[0]["removed"])
         word, evidence = build(page(1, "Agar", "Pasal 1"), page(2, "x", "Agar setiap orang mengetahuinya"))
         self.assertEqual([{"text": "Agar", "why": "catchword_of_next_page"}], evidence[0]["removed"])
+
+class CopyCertification(unittest.TestCase):
+    def test_regional_copy_goes_with_its_evidence_and_signed_law_stays(self):
+        page = digital(1, """Pasal 3
+Peraturan Daerah ini mulai berlaku pada tanggal diundangkan.
+
+                                       Ditetapkan di Kota Baru
+                                       pada tanggal 19 Mei 2019
+                                       BUPATI KOTA BARU,
+                                              ttd
+                                       ANITA BAHARI
+Diundangkan di Kota Baru
+pada tanggal 21 Mei 2019
+SEKRETARIS DAERAH KOTA BARU,
+        ttd
+MIRA PERMANA
+LEMBARAN DAERAH KOTA BARU TAHUN 2019 NOMOR 4
+NOREG PERATURAN DAERAH KOTA BARU: (4/52/2019)
+
+Salinan sesuai dengan aslinya
+KEPALA BAGIAN HUKUM,
+       ttd
+  RINA SAPUTRI, S.H.
+  Pembina Tingkat I
+NIP. 19781122 200501 2 002""")
+        law, evidence = dataset.build(record(page, file_id="perda-kab-kotabaru_4_2019"), None)
+        for published in ("pada tanggal 19 Mei 2019", "pada tanggal 21 Mei 2019", "ANITA BAHARI",
+                          "MIRA PERMANA", "NOREG PERATURAN DAERAH", "LEMBARAN DAERAH KOTA BARU"):
+            self.assertIn(published, law["text"])
+        removed = [r["text"] for r in evidence[0]["removed"] if r["why"] == "copy_certification"]
+        self.assertEqual(["Salinan sesuai dengan aslinya", "KEPALA BAGIAN HUKUM,", "ttd",
+                          "RINA SAPUTRI, S.H.", "Pembina Tingkat I", "NIP. 19781122 200501 2 002"], removed)
+        self.assertNotIn("RINA SAPUTRI", law["text"])
+
+    def test_same_opening_in_an_undated_annex_does_not_remove_chart_labels(self):
+        page = digital(1, """LAMPIRAN I
+BAGAN STRUKTUR ORGANISASI
+
+               Salinan sesuai dengan aslinya
+               KEPALA BAGIAN HUKUM,
+                      ttd
+               RINA SAPUTRI, S.H.
+               Pembina Tingkat I
+               NIP. 19781122 200501 2 002""")
+        law, evidence = dataset.build(record(page, file_id="perda-kab-kotabaru_4_2019"), None)
+        self.assertIn("RINA SAPUTRI", law["text"])
+        self.assertFalse(any(r["why"] == "copy_certification" for r in evidence[0]["removed"]))
+
+    def test_signed_columns_keep_a_line_that_the_reader_fused(self):
+        def row(raw, y):
+            x0 = len(raw) - len(raw.lstrip())
+            return [" ".join(raw.split()), x0, y, len(raw), y + 1, "Text", False, False, raw]
+
+        rows = [row(raw, y) for y, raw in enumerate((
+            "                                              pada tanggal 7 Juni 2016",
+            "                                              BUPATI KOTA BARU,",
+            "                                                      ttd",
+            "                                              ANITA BAHARI",
+            "Diundangkan di Kota Baru",
+            "pada tanggal 7 Juni 2016",
+            "                                           Salinan sesuai dengan aslinya",
+            "                                             KEPALA BAGIAN HUKUM,",
+            "SEKRETARIS DAERAH",
+            "KABUPATEN KOTA BARU,",
+            "         ttd",
+            "                                                   RINA SAPUTRI",
+            "       MIRA PERMANA                              NIP. 19781122 200501 2 002",
+            "LEMBARAN DAERAH KOTA BARU TAHUN 2016 NOMOR 4",
+        ))]
+        kept_copy_signing_line = 12
+        chosen, layout = certification.predict(rows, "poppler", certification.packaged_weights())
+        self.assertTrue(layout.dates)
+        self.assertIn(6, chosen)
+        self.assertNotIn(kept_copy_signing_line, chosen)
+        self.assertNotIn(13, chosen)
+
+    def test_a_second_disconnected_block_is_not_part_of_the_copy(self):
+        rows = [["RINA SAPUTRI", 19, 52, 33, 53], ["Paraf :", 0, 54, 7, 55], ["Kabag Bankum", 0, 55, 12, 56]]
+        self.assertEqual([0], certification.connected_prefix([0, 1, 2], rows))
+
 
 def listed(*marks, x0=100):
     return plain([(f"{mark} Kecamatan {mark[:1]}{mark[:1]}", x0, 800 + 60 * i, 900) for i, mark in enumerate(marks)])
