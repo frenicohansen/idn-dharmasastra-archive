@@ -8,7 +8,6 @@ import re
 from pathlib import Path
 from difflib import SequenceMatcher
 from statistics import median
-from typing import NamedTuple
 import unicodedata
 from zlib import crc32
 
@@ -405,12 +404,14 @@ def predict(rows, reader, weights, previous=False, minimum=2.2):
     opened = starts(layout, previous)
     if chosen := block(rows, layout, reader, weights, opened, minimum, False):
         return chosen, layout
-    if layout.dates or previous or any(BLANK.search(row[0]) for row in rows):
-        return [], layout
-    # No closing stands above these rows: an opening elsewhere on the page is a claim that the law must support.
-    layout = replace(layout, undated=True)
-    elsewhere = [i for i in range(len(rows)) if i not in opened]
-    return block(rows, layout, reader, weights, elsewhere, UNDATED_MINIMUM, True), layout
+    undated = not (layout.dates or previous or any(BLANK.search(row[0]) for row in rows))
+    return [], replace(layout, undated=undated)
+
+
+def predict_undated(rows, layout, reader, weights):
+    """The block of a page that prints no closing: an opening anywhere on it is a claim that the law must support."""
+    opened = set(starts(layout))
+    return block(rows, layout, reader, weights, [i for i in range(len(rows)) if i not in opened], UNDATED_MINIMUM, True)
 
 
 @cache
@@ -424,7 +425,7 @@ class Family:
     SAME = 0.8
 
     def __init__(self):
-        self.openings = []
+        self.openings = set()
 
     @staticmethod
     def letters(text):
@@ -432,22 +433,14 @@ class Family:
 
     def knows(self, text):
         mine = self.letters(text)
-        return any(SequenceMatcher(None, mine, other).ratio() >= self.SAME for other in self.openings)
+        for other in self.openings:
+            match = SequenceMatcher(None, mine, other)
+            if match.real_quick_ratio() >= self.SAME and match.quick_ratio() >= self.SAME and match.ratio() >= self.SAME:
+                return True
+        return False
 
     def learn(self, text):
-        self.openings.append(self.letters(text))
-
-
-class Claim(NamedTuple):
-    """A block on a page without a closing: its page, the page's lines, and the indexes of the block."""
-
-    number: int
-    ordered: list
-    chosen: list
-
-    @property
-    def opening(self):
-        return self.ordered[self.chosen[0]].text
+        self.openings.add(self.letters(text))
 
 
 def omit(file: dict, pages: dict[int, list[Line]], removed: dict, family: Family | None = None) -> None:
@@ -459,16 +452,16 @@ def omit(file: dict, pages: dict[int, list[Line]], removed: dict, family: Family
     family = Family() if family is None else family
     previous_signed_page = None
     weights = packaged_weights()
-    claims = []
+    undated = []
 
-    def take(claim):
-        for index in claim.chosen:
-            line = claim.ordered[index]
-            pages[claim.number].remove(line)
-            removed[claim.number].append((line, "copy_certification"))
+    def take(number, ordered, chosen):
+        for index in chosen:
+            line = ordered[index]
+            pages[number].remove(line)
+            removed[number].append((line, "copy_certification"))
 
     for page in file["pages"]:
-        number = page["page"]
+        number, reader = page["page"], page.get("selected_engine") or ""
         if likely_picture(page):
             previous_signed_page = None
             continue
@@ -477,15 +470,15 @@ def omit(file: dict, pages: dict[int, list[Line]], removed: dict, family: Family
             (line.text, line.x0, line.y0, line.x1, line.y1, line.label, bool(line.table), line.pre, line.raw)
             for line in ordered
         ]
-        chosen, layout = predict(
-            rows, page.get("selected_engine") or "", weights, previous=previous_signed_page == number - 1
-        )
-        if chosen and layout.undated:
-            claims.append(Claim(number, ordered, chosen))
-        elif chosen:
-            take(Claim(number, ordered, chosen))
+        chosen, layout = predict(rows, reader, weights, previous=previous_signed_page == number - 1)
+        if chosen:
+            take(number, ordered, chosen)
             family.learn(ordered[chosen[0]].text)
+        elif layout.undated:
+            undated.append((number, ordered, rows, layout, reader))
         previous_signed_page = number if layout.dates else None
-    for claim in claims:
-        if family.knows(claim.opening):
-            take(claim)
+    for number, ordered, rows, layout, reader in undated:   # after the signed pages, which show the law's own openings
+        if any(family.knows(line.text) for line in ordered):   # cheap, and without such a line no block counts
+            chosen = predict_undated(rows, layout, reader, weights)
+            if chosen and family.knows(ordered[chosen[0]].text):
+                take(number, ordered, chosen)
