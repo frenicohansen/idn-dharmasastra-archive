@@ -1,6 +1,6 @@
 """Check the mapping against archive.org and stamp what is really there.
 
-For every mapping file without `verified_at` (data/mapping/<jenis>/<id>.yaml), look the file up in
+For every mapping file without `verified_at` (data/mapping/<jenis>/<year>/<id>.yaml), look the file up in
 its item's metadata (https://archive.org/metadata/<item>, one request per item) and compare the
 size with `bytes`. Passing files get `verified_at`; missing files and size mismatches are
 printed and left unstamped, so a later run checks them again.

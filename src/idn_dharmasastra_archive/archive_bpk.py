@@ -1,13 +1,14 @@
-"""BPK PDF -> archive.org -> mapping file.
+"""Archive BPK originals and supported archive members on archive.org.
 
-For each regulation of one jenis on peraturan.bpk.go.id: download its PDFs, upload each to the
-archive.org item of its jenis and year, and write one mapping file per PDF:
+For each regulation of one jenis on peraturan.bpk.go.id, download its files and upload supported
+originals and extracted archive members to the archive.org item of its jenis and year. Write one
+mapping file per uploaded file:
 
-    data/mapping/<jenis>/<id>.yaml
+    data/mapping/<jenis>/<year>/<id>.yaml
 
-Ids: <jenis>_<nomor>_<tahun> for the first PDF
-of a regulation (uu_4_2009), <id>_2, <id>_3 for further PDFs. The id is also the file name on
-archive.org: https://archive.org/download/peraturan-indonesia-<jenis>-<tahun>/<id>.pdf
+The work id is <jenis>_<nomor>_<tahun> (uu_4_2009). Further originals use <work>_<n>.
+When an archive yields multiple files, they use <work>_<n>_<k>. Files on archive.org use these
+ids with their actual extensions.
 
 Regulations with a mapping file are skipped, so runs resume. Needs a virtual display (xvfb).
 """
@@ -264,7 +265,10 @@ def repair_pdf(pdf: Path) -> None:
 
 
 def upload_batch(jenis: str, year: str, files_map: dict[str, Path]) -> tuple[str, set[str]]:
-    """Upload all PDFs of a regulation in one batch; returns (item, repaired_keys)."""
+    """Upload a regulation's supported originals and archive members in one batch.
+
+    Return (item, repaired_keys).
+    """
     global _last_ia_upload, _gap
     item = item_for(jenis, year)
     metadata = {
