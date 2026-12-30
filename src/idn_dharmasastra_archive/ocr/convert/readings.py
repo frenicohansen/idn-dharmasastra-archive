@@ -21,6 +21,9 @@ from ..judge.page import image_body, image_body_remaining
 from ..read import colour_ink, orientation, page_facts, second_reader, table_cells
 from ..read.indra import invalid_page
 from ..read.indra_worker import gray_like_png, read_page
+from ..read.poppler import render_page
+from ..read.ruled_tables import read_tables, review_candidate
+from ..structure.tables import markdown_rows
 from .pass_jobs import (
     KEY,
     PNG,
@@ -39,9 +42,6 @@ from .pass_jobs import (
     table_engine,
     turn_upright,
 )
-from ..read.poppler import render_page
-from ..read.ruled_tables import read_tables, review_candidate
-from ..structure.tables import markdown_rows
 
 
 def render300(page):
@@ -220,7 +220,6 @@ def stored_mixed(page):
 
 def stored_guided(page):
     read_stored(page, "guided", read_guided)
-
 
 
 def derive_orientation(page):

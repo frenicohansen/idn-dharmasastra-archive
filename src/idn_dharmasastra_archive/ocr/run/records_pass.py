@@ -65,7 +65,7 @@ from ..judge.ocr_router import load_packaged_router
 from ..read import mixed_reader, script_reader, second_reader, table_cells
 from ..read.indra_worker import verify_lm_file
 from ..convert.pass_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
-                             remaining)
+                                 remaining)
 from ..record import FADED, INDRA, INDRA_VERSION, POPPLER, jenis_of, write_record, year_of
 from . import colab_run
 from .archive_run import (EXIT_NETWORK, LowDisk, NetworkDown, Regulation, Run, Stop, load_index, log, record_directories,
@@ -100,8 +100,8 @@ def plan_path(path: str) -> tuple[int, str, dict | None]:
     """``plan_record`` of one record file, with what the regulation needs besides its work."""
     record = json.loads(Path(path).read_text(encoding="utf-8"))
     work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"], _planning["mixed_with"],
-                       script=_planning.get("script", False), lm=_planning.get("lm"),
-                       guided_with=_planning.get("guided_with"), cells=_planning.get("cells", False))
+                       script=_planning["script"], lm=_planning["lm"],
+                       guided_with=_planning["guided_with"], cells=_planning["cells"])
     return record["bpk_id"], record["files"][0]["id"] if record["files"] else "", work
 
 

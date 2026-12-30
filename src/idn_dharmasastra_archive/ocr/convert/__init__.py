@@ -321,7 +321,7 @@ def mixed_candidate(raw: dict, found: dict, lm_sha256: str, protected: set[str])
 
 
 def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = None,
-                  mixed_wanted: bool = False) -> tuple[Counter, list[tuple[dict, dict]]]:
+                  mixed_wanted: bool = False) -> tuple[Counter, list[tuple[dict, dict, int]]]:
     """Add what ``outcome`` delivered to ``record`` in place.
 
     Facts go under their own key on the page. Indra readings go to pages that had none and those pages are routed
@@ -388,7 +388,7 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
             protected = (guided_reading.bpk_protected_tokens(file["id"], file.get("bpk_detail_url"))
                          | guided_reading.law_words(file["pages"]))
             for number, found in got["mixed"].items():
-                if mixed.covered(pages[number], year_of(file["id"])):
+                if mixed.covered(pages[number], year):
                     pages[number]["candidates"][MIXED] = mixed_candidate(pages[number]["candidates"][INDRA], found,
                                                                          lm_sha256, protected)
                     stats["mixed_pages"] += 1
@@ -443,7 +443,6 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
             attach_tables(file["pages"])
             stats["script_pages"] += len(script_updated)
         if mixed_wanted and lm_sha256 and added:   # after the script verdicts: a page they took does not wait
-            year = year_of(file["id"])
             stats["mixed_waiting"] += sum(mixed.wants(page, year, lm_sha256) for page in added)
         queued += [(file, pages[number], got["turn"].get(number, 0)) for number in sorted(got["png"])
                    if pages[number]["status"] == "tier3_queued" and VLM not in pages[number]["candidates"]]
@@ -453,6 +452,7 @@ def apply_outcome(record: dict, outcome: dict, model, lm_sha256: str | None = No
 
 
 def read_chunk(task: dict) -> dict:
+    """The pages of one chunk, in a reader process. ``readings`` imports this package, so it is loaded here."""
     from .readings import read_chunk as read
 
     return read(task)
