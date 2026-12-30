@@ -183,6 +183,17 @@ class OfficeTests(unittest.TestCase):
             {"label": "Text", "role": "footer", "text": "Catatan"},
         ])
 
+    def test_spreadsheet_omits_nonprinting_external_caches(self):
+        body = """<table:table table:name="Lembar" table:print="false">
+            <table:table-row><table:table-cell><text:p>Isi</text:p></table:table-cell></table:table-row>
+        </table:table><table:table table:name="Cache" table:print="false">
+            <table:table-source table:table-name="Lain"/>
+            <table:table-row><table:table-cell><text:p>Isi lain</text:p></table:table-cell></table:table-row>
+        </table:table>"""
+        blocks, flags, _ = read_flat_odf(odf(body, kind="spreadsheet"), spreadsheet=True)
+        self.assertEqual([block["text"] for block in blocks], ["Lembar", "Isi"])
+        self.assertEqual(flags, {"office_external_content_omitted"})
+
     def test_numeric_numbering_can_start_or_restart_at_zero(self):
         body = """<text:list text:style-name="L">
             <text:list-item><text:p>Awal</text:p></text:list-item>

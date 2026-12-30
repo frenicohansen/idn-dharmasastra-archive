@@ -344,6 +344,10 @@ def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str], 
     blocks, furniture = [], []
     if spreadsheet:
         for sheet in body.findall("table:table", NS):
+            # Calc exports cached external sheets as nonprinting tables alongside the workbook's own sheets.
+            if sheet.get(q("table:print")) == "false" and sheet.find("table:table-source", NS) is not None:
+                reading.reasons.add("office_external_content_omitted")
+                continue
             block, nested = reading.table(sheet, spreadsheet=True)
             shapes = [part for node in sheet.findall("table:shapes", NS) for part in reading.flow(node)]
             if block or shapes:
