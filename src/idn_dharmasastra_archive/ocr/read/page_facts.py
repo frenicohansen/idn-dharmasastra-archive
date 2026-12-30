@@ -43,7 +43,6 @@ MIN_RULE = 25         # pixels at 100 DPI, about ruled_tables' 36 px at 150 DPI;
 RULE_GAP = 7          # a gap this short inside a line is closed
 MAX_RULE_THICKNESS = 6
 MAX_RULES = 400
-PAGE = re.compile(r'<page width="([\d.]+)" height="([\d.]+)"')
 BLOCK = re.compile(r"<block\b")
 LINE = re.compile(r'<line xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)"')
 WORD = re.compile(r'<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">(.*?)</word>')
