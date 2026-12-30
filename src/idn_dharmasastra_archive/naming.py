@@ -1,4 +1,8 @@
-"""Ids, following docs/NAMING.md."""
+"""Validate document ids made of lowercase parts joined by underscores.
+
+Regulation ids use <jenis>_<nomor>_<tahun>[_<date>[_<n>]]. A number is digits with an
+optional trailing letter or, for slash numbers, hyphen-joined alphanumeric parts.
+"""
 
 from __future__ import annotations
 
