@@ -170,12 +170,14 @@ def record_paths(indexed, tags, former):
 
 
 def classify(record, audit, sought):
-    export = ocr_module("publish.export", "export")
     from idn_dharmasastra_archive.ocr.judge.page import image_body
+    from idn_dharmasastra_archive.ocr.publish import export
+    from idn_dharmasastra_archive.ocr.read.second_reader import disagreements
+    from idn_dharmasastra_archive.ocr.record import year_of
+    from idn_dharmasastra_archive.ocr.structure.lines import scripts
     from idn_dharmasastra_archive.ocr.structure.reading_order import restore_order
+    from idn_dharmasastra_archive.ocr.structure.view import vlm_blocks
 
-    disagreements = ocr_attr("disagreements", "read.second_reader", "second_reader")
-    year_of = ocr_attr("year_of", "record", "sources")
     summary = record["tier_summary"]
     tags, former, gpu = set(), [], []
     if summary["pages"] and summary["pages"] == summary["tier1"]:
@@ -203,7 +205,7 @@ def classify(record, audit, sought):
             if VLM in raw:
                 tags.add("vlm_" + page["vlm_guard"]["status"])
                 tags.update(flag for flag in ("loop_stopped", "token_cap_reached") if raw[VLM].get(flag))
-                for block in ocr_attr("vlm_blocks", "structure.view", "tiered")(raw[VLM]["text"]) if "<table" in raw[VLM]["text"] else ():
+                for block in vlm_blocks(raw[VLM]["text"]) if "<table" in raw[VLM]["text"] else ():
                     if block.get("table"):
                         tags.add("parsed_vlm_table")
                     if block.get("table_warning") == "unparsed_vlm_table":
@@ -235,21 +237,22 @@ def classify(record, audit, sought):
                     if export.search_text(text, year) != export.search_text(text, 1973):
                         tags.add("old_search_spelling")
                 if "other_script" in sought and not text.isascii():
-                    scripts = ocr_attr("scripts", "structure.lines", "structure.text", "dataset_text")(Counter(text))
-                    if scripts and scripts[0] != "LATIN":
+                    found = scripts(Counter(text))
+                    if found and found[0] != "LATIN":
                         tags.add("other_script")
     return tags, former, gpu
 
 
 def published_evidence(path):
     """Measure dataset paths on the chosen record."""
-    dataset = ocr_module("publish.dataset", "dataset")
+    from idn_dharmasastra_archive.ocr.publish import dataset
+    from idn_dharmasastra_archive.ocr.structure.lines import LostCharacters
 
     record = load(path)
-    facts = dataset.facts_of(*ocr_attr("scope", "publish.dataset", "dataset", "dataset_text")(record)).get(record["bpk_id"])
+    facts = dataset.facts_of(*dataset.scope(record)).get(record["bpk_id"])
     try:
-        _, pages = ocr_attr("build", "publish.dataset", "dataset", "dataset_text")(record, facts)
-    except ocr_attr("LostCharacters", "structure.lines", "structure.text", "dataset_text"):
+        _, pages = dataset.build(record, facts)
+    except LostCharacters:
         return {"lost_characters"}
     except ValueError:
         return set()
@@ -339,8 +342,8 @@ def select(archive, manifest, extra):
 
 def published_tags(path):
     """What the dataset publishes from one record: page doubts and qualities, owner verdicts, build errors."""
-    dataset = ocr_module("publish.dataset", "dataset")
     from idn_dharmasastra_archive.ocr.judge import file_owner
+    from idn_dharmasastra_archive.ocr.publish import dataset
 
     owners = file_owner.Known.load(dataset.MAPPING)
     row = dataset.build_one(path, "", None, owners)
@@ -359,6 +362,9 @@ def published_tags(path):
 
 
 def describe(path, audit):
+    from idn_dharmasastra_archive.ocr.judge.native import native_quality
+    from idn_dharmasastra_archive.ocr.record import year_of
+
     record = load(path)
     tags, former, queued = classify(record, audit, TARGETS)
     for file in record["files"]:
@@ -366,16 +372,12 @@ def describe(path, audit):
             if (route := (page.get("quality") or {}).get("route")) in ROUTES:
                 tags.add(f"route:{route}")
             if INDRA in page["candidates"] and "poppler" in page["candidates"]:
-                route = ocr_attr("native_quality", "judge.native", "tiered")(page["candidates"]["poppler"]["text"], year_of_file(file["id"]),
-                                              page["raster_axis_coverage"])["route"]
+                route = native_quality(page["candidates"]["poppler"]["text"], year_of(file["id"]),
+                                       page["raster_axis_coverage"])["route"]
                 tags.add(f"native:{route}")
     if any("indra_tiny_lm" in page["candidates"] for file in record["files"] for page in file["pages"]):
         tags.add("indra_tiny_lm")
     return tags | published_tags(path), former, queued
-
-
-def year_of_file(file_id):
-    return ocr_attr("year_of", "record", "sources")(file_id)
 
 
 def freeze(archive, manifest, paths, made=None):
@@ -465,9 +467,11 @@ def renumbered(record, bpk_id, file_id=None):
 
 
 def refreshed(record):
+    from idn_dharmasastra_archive.ocr.structure.view import annotate
+
     for file in record["files"]:
-        ocr_attr("annotate", "structure.view", "tiered")(file)
-    ocr_attr("summarize", "convert", "tiered")(record)
+        annotate(file)
+    ocr_attr("summarize", "convert")(record)
     return record
 
 
@@ -500,7 +504,7 @@ def made_loop_stopped(record, bpk_id):
     """A VLM page whose read was cut by the runner's loop stop; the guard is run again as merge does."""
     record = renumbered(record, bpk_id)
     file, page = page_where(record, lambda page: VLM in page["candidates"])
-    ocr_attr("merge_page", "convert", "tiered")(page, page["candidates"][VLM]["text"], False, True)
+    ocr_attr("merge_page", "convert")(page, page["candidates"][VLM]["text"], False, True)
     return refreshed(record)
 
 
@@ -524,7 +528,7 @@ def made_vlm_text(record, bpk_id, mode):
             "marker": "![image](a.png) ![image](b.png)", "figure": "![image](a.png) ![image](b.png)", "partial": text + "\n" + " ".join(text.split()[:12])}[mode]
     if mode == "figure":   # a page of pictures only: Indra read no word either, so only the markers are left to judge
         page["candidates"]["indra_tiny"]["lines"] = []
-    ocr_attr("merge_page", "convert", "tiered")(page, text, False)
+    ocr_attr("merge_page", "convert")(page, text, False)
     return refreshed(record)
 
 
@@ -581,8 +585,8 @@ def made_title_page(record, bpk_id, mode):
 
     ``before``: the other law's number and year as a title, this law's inside a sentence; ``several``: both as titles;
     ``other``: a third number and year as the only title."""
-    dataset = ocr_module("publish.dataset", "dataset")
     from idn_dharmasastra_archive.ocr.judge import file_owner
+    from idn_dharmasastra_archive.ocr.publish import dataset
 
     known = file_owner.Known.load(dataset.MAPPING)
     record = renumbered(record, bpk_id)
@@ -707,28 +711,19 @@ def merging(work, source):
     return results, equivalent
 
 
-def ocr_module(*names):
-    package = "idn_dharmasastra_archive.ocr"
-    for name in names:
-        qualified = f"{package}.{name}"
+def ocr_attr(name, *modules):
+    """Find a conversion function across the revisions being compared."""
+    for module in modules:
+        qualified = f"idn_dharmasastra_archive.ocr.{module}"
         try:
-            return import_module(qualified)
+            found = import_module(qualified)
         except ModuleNotFoundError as error:
-            if not (qualified == error.name or qualified.startswith(error.name + ".")):
+            if qualified != error.name and not qualified.startswith(error.name + "."):
                 raise
-    raise ImportError(f"No OCR module among {names}")
-
-
-def ocr_attr(name, *names):
-    """A function the check calls, from the first of the modules that has it: its new home or its old one."""
-    for module in names:
-        try:
-            found = ocr_module(module)
-        except ImportError:
             continue
         if hasattr(found, name):
             return getattr(found, name)
-    raise ImportError(f"No OCR module among {names} has {name}")
+    raise ImportError(f"No OCR module among {modules} has {name}")
 
 
 def undo_apply(record, former, gpu):
@@ -759,8 +754,10 @@ def undo_apply(record, former, gpu):
 
 
 def applying(source, manifest):
+    from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
+
     apply_outcome = ocr_attr("apply_outcome", "convert", "records_pass")
-    model = ocr_module("judge.ocr_router", "router_ml").load_packaged_router()
+    model = load_packaged_router()
     results = {}
     gpu = set(manifest["gpu_pages"])
     for path in sorted(source.glob("*.json")):
