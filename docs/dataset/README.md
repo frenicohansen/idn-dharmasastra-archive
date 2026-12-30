@@ -340,6 +340,7 @@ Notes on `structure`:
 | `caption` | `string \| null` | First candidate caption line on a likely picture page, else `null` | `null` |
 | `scripts` | `array[string]` | Unicode script names holding at least 10% of letters on the page, most frequent first | `["LATIN"]` |
 | `quality` | `string` | `"no_problem_found"`, `"doubtful"`, or `"unread"` | `"no_problem_found"` |
+| `doubts` | `array[object]` | Checks and their locations, shared with the page evidence | `[]` |
 | `url` | `string` | Direct `archive.org` link (`#page=N` for PDFs; plain file URL for Office files) | `"https://archive.org/download/peraturan-indonesia-uu-2007/uu_48_2007.pdf#page=1"` |
 | `language` | `string` | Predicted page language (ISO 639 code or `"undetermined"`) | `"id"` |
 
@@ -360,7 +361,7 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `scripts` | `array[string]` | Unicode scripts with at least 10% of the page's letters | `["LATIN"]` |
 | `language` | `string` | Predicted page language (ISO 639 code or `"undetermined"`) | `"id"` |
 | `quality` | `string` | `"no_problem_found"`, `"doubtful"`, or `"unread"` | `"no_problem_found"` |
-| `doubts` | `array[string]` | Every check that marked the page doubtful (empty when `no_problem_found`) | `[]` |
+| `doubts` | `array[object]` | Checks and their locations | `[{"reason": "reader_check", "start": null, "end": null, "box": null}]` |
 | `readings` | `object` | Raw text per engine (`text_layer`, `indra_tiny`, `indra_tiny_lm`, `indra_mixed`, `lightonocr_2_1b`, `script_reader`, ...) | `{"text_layer": "...", "indra_tiny": "...", "indra_tiny_lm": "..."}` |
 | `changed_words` | `array` | Word edits applied by `indra_tiny_lm` or `indra_mixed` relative to raw `indra_tiny`: `{line, word, box, read, published}` | `[{"line": 14, "word": 0, "box": [2145.4, 1391.0, 2281.0, 1437.6], "read": "seria", "published": "serta"}]` |
 | `disputed_digits` | `array` | Lines where `indra_mixed` read different digits from `indra_tiny`: `{line, box, stock, mixed, words, second?, taken?}` | `[]` |
@@ -383,7 +384,15 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `onlyoffice_x2t` | Fallback reader for `.doc`, `.docx`, or `.rtf` files when LibreOffice failed |
 | `null` | No reading was selected (for example an unreadable non-Latin page or a failed page) |
 
-#### `doubts` values
+#### `doubts` entries
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `reason` | `string` | The automatic check that reported the doubt |
+| `start`, `end` | `integer \| null` | Half-open character range in the regulation's `text`. Null when a text range is unavailable or the check concerns the whole page |
+| `box` | `array[number] \| null` | Left, top, right, and bottom in 300 DPI page pixels when available |
+
+#### `doubts[].reason` values
 
 | Value | Meaning |
 | --- | --- |
@@ -414,11 +423,12 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 - `repeated_on_other_pages`: running header or footer repeated in the same position across nearby pages (such as `PRESIDEN REPUBLIK INDONESIA`).
 - `reader_label`: line labelled `Page-Header` or `Page-Footer` by the OCR layout model.
 - `catchword_of_next_page`: cue word at the bottom of a page repeating the opening words of the next page.
+- `copy_certification` identifies the detached certification beneath the national gazette line.
 
 ## Quality and known gaps
 
 - **Not human-verified.** Never rely on machine text alone for legal advice, court filings, or statutory compliance. Follow each page's `url` to check the official scan.
-- **Measured page accuracy.** In a blind 300 DPI visual audit of 258 non-picture pages across 144 laws:
+- **Measured page accuracy under the earlier quality rules.** A blind 300 DPI visual audit covered 258 non-picture pages across 144 laws.
   - `no_problem_found`: **2/105 (1.9%)** misleading errors (Wilson 95% CI 0.5%–6.7%).
   - `reader_check` only: **31/106 (29.2%)** misleading errors (95% CI 21.4%–38.5%), mostly rubber stamps over signatures/names and complex tables.
   - `reader_check` + `two_readers_disagree_on_a_number`: **30/46 (65.2%)** misleading errors (95% CI 50.8%–77.3%).

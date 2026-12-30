@@ -268,7 +268,21 @@ class DatasetSchemaTests(unittest.TestCase):
             "text": "", "script": "georgian", "reader": "tesseract_kat", "conf": 0.40,
         }
 
-        pp_rec = record(pp_p1, pp_p2, pp_p3, pp_p4, pp_p5, pp_p6, bpk_id=20, file_id="pp_20_1980")
+        pp_p7 = scanned(7, [plain([
+            ("Pasal 9", 1100, 1000, 1310),
+            ("Peraturan ini berlaku sejak tanggal diundangkan.", 340, 1120, 1850),
+            ("Ditetapkan di Jakarta pada tanggal 19 Mei 1980", 560, 1700, 1900),
+            ("PRESIDEN REPUBLIK INDONESIA,", 560, 1800, 1800),
+            ("NAMA PENANDATANGAN", 700, 2070, 1250),
+            ("LEMBARAN NEGARA REPUBLIK INDONESIA TAHUN 1980 NOMOR 40", 250, 2300, 2100),
+            ("Salinan sesuai dengan aslinya", 550, 2590, 1200),
+            ("KEMENTERIAN SEKRETARIAT NEGARA", 430, 2660, 1320),
+            ("REPUBLIK INDONESIA", 520, 2730, 1100),
+            ("Nama Pejabat Penyalin", 480, 2940, 950),
+        ])])
+        pp_p7["pdf_facts_v1"] = {"size": "595 842 0", "ink": "0" * 158 + "3" + "0" * 33,
+                                "ink_all": 0.04, "ink_out": 0.001, "rules": {"h": [], "v": []}}
+        pp_rec = record(pp_p1, pp_p2, pp_p3, pp_p4, pp_p5, pp_p6, pp_p7, bpk_id=20, file_id="pp_20_1980")
         pp_rec["files"][0]["sha256"] = "sha20"
         self.save_record(20, pp_rec)
 
@@ -358,6 +372,18 @@ class DatasetSchemaTests(unittest.TestCase):
         self.assertTrue(any(p["changed_words"] for p in pages))
         self.assertTrue(any(p["disputed_digits"] for p in pages))
         self.assertTrue(any(p["second_reading"] and p["second_reading"]["disagreements"] for p in pages))
+        page = next(p for p in pages if p["id"] == "pp_20_1980:p2")
+        law = next(reg for reg in regs if reg["id"] == page["regulation"])
+        summary = next(p for p in law["pages"] if p["page"] == 2)
+        self.assertEqual(page["doubts"], summary["doubts"])
+        dispute = next(mark for mark in page["doubts"] if mark["reason"] == "two_readers_disagree_on_a_number")
+        self.assertIn("1 Januari 1999", law["text"][dispute["start"]:dispute["end"]])
+        self.assertEqual([100, 160, 1500, 200], dispute["box"])
+        closing = next(p for p in pages if p["id"] == "pp_20_1980:p7")
+        self.assertIn({"text": "Nama Pejabat Penyalin", "why": "copy_certification"}, closing["removed"])
+        self.assertIn("NAMA PENANDATANGAN", law["text"])
+        self.assertIn("LEMBARAN NEGARA REPUBLIK INDONESIA TAHUN 1980 NOMOR 40", law["text"])
+        self.assertNotIn("Nama Pejabat Penyalin", law["text"])
 
     def test_schema_rejects_changed_fields(self):
         regs, pages = self.build_sample_dataset()
@@ -389,8 +415,10 @@ class DatasetSchemaTests(unittest.TestCase):
         # Invalid enum value fails.
         bad_quality = {**page, "quality": "verified"}
         self.assertTrue(validate(bad_quality, page_schema, self.schema))
-        bad_doubt = {**page, "doubts": ["invented_doubt_reason"]}
+        bad_doubt = {**page, "doubts": [{"reason": "invented_doubt_reason", "start": None, "end": None, "box": None}]}
         self.assertTrue(validate(bad_doubt, page_schema, self.schema))
+        old_doubt = {**page, "doubts": ["reader_check"]}
+        self.assertTrue(validate(old_doubt, page_schema, self.schema))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 import unittest
 
-from idn_dharmasastra_archive.ocr.judge.page import clause_gaps, page_doubts, sound_scan, stamped
+from idn_dharmasastra_archive.ocr.judge.page import clause_gaps, page_doubts, sound_scan, stamp_boxes, stamped
 from idn_dharmasastra_archive.ocr.read.page_facts import KEY
 from idn_dharmasastra_archive.ocr.record import INDRA
 
@@ -41,6 +41,18 @@ class PageLabelTest(unittest.TestCase):
         self.assertTrue(stamped(page))
         self.assertEqual(["ink_outside_the_text"], doubts(page))
         self.assertEqual([], doubts(scan("auto_accepted", ink="0" * 150 + "2" + "0" * 41)))
+
+    def test_dense_ink_has_a_box_even_when_no_line_was_read_there(self):
+        page = scan("auto_accepted", ink="0" * 150 + "3" + "0" * 41)
+        self.assertEqual([(1240, 2597, 1438, 2807)], stamp_boxes(page))
+
+    def test_a_long_border_only_clears_ink_outside_the_printed_lines(self):
+        page = scan("auto_accepted", ink="0" * 144 + "3" + "0" * 47, rules={"h": [], "v": ["24 100 6 1000"]})
+        line = {"text": "Pasal 1", "box": [350, 2600, 1700, 2650]}
+        page["candidates"][INDRA]["lines"] = [line]
+        self.assertEqual([], stamp_boxes(page))
+        line["box"][0] = 65
+        self.assertEqual([(50, 2597, 248, 2807)], stamp_boxes(page))
 
     def test_a_one_after_k_is_the_letter_l_unless_a_colon_opens_a_list(self):
         def gaps(text: str):

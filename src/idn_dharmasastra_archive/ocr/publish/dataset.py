@@ -36,16 +36,17 @@ import sqlite3
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
+from typing import TypedDict
 
 from idn_dharmasastra_archive import ocr
 from ... import facts as bpk
 from ..judge import file_owner, language, mixed
 from ..judge.native import load_packaged_native, total_bits
-from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine, sound_scan
+from ..judge.page import article_gaps, clause_gaps, page_doubts, shown_engine, sound_scan, stamp_boxes, stamped, touches
 from ..read.second_reader import disagreements
-from ..record import INDRA, POPPLER, base_jenis, jenis_of
-from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, LostCharacters, block_text, column,
-                             item, letters, likely_picture, missing_chapters, opening, page_lines, paragraphs, recovered_headings,
+from ..record import INDRA, POPPLER, base_jenis, jenis_of, year_of
+from ..structure.text import (BLOCK, KIND, LEVEL, MARK, UNREADABLE, WORD, Joiner, Line, LostCharacters, block_text, column,
+                             heading, item, letters, likely_picture, missing_chapters, opening, page_lines, paragraphs, recovered_headings,
                              scripts, solid, squash,
                              strip_furniture, tree)
 from ..structure.view import annotate
@@ -61,6 +62,18 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS regulation(
 
 QUALITY = {"auto_accepted": "no_problem_found", "needs_review": "doubtful", "tier3_queued": "doubtful"}
 READER = {POPPLER: "text_layer"}   # the published name; the other engines keep theirs
+
+
+class Doubt(TypedDict):
+    """One reason and its place on the published page. Offsets and the 300 DPI box can be unknown."""
+
+    reason: str
+    start: int | None
+    end: int | None
+    box: tuple[float, float, float, float] | None
+
+
+LineSpans = list[tuple[Line, int, int]]
 
 
 class Writer:
@@ -99,7 +112,13 @@ class Writer:
                 self.item(rest[0], pages[row], file, rows[row] + offset, rest[1])
 
     def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str],
-              recovered: dict[tuple[int, int], tuple[str, str, str]]) -> None:
+              recovered: dict[tuple[int, int], tuple[str, str, str]], pages: dict[int, list[Line]]) -> dict[int, LineSpans]:
+        positioned = {page: [] for page in pages}
+        lines = {page: iter(lines) for page, lines in pages.items()}
+
+        def place(page, start, end):
+            positioned[page].append((next(lines[page]), start, end))
+
         title_of, before = None, None
         held = opening(found)
         first_node = len(self.nodes)
@@ -125,6 +144,7 @@ class Writer:
                 rows = ["| " + " | ".join(row) + " |" for row in grid]
                 rows.insert(1, "|" + " --- |" * table["column_count"])
                 self.add(file, n, "\n".join(rows))
+                place(n, start, len(self.text))
                 self.tables.append({
                     "id": line.table["id"], "file": file, "page": n, "start": start, "end": len(self.text),
                     "columns": table["column_count"], "continues": links.get(line.table["id"]),
@@ -135,6 +155,8 @@ class Writer:
                 self.add(file, n, "```\n" + "\n".join(text[cut:] for _, text in segments) + "\n```")
                 rows = [start + 4 + sum(len(text[cut:]) + 1 for _, text in segments[:k]) - cut for k in range(len(segments))]
                 self.opening(held.get(at, ()), rows, [page for page, _ in segments], file)
+                for (page, text), offset in zip(segments, rows):
+                    place(page, offset + cut, offset + len(text))
                 self.tables.append({"id": f"{file}:p{n}:layout{len(self.tables)}", "file": file, "page": n,
                                     "start": start, "end": len(self.text), "columns": None, "continues": None,
                                     "rows": None})
@@ -149,7 +171,9 @@ class Writer:
                     if match := recovered.get((at, row)):
                         name, number, label = match
                         recovered_nodes.append((name, label, number, LEVEL[name], page, file, len(self.text)))
+                    offset = len(self.text)
                     self.add(file, page, text)
+                    place(page, offset, len(self.text))
                 if title_of and kind in ("centred", "p") and not mark:   # a title can run over centred lines
                     title_of["title"] = squash(title_of.get("title", "") + " " + self.text[start:])
                     if kind == "centred":
@@ -161,6 +185,85 @@ class Writer:
             for node in recovered_nodes:
                 self.node(*node)
             self.nodes[first_node:] = sorted(self.nodes[first_node:], key=lambda node: node["start"])
+        return positioned
+
+
+def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: list[dict], text: str,
+                   omitted_ink: set[tuple]) -> list[Doubt]:
+    """Locate a doubt only when its evidence identifies particular characters in the published reading."""
+    marks: list[Doubt] = []
+    for reason in dict.fromkeys(reasons):
+        unknown = Doubt(reason=reason, start=None, end=None, box=None)
+        if reason == "ink_outside_the_text":
+            boxes = stamp_boxes(page)
+            if boxes is None:
+                marks.append(unknown)
+                continue
+            for box in boxes:
+                if box in omitted_ink:
+                    continue
+                placed = [Doubt(reason=reason, start=start, end=end, box=box)
+                          for line, start, end in spans if start < end and not line.table
+                          and touches(box, (line.x0, line.y0, line.x1, line.y1), padding=line.height / 2)]
+                marks.extend(placed or [{**unknown, "box": box}])
+        elif reason == "two_readers_disagree_on_a_number":
+            raw = page["candidates"][INDRA]["lines"]
+            shown = page["candidates"][shown_engine(page)]["lines"]
+            for entry in differing:
+                index = entry["line"]
+                box = tuple(raw[index]["box"])
+                words = solid(shown[index]["text"])
+                placed = [Doubt(reason=reason, start=start, end=end, box=box) for line, start, end in spans
+                          if not line.table and start < end and words in solid(line.text)
+                          and line.x0 <= box[0] and line.y0 <= box[1]
+                          and box[2] <= line.x1 and box[3] <= line.y1]
+                marks.extend(placed if len(placed) == 1 else [{**unknown, "box": box}])
+        elif reason == "unreadable_number":
+            printed = {tuple(line["box"]) for line in page["lines"]} if page["selected_engine"] == INDRA else set()
+            placed = []
+            for line, start, end in spans:
+                box = (line.x0, line.y0, line.x1, line.y1)
+                placed.extend(Doubt(reason=reason, start=match.start(), end=match.end(),
+                                    box=box if box in printed else None)
+                              for match in UNREADABLE.finditer(text, start, end))
+            marks.extend(placed or [unknown])
+        else:
+            marks.append(unknown)
+    return marks
+
+
+def copy_furniture(file: dict, pages: dict[int, list[Line]], removed: dict) -> dict[int, set[tuple]]:
+    """Find a stamp in a detached block beneath the national gazette line."""
+    data = {}
+    if base_jenis(jenis_of(file["id"])) not in ("perpres", "pp", "uu", "perppu"):
+        return data
+    year = str(year_of(file["id"]))
+    for page in file["pages"]:
+        n = page["page"]
+        if page["status"] != "auto_accepted" or not stamped(page):
+            continue
+        boxes = stamp_boxes(page)
+        if not boxes:
+            continue
+        lines = sorted(pages[n], key=lambda line: line.y0)
+        for at, gazette in enumerate(lines):
+            words = gazette.text.split()
+            suffix = lines[at + 1:]
+            if (not 3 <= len(suffix) <= 10 or len(words) < 8 or words[-3] != year or not words[-1].isdigit()
+                    or not gazette.text.isupper() or any(not word.isalpha() for word in (*words[:-3], words[-2]))
+                    or suffix[0].y0 - gazette.y1 < gazette.height or any(
+                        line.table or line.pre or heading(line.text) or any(char.isdigit() for char in line.text)
+                        or line.x1 > gazette.x0 + (gazette.x1 - gazette.x0) * 0.65 for line in suffix)):
+                continue
+            marked = {box for box in boxes if box[1] > gazette.y1 and any(
+                touches(box, (line.x0, line.y0, line.x1, line.y1)) for line in suffix)}
+            if marked and any(b.y0 - a.y1 >= 2 * gazette.height for a, b in zip(suffix, suffix[1:])):
+                for line in suffix:
+                    pages[n].remove(line)
+                    removed[n].append((line, "copy_certification"))
+                data[n] = marked
+                break
+    return data
 
 
 def hyphen_bits(token: str) -> float:
@@ -177,6 +280,7 @@ def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
     joiner = Joiner(Counter(word for lines in pages.values() for l in lines
                             for word in WORD.findall(l.text.casefold())[:-1]), hyphen_bits)
     removed = strip_furniture(pages)
+    omitted_ink = copy_furniture(file, pages, removed)
     urls = {page["page"]: page["source_url"] for page in file["pages"]}
     pictures = {page["page"] for page in file["pages"] if likely_picture(page)}
     captions, starts = {}, {}
@@ -191,8 +295,8 @@ def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
     first_node = len(writer.nodes)
     writer.node("file", file["id"], "", 0, 1, file["id"])
     found, centred_lines = paragraphs(pages, starts, joiner)
-    writer.write(file["id"], found, urls, {link["to"]: link["from"] for link in links},
-                 recovered_headings(found, centred_lines))
+    positions = writer.write(file["id"], found, urls, {link["to"]: link["from"] for link in links},
+                             recovered_headings(found, centred_lines), pages)
     nodes = writer.nodes[first_node:]
     tree(nodes, len(writer.text))   # the checks need the parents; the final tree is made over all files
     skipped = article_gaps(nodes), clause_gaps(nodes, writer.text, KIND.values())
@@ -213,12 +317,16 @@ def read_file(file: dict, writer: Writer, links: list[dict]) -> list[dict]:
                            unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing,
                            disputed=disputed)
         quality = "no_problem_found" if sound_scan(page) else QUALITY.get(page["status"])
-        quality = quality if source[n] else None
+        marks = located_doubts(page, why, positions[n], differing, writer.text, omitted_ink.get(n, set()))
+        if not source[n] or quality is None:
+            quality = "unread"
+        elif marks:
+            quality = "doubtful"
         out.append({
             "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
             "reader": READER.get(shown_engine(page), shown_engine(page)),
             "picture": "likely" if n in pictures else None, "caption": captions.get(n), "scripts": used,
-            "quality": "unread" if quality is None else "doubtful" if why else quality, "doubts": why,
+            "quality": quality, "doubts": marks,
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
                          for name, reading in page["candidates"].items()},
             "changed_words": changed_words(page),
@@ -286,7 +394,8 @@ def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
         body = writer.text[start:end] if start is not None else ""
         row["language"] = identifier.page(language.page_body(body, row))
         pages.append({"file": row["file"], "page": row["page"], "start": start, "end": end,
-                      **{key: row[key] for key in ("reader", "picture", "caption", "scripts", "quality", "url", "language")}})
+                      **{key: row[key] for key in ("reader", "picture", "caption", "scripts", "quality", "doubts", "url",
+                                                    "language")}})
         row["regulation"] = first
     language.label_blocks(writer.text, pages, writer.blocks)
     count = Counter(row["quality"] for row in evidence)
@@ -379,7 +488,11 @@ def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known
             regulation, evidence = without_text(other), []
         if left:
             regulation["files_of_other_laws"] = [{**entry, "owner": verdict} for entry, (_, verdict) in zip(other["files"], left)]
-            evidence += [{**row, "regulation": regulation["id"], "left_out": file_owner.OTHER} for row in left_pages]
+            for row in left_pages:
+                # The offsets of the excluded file do not refer to the regulation we publish.
+                for doubt in row["doubts"]:
+                    doubt.update(start=None, end=None)
+                evidence.append({**row, "regulation": regulation["id"], "left_out": file_owner.OTHER})
     except ValueError as error:
         return bpk_id, key, str(error), None, None, None, None
     for entry, verdict in zip(regulation["files"], said):

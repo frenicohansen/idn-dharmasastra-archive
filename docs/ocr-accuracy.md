@@ -130,10 +130,14 @@ Pages: the 12 tables, the 23 pages where the CPU reader got a grade C (the Light
 
 - A line is sent when it holds a digit run or a numeral (only `IVXLCDM` letters, at a line start, a line end or beside `/` or `-`). That is 29% of the lines and about 12 lines a page.
 - Two readings agree when they hold the same numbers. Spaces around a `/` between digits are ignored, and `O`, `l`, `I`, `S`, `B` inside a word that already holds a digit count as digits (`2O23` is `2023`).
-- `build-dataset` makes a page `doubtful` with the reason `two_readers_disagree_on_a_number` and puts both readings, with the line index, under `second_reading.disagreements` in the page evidence. The published text keeps the Indra reading.
-- Neither reader is better when they disagree (PP right 11 times, Indra 8, neither once), so the page is flagged and not corrected.
+- `build-dataset` records `two_readers_disagree_on_a_number` for each disagreement. It attaches the box of the Indra line and its character range when the line can be placed in the published text. Both readings and the line index are in `second_reading.disagreements`. The published text keeps the chosen Indra reading.
+- In the earlier line audit, PP was right 11 times, Indra 8 times and neither once. A disagreement adds evidence and leaves the transcription as read.
 - Measured on 551 fresh lines from 170 regulations: Indra gets 2.1% of the sent lines wrong (6.2% in Perda before 1999, 0% in UU and Perpres), the second reader catches 9 of 11, and 1.5% of the sent lines are false alarms. The 95% intervals by regulation are wide (error rate 0.9–3.4%, catch rate 55–100%, false alarms 0.4–2.8%), and the selected lines of Perda before 1999 hold most of the errors. Keep the 12 pages of `docs/examples/unseen-full-page-eval.json` out of any measurement of it.
 - Batching, int8 and cutting the crop around the digits change the readings, so they are not used. Threads change only the speed.
+
+## Locations of page doubts
+
+`doubts` is a list of objects with a reason, a half-open character range in the regulation's text, and a box when available. `ink_outside_the_text` uses dense cells in the stored ink grid below the letterhead. It marks printed lines that intersect or lie beside those cells. Residual ink that might cover a wholly unread line carries its box. A dense cell crossed by a long border outside the printed lines is cleared. Whole-page checks like `reader_check` have null offsets. Each search chunk takes the lowest quality label of the pages it covers.
 - Model: `latin_PP-OCRv5_mobile_rec` from [PaddlePaddle on Hugging Face](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec) (Apache-2.0 in the page metadata, checked 2026-12-28), exported to ONNX with Paddle2ONNX; the 8 MB file has SHA-256 `7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498`, the hash pinned in `second_reader.MODEL_SHA256`. Keep it out of the repository and out of Git: put it at `<scan>/models/latin_PP-OCRv5_mobile_rec.onnx` or pass `--second-model`. If you share the converted file, ship Apache-2.0's licence text and say that it was converted. The character list in `ocr/data/pp_latin_chars.json` comes from the same checkpoint's `inference.yml`.
 
 ## Guided reading

@@ -55,7 +55,7 @@ def kinds(regulation):
 
 
 def doubts(evidence):
-    return [row["doubts"] for row in evidence]
+    return [[mark["reason"] for mark in row["doubts"]] for row in evidence]
 
 
 class TextLayer(unittest.TestCase):
@@ -68,14 +68,14 @@ class TextLayer(unittest.TestCase):
         self.assertEqual(clear["text"], doubtful["text"])
         self.assertEqual(clear["structure"], doubtful["structure"])
         self.assertEqual("doubtful", evidence[0]["quality"])
-        self.assertIn("image_body_unread", evidence[0]["doubts"])
+        self.assertIn("image_body_unread", doubts(evidence)[0])
 
     def test_a_legacy_raster_needs_facts_to_clear_its_sparse_text_layer(self):
         page = digital(1, "Naskah ditutup pada hari ini.")
         page["raster_axis_coverage"] = 0.12
         before, evidence = build(page)
         self.assertEqual("doubtful", evidence[0]["quality"])
-        self.assertIn("image_body_unverified", evidence[0]["doubts"])
+        self.assertIn("image_body_unverified", doubts(evidence)[0])
         page["pdf_facts_v1"] = {"ink_all": 0.004, "ink_layer": 0.0, "ink_out": 0.0, "ink": "0" * 192}
         after, evidence = build(page)
         self.assertEqual("no_problem_found", evidence[0]["quality"])
@@ -241,8 +241,15 @@ class TextLayer(unittest.TestCase):
         self.assertEqual([["clause_number_skipped"]], doubts(evidence))
 
     def test_number_with_an_unread_digit_makes_the_page_doubtful(self):
-        _, evidence = build(digital(1, "Peraturan Daerah Nomor 7/Pd/?4 dicabut."))
-        self.assertEqual([["unreadable_number"]], doubts(evidence))
+        line = "Peraturan Daerah Nomor 7/Pd/?4 dicabut."
+        for page, box in ((digital(1, line), None),
+                          (scanned(1, [plain([(line, 100, 160, 1500)])]), (100, 160, 1500, 200))):
+            with self.subTest(reader=page["selected_engine"]):
+                regulation, (evidence,) = build(page)
+                self.assertEqual("doubtful", evidence["quality"])
+                mark, = evidence["doubts"]
+                self.assertEqual(("unreadable_number", box), (mark["reason"], mark["box"]))
+                self.assertEqual("/?4", regulation["text"][mark["start"]:mark["end"]])
 
     def test_two_readers_that_disagree_on_a_number_make_the_page_doubtful_and_both_values_stay(self):
         lines = [("Keputusan Menteri Nomor 107/Menkes/SK/XII/1995", 100, 100, 1500), (f"Tentang {FILL}", 100, 160, 1500)]
@@ -374,14 +381,14 @@ class Scan(unittest.TestCase):
     def test_page_the_reader_doubts_stays_doubtful(self):
         page = scanned(1, [plain([("Kalimat yang diragukan.", 100, 200, 900)])], status="needs_review")
         regulation, evidence = build(page)
-        self.assertEqual(["reader_check"], evidence[0]["doubts"])
+        self.assertEqual([{"reason": "reader_check", "start": None, "end": None, "box": None}], evidence[0]["doubts"])
         self.assertEqual(1, regulation["quality"]["pages_doubtful"])
 
     def test_ocr_only_clears_the_image_body_doubt_when_it_covers_the_ink(self):
         page = scanned(1, [plain([("Rincian lampiran.", 100, 200, 900)])])
         page["pdf_facts_v1"] = {"ink_all": 0.024, "ink_layer": 0.020, "ink_out": 0.012, "ink": "0" * 192}
         before, evidence = build(page)
-        self.assertIn("image_body_partly_unread", evidence[0]["doubts"])
+        self.assertIn("image_body_partly_unread", doubts(evidence)[0])
         self.assertEqual("doubtful", evidence[0]["quality"])
         page["pdf_facts_v1"]["ink_out"] = 0.001
         after, evidence = build(page)
@@ -460,7 +467,7 @@ class GuidedReading(unittest.TestCase):
         self.assertEqual("indra_mixed", evidence[0]["reader"])
         self.assertIn("wajib membayar", regulation["text"])
         self.assertIn("1999", regulation["text"])
-        self.assertEqual(["mixed_reader_disputes_digits"], evidence[0]["doubts"])
+        self.assertEqual(["mixed_reader_disputes_digits"], doubts(evidence)[0])
         self.assertEqual("doubtful", evidence[0]["quality"])
         self.assertEqual([dispute], evidence[0]["disputed_digits"])
         self.assertEqual(["waji"], [word["read"] for word in evidence[0]["changed_words"]])

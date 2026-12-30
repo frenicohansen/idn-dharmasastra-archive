@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from math import ceil
 
 from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
-from ..read.page_facts import DPI as RULES_DPI, KEY
+from ..read.page_facts import DPI as RULES_DPI, GRID, KEY, MARGIN
 from ..record import INDRA, MIXED, POPPLER, VLM, year_of
 from .digital_text import (active_script_reading, apply_script_verdict, cross_source_quality, script_doubts,
                            update_saved_script_gate)
@@ -91,6 +92,55 @@ def stamped(page: dict) -> bool:
     facts = page.get(KEY)
     return (page["selected_engine"] == INDRA and bool(facts)
             and any(int(cell) >= STAMP_INK for cell in facts["ink"][LETTERHEAD:]))
+
+
+def touches(first, second, padding=0) -> bool:
+    return all(first[axis] < second[axis + 2] + padding and second[axis] < first[axis + 2] + padding
+               for axis in (0, 1))
+
+
+def stamp_boxes(page: dict) -> list[tuple[int, int, int, int]] | None:
+    """Dense free ink below the letterhead, in pixels of the 300 DPI page render.
+
+    Drop a cell crossed by a long border outside the text. None means the page coordinates are uncertain.
+    """
+    facts = page[KEY]
+    reading = page["candidates"][INDRA].get("lines") or []
+    if "size" not in facts or (page.get("orientation") or {}).get("rotation"):
+        return None
+    width, height, rotation = map(float, facts["size"].split())
+    if rotation in (90, 270):
+        width, height = height, width
+    width, height = (ceil(side * 300 / 72) for side in (width, height))
+    lines = [line["box"] for line in reading if line["text"].strip()]
+    if any(line[2] > width or line[3] > height for line in lines):
+        return None
+    columns, rows = GRID
+    left, top = round(width * MARGIN), round(height * MARGIN)
+    xs = [round(left + (width - 2 * left) * n / columns) for n in range(columns + 1)]
+    ys = [round(top + (height - 2 * top) * n / rows) for n in range(rows + 1)]
+    borders = []
+    if lines:
+        for axis, key in enumerate(("h", "v")):
+            across, length = 1 - axis, (width, height)[axis]
+            start = min(line[across] for line in lines)
+            end = max(line[across + 2] for line in lines)
+            for rule in facts.get("rules", {}).get(key, ()):
+                x, y, w, h = (round(int(v) * 300 / RULES_DPI) for v in rule.split())
+                box = (x, y, x + w, y + h)
+                if (box[axis + 2] - box[axis] >= length / 2 and (box[across + 2] <= start or end <= box[across])
+                        and not any(touches(box, line, padding=12) for line in lines)):
+                    borders.append(box)
+    boxes = []
+    for pos, digit in enumerate(facts["ink"]):
+        if pos < LETTERHEAD or int(digit) < STAMP_INK:
+            continue
+        y, x = divmod(pos, columns)
+        cell = (xs[x], ys[y], xs[x + 1], ys[y + 1])
+        if any(touches(cell, border) for border in borders) and not any(touches(cell, line) for line in lines):
+            continue
+        boxes.append(cell)
+    return boxes
 
 
 def sound_scan(page: dict) -> bool:

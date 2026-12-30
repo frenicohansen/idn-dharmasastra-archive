@@ -26,7 +26,7 @@
     "page_quality": {
       "type": "string",
       "enum": ["no_problem_found", "doubtful", "unread"],
-      "description": "Machine-assigned page quality label. no_problem_found means no automatic check objected, not that a person verified the page."
+      "description": "Machine-assigned page quality label. A doubtful page has a reading flagged by an automatic check."
     },
     "picture_hint": {
       "type": ["string", "null"],
@@ -57,6 +57,23 @@
         "columns_or_sentences",
         "figures_without_table"
       ]
+    },
+    "doubt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "start", "end", "box"],
+      "properties": {
+        "reason": { "$ref": "#/$defs/doubt_reason" },
+        "start": { "type": ["integer", "null"], "minimum": 0 },
+        "end": { "type": ["integer", "null"], "minimum": 0 },
+        "box": {
+          "description": "Left, top, right, and bottom in 300 DPI page pixels when available.",
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/bbox" }
+          ]
+        }
+      }
     },
     "relation": {
       "type": "object",
@@ -343,6 +360,7 @@
         "caption",
         "scripts",
         "quality",
+        "doubts",
         "url",
         "language"
       ],
@@ -359,6 +377,7 @@
           "items": { "type": "string" }
         },
         "quality": { "$ref": "#/$defs/page_quality" },
+        "doubts": { "type": "array", "items": { "$ref": "#/$defs/doubt" } },
         "url": { "type": "string" },
         "language": { "type": "string" }
       }
@@ -462,7 +481,8 @@
             "page_number",
             "repeated_on_other_pages",
             "reader_label",
-            "catchword_of_next_page"
+            "catchword_of_next_page",
+            "copy_certification"
           ]
         }
       }
@@ -582,7 +602,7 @@
         "quality": { "$ref": "#/$defs/page_quality" },
         "doubts": {
           "type": "array",
-          "items": { "$ref": "#/$defs/doubt_reason" }
+          "items": { "$ref": "#/$defs/doubt" }
         },
         "readings": {
           "type": "object",

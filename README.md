@@ -144,7 +144,7 @@ uv run build-dataset /tmp/dataset /tmp/run
 | --- | --- | --- |
 | `index.csv` | a regulation: id, type, region, number, year, title, status, pages per quality label | finding and counting |
 | `regulations/<type>.jsonl.gz` | a regulation: the whole `text`, its `structure`, `tables`, `blocks`, `pages` and the facts from BPK | reading, search, analysis |
-| `pages/<type>.jsonl.gz` | a page: every raw reading, what was left out of the text, and why the page is doubtful | checking us, training a reader |
+| `pages/<type>.jsonl.gz` | A page with its raw readings, removed text and doubts with their locations when available | Checking a transcription, training a reader |
 
 BPK sometimes attaches the file of another law. Each file of a regulation carries `owner`, whether the number and year it prints fit this law. A file that belongs to another law is not in `text`; it is under `files_of_other_laws` with its links, and its pages are in `pages/` with `left_out`.
 
@@ -174,10 +174,11 @@ The regulation's `missing_chapters` lists chapter numbers absent from each file 
 Before you rely on it:
 
 - A computer read the pages and nobody checked them. For anything that matters, open the scan: every page has a `url` that goes to that page of the PDF on archive.org.
-- Each page has a `quality`. `doubtful` means that a check failed, and `pages/` says which one. `unread` means that there is no text. `no_problem_found` does not mean correct: in a random sample of 90 such pages, 6 had an error that can mislead a reader, such as a wrong number or a broken table (about 7 in 100; the sample allows 3 to 14).
+- Each page has a `quality`. A `doubtful` page has a reading flagged by an automatic check. `unread` means that there is no reading. `no_problem_found` means that no automatic check objected. Under the earlier quality rules, 6 of 90 randomly selected `no_problem_found` pages had a misleading error such as a wrong number or a broken table (about 7 in 100, with a sample interval of 3 to 14).
+- Each entry in a page's `doubts` gives a `reason`, `start` and `end` offsets into the regulation's `text`, and a `box` in 300 DPI page pixels. A check can have a box without a text range when the reader missed the text. Unknown offsets and boxes are `null`.
 - `null` in `bpk` means that we do not know yet, not that there is nothing. A null `status` does not say that a law is in force.
 - `picture` marks a page that is likely a map or a chart. It is a hint: the text that was read is kept.
-- Old spelling and printing errors stay as printed. Letterheads, page numbers and catchwords are left out of `text` and listed under `removed` in `pages/`.
+- Old spelling and printing errors stay as printed. Letterheads, page numbers, catchwords and identified copy certifications are left out of `text` and listed under `removed` in `pages/`.
 
 ## License
 

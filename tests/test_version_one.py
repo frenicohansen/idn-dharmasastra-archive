@@ -145,9 +145,11 @@ class Queued(unittest.TestCase):
                                (LINES[0][0].replace("15", "16"), ["reader_check", "two_readers_disagree_on_a_number"])):
             with self.subTest(second=second):
                 text, (read,) = build(self.page(second))
-                self.assertEqual((plain_text["text"], "doubtful", doubts), (text["text"], read["quality"], read["doubts"]))
+                self.assertEqual((plain_text["text"], "doubtful", doubts),
+                                 (text["text"], read["quality"], [mark["reason"] for mark in read["doubts"]]))
                 self.assertEqual(alone["readings"], read["readings"])
-        self.assertEqual(("doubtful", ["reader_check"]), (alone["quality"], alone["doubts"]))
+        self.assertEqual(("doubtful", ["reader_check"]),
+                         (alone["quality"], [mark["reason"] for mark in alone["doubts"]]))
         _, (read,) = build(self.page(LINES[0][0].replace("15", "16")))
         self.assertEqual([(0, LINES[0][0], LINES[0][0].replace("15", "16"))],
                          [(d["line"], d["indra"], d["second"]) for d in read["second_reading"]["disagreements"]])
