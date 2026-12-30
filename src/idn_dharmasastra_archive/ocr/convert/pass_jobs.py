@@ -184,23 +184,15 @@ def remaining(work: dict, outcome: dict) -> dict | None:
 def merge_outcome(total: dict, new: dict) -> dict:
     for file_id, got in new.items():
         have = total.setdefault(file_id, empty_outcome())
-        have["indra"].update(got["indra"])
-        have["guided"].update(got["guided"])
-        have["ruled"].update(got["ruled"])
-        have["facts"].update(got["facts"])
-        have["second"].update(got["second"])
-        have["mixed"].update(got["mixed"])
-        have["faded"].update(got.get("faded", {}))
-        have["orientation"].update(got["orientation"])
-        have["turn"].update(got["turn"])
-        have["script"].update(got.get("script", {}))
-        have["script_gate"].update(got.get("script_gate", {}))
-        have["again"].update(got.get("again", {}))
-        have["cells"].update(got.get("cells", {}))
-        have["unlike"] |= got.get("unlike", set())
-        have["png"] |= got["png"]
-        have["poppler"] = got["poppler"] or have["poppler"]
-        have["errors"].extend(got["errors"])
+        for key, value in got.items():
+            if key == "poppler":
+                have[key] = value or have[key]
+            elif key == "errors":
+                have[key].extend(value)
+            elif isinstance(value, set):
+                have.setdefault(key, set()).update(value)
+            else:
+                have.setdefault(key, {}).update(value)
     return total
 
 
@@ -297,45 +289,48 @@ def invalid_mixed(found: object) -> str | None:
     return None
 
 
+# Historical wire order, including fields optional in older checkpoints. Keep it when writing old runs.
+WIRE_KEYS = ("indra", "guided", "ruled", "facts", "second", "mixed", "faded", "orientation", "turn", "script",
+             "script_gate", "again", "cells", "unlike", "poppler", "png", "errors")
+
+
 def outcome_to_json(outcome: dict) -> dict:
-    return {file_id: {"indra": {str(n): v for n, v in got["indra"].items()},
-                      "guided": {str(n): v for n, v in got["guided"].items()},
-                      "ruled": {str(n): v for n, v in got["ruled"].items()},
-                      "facts": {str(n): v for n, v in got["facts"].items()},
-                      "second": {str(n): v for n, v in got["second"].items()},
-                      "mixed": {str(n): v for n, v in got["mixed"].items()},
-                      "faded": {str(n): v for n, v in got.get("faded", {}).items()},
-                      "orientation": {str(n): v for n, v in got["orientation"].items()},
-                      "turn": {str(n): v for n, v in got["turn"].items()},
-                      "script": {str(n): v for n, v in got.get("script", {}).items()},
-                      "script_gate": {str(n): v for n, v in got.get("script_gate", {}).items()},
-                      "again": {str(n): v for n, v in got.get("again", {}).items()},
-                      "cells": {str(n): v for n, v in got.get("cells", {}).items()}, "unlike": sorted(got.get("unlike", ())),
-                      "poppler": got["poppler"],
-                      "png": sorted(got["png"]), "errors": got["errors"]} for file_id, got in outcome.items()}
+    result = {}
+    for file_id, got in outcome.items():
+        fields, defaults = {}, empty_outcome()
+        for key in dict.fromkeys((*WIRE_KEYS, *got)):
+            value = got.get(key, defaults.get(key))
+            if isinstance(value, dict):
+                fields[key] = {str(n): v for n, v in value.items()}
+            elif isinstance(value, set):
+                fields[key] = sorted(value)
+            else:
+                fields[key] = value
+        result[file_id] = fields
+    return result
 
 
 def outcome_from_json(data: object) -> dict:
     try:
-        result = {file_id: {"indra": {int(n): v for n, v in got["indra"].items()},
-                            "guided": {int(n): v for n, v in got.get("guided", {}).items()},
-                            "ruled": {int(n): v for n, v in got["ruled"].items()},
-                            "facts": {int(n): v for n, v in got["facts"].items()},
-                            "second": {int(n): v for n, v in got.get("second", {}).items()},
-                            "mixed": {int(n): v for n, v in got.get("mixed", {}).items()},
-                            "faded": {int(n): v for n, v in got.get("faded", {}).items()},
-                            "orientation": {int(n): v for n, v in got.get("orientation", {}).items()},
-                            "turn": {int(n): v for n, v in got.get("turn", {}).items()},
-                            "script": {int(n): v for n, v in got.get("script", {}).items()},
-                            "script_gate": {int(n): v for n, v in got.get("script_gate", {}).items()},
-                            "again": {int(n): v for n, v in got.get("again", {}).items()},
-                            "cells": {int(n): v for n, v in got.get("cells", {}).items()},
-                            "unlike": {int(n) for n in got.get("unlike", ())},
-                            "poppler": got["poppler"],
-                            "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}
-                  for file_id, got in data.items()}
-        if not all(got["poppler"] is None or isinstance(got["poppler"], str) for got in result.values()):
-            raise TypeError("poppler")
+        result = {}
+        for file_id, got in data.items():
+            # These were mandatory in the first outcome format; all later readings have defaults.
+            for key in ("indra", "ruled", "facts", "poppler", "png", "errors"):
+                got[key]
+            fields = empty_outcome()
+            for key in dict.fromkeys((*fields, *got)):
+                value = got.get(key, fields.get(key))
+                if key == "poppler":
+                    if value is not None and not isinstance(value, str):
+                        raise TypeError("poppler")
+                    fields[key] = value
+                elif key == "errors":
+                    fields[key] = [str(e) for e in value]
+                elif isinstance(fields.get(key), set):
+                    fields[key] = {int(n) for n in value}
+                else:
+                    fields[key] = {int(n): v for n, v in value.items()}
+            result[file_id] = fields
         return result
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"unreadable outcome: {exc!r}") from None

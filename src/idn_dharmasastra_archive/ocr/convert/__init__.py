@@ -1,39 +1,32 @@
 """The one place that connects the stages for a page: read, judge, read again, judge again, then build the view."""
 
-from __future__ import annotations
 
 import argparse
 import concurrent.futures
 import copy
 import multiprocessing
-import shutil
 import subprocess
-import tempfile
 import time
 from collections import Counter
 from pathlib import Path
 
 from ..judge import mixed
-from ..judge.digital_text import (apply_script_verdict, cross_source_quality, wants_script_gate,
-                                 wants_script_gate_from_reading)
+from ..judge.digital_text import apply_script_verdict, cross_source_quality, wants_script_gate
 from ..judge.native import RASTER_THRESHOLD, native_quality
 from ..judge.ocr_router import DualCharLM, Router, load_packaged_router, ocr_furniture, route_ocr
-from ..judge.page import image_body, image_body_remaining, needs_indra, reroute_file, reroute_page
+from ..judge.page import image_body, needs_indra, reroute_file, reroute_page
 from ..judge.vlm_guard import check_page, selection
-from ..read import colour_ink, guided_reading, office, orientation, page_facts, second_reader, table_cells
-from ..read.indra import invalid_page, run_indra
-from ..read.indra_worker import GUIDED_ENGINE, gray_like_png, read_page
+from ..read import guided_reading, office, page_facts, table_cells
+from ..read.indra import run_indra
+from ..read.indra_worker import GUIDED_ENGINE
 from ..read.mixed_reader import RECOGNIZER_SHA256
-from ..convert.pass_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, mixed_engine,
-                             pdf_frame_boxes, reading_strength, render_gray, ruled_strip, save_png, script_engine,
-                             second_engine, table_engine, turn_upright)
-from ..read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page
-from ..read.ruled_tables import ENGINE as RULED, add_candidate, read_tables, review_candidate
+from .pass_jobs import JOBS, KEY, empty_outcome, line_boxes
+from ..read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage
+from ..read.ruled_tables import ENGINE as RULED, add_candidate
 from ..record import (FADED, INDRA, MIXED, OFFICE_FORMATS, POPPLER, SCRIPT_READER, VLM, matching_record, reusable_file,
                      write_record, year_of)
 from ..sources import source_file
 from ..structure.tables import attach_tables
-from ..structure.tables import markdown_rows
 from ..structure.view import annotate, set_view
 
 
@@ -494,16 +487,15 @@ def read_spec(spec: dict) -> dict[int, dict]:
             got["poppler"] = version
             for number, one in result["pages"].items():
                 got["errors"] += one["errors"]
-                for key in ("indra", "guided", "ruled", "facts", "second", "mixed", "faded", "orientation", "script",
-                            "script_gate", "again", "cells"):
-                    if key in one:
-                        got[key][number] = one[key]
-                if one.get("unlike"):
-                    got["unlike"].add(number)
-                if one.get("png"):
-                    got["png"].add(number)
-                    if one.get("turn"):
-                        got["turn"][number] = one["turn"]
+                for key, value in one.items():
+                    if key == "errors" or (key == "turn" and not one.get("png")):
+                        continue
+                    target = got.setdefault(key, {})
+                    if isinstance(target, set):
+                        if value:
+                            target.add(number)
+                    else:
+                        target[number] = value
     flagged, renders = seconds.pop("flagged_pages", 0), seconds.pop("renders", 0)
     print("reader: " + ", ".join(f"{key} {value:.1f} cpu-s" for key, value in sorted(seconds.items()))
           + f"; {sum(len(task['pages']) for task in tasks)} pages, {renders} 300 DPI renders, {flagged} flagged by the ink map, in "

@@ -423,9 +423,9 @@ def read_chunk(task: dict) -> dict:
                 for step in READINGS:
                     step(page)
             except Exception as exc:
-                for key in ("indra", "guided", "facts", "ruled", "second", "mixed", "faded", "orientation", "script",
-                            "script_gate", "again", "unlike", "cells"):
-                    result.pop(key, None)
+                errors = result["errors"]
+                result.clear()
+                result["errors"] = errors
                 result["errors"].append(f"{task['file_id']} page {number}: {type(exc).__name__}: {exc}")
             render_gpu(page)
             if page.ppm:
