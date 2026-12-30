@@ -245,7 +245,10 @@ class DatasetUserVisibleFadedTests(unittest.TestCase):
         # Page evidence keeps both raw readings, records changed_words, and keeps digit doubt
         self.assertEqual("indra_tiny_faded", page_out["reader"])
         self.assertEqual("doubtful", page_out["quality"])
-        self.assertIn("faded_reader_disputes_digits", page_out["doubts"])
+        disputes = {tuple(d["box"]): reg_out["text"][d["start"]:d["end"]].strip() for d in page_out["doubts"]
+                    if d["reason"] == "faded_reader_disputes_digits"}   # each doubt names the line it is about
+        self.assertEqual({(100, 460, 900, 500): "NIP. 19710602 200604 1 005",
+                          (100, 540, 900, 580): "pada tanggal 26 Desember 2019"}, disputes)
         self.assertIn("HARRAM", page_out["readings"]["indra_tiny"])
         self.assertIn("MUHARRAM", page_out["readings"]["indra_tiny_faded"])
         changed = {(c["line"], c["read"], c["published"]) for c in page_out["changed_words"]}

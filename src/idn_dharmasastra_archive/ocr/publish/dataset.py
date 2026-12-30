@@ -190,7 +190,7 @@ class Writer:
 
 
 def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: list[dict], text: str,
-                   omitted_ink: set[tuple]) -> list[Doubt]:
+                   omitted_ink: set[tuple], faded: list[dict]) -> list[Doubt]:
     """Locate a doubt only when its evidence identifies particular characters in the published reading."""
     marks: list[Doubt] = []
     for reason in dict.fromkeys(reasons):
@@ -214,6 +214,15 @@ def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: 
                 index = entry["line"]
                 box = tuple(raw[index]["box"])
                 words = solid(shown[index]["text"])
+                placed = [Doubt(reason=reason, start=start, end=end, box=box) for line, start, end in spans
+                          if not line.table and start < end and words in solid(line.text)
+                          and line.x0 <= box[0] and line.y0 <= box[1]
+                          and box[2] <= line.x1 and box[3] <= line.y1]
+                marks.extend(placed if len(placed) == 1 else [{**unknown, "box": box}])
+        elif reason == "faded_reader_disputes_digits":
+            for entry in faded:   # the published line is the faded reading where it was taken, else the first one
+                box = tuple(entry["box"])
+                words = solid(entry["faded"] if entry["taken"] else entry["stock"])
                 placed = [Doubt(reason=reason, start=start, end=end, box=box) for line, start, end in spans
                           if not line.table and start < end and words in solid(line.text)
                           and line.x0 <= box[0] and line.y0 <= box[1]
@@ -321,7 +330,7 @@ def read_file(file: dict, writer: Writer, links: list[dict],
                            unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing,
                            disputed=disputed, faded_disputed=faded_disputed)
         quality = "no_problem_found" if sound_scan(page) else QUALITY.get(page["status"])
-        marks = located_doubts(page, why, positions[n], differing, writer.text, omitted_ink.get(n, set()))
+        marks = located_doubts(page, why, positions[n], differing, writer.text, omitted_ink.get(n, set()), faded_disputed)
         if not source[n] or quality is None:
             quality = "unread"
         elif marks:
