@@ -1,5 +1,6 @@
 """The one place that connects the stages for a page: read, judge, read again, judge again, then build the view."""
 
+from __future__ import annotations
 
 import argparse
 import concurrent.futures
