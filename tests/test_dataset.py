@@ -442,6 +442,18 @@ class Furniture(unittest.TestCase):
         self.assertEqual(12, regulation["text"].count("Cukup jelas."))
         self.assertEqual([[]] * 4, [row["removed"] for row in evidence])
 
+    def test_a_letterhead_goes_though_the_signed_pages_print_its_words_in_the_text_too(self):
+        def page(n):
+            word = lambda i: "".join(chr(97 + (n * 7 + i * 11 + k * 13 + k * k) % 26) for k in range(40))   # no two lines alike
+            lines = [("REPUBLIK INDONESIA", 800, 100, 1300), *((word(i), 100, 200 + 60 * i, 2000) for i in range(12))]
+            if n in (4, 5):
+                lines[7:8] = [("REPUBLIK INDONESIA", 1200, 620, 1700)]
+            return scanned(n, [plain(lines)])
+
+        regulation, evidence = build(*(page(n) for n in range(1, 6)))
+        self.assertEqual(2, regulation["text"].count("REPUBLIK INDONESIA"))
+        self.assertEqual([["repeated_on_other_pages"]] * 5, [[line["why"] for line in row["removed"]] for row in evidence])
+
     def test_a_web_address_touching_the_text_still_goes(self):
         address = plain([("jdih.kemdikbud.go.id", 100, 680, 900)], "Page-Footer")
         regulation, _ = build(scanned(1, [plain(body_lines(8)), address]))

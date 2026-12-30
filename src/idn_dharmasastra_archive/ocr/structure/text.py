@@ -51,6 +51,7 @@ BLOCK = "pembuka"   # a labelled block of the opening; its level puts it under t
 WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 UNSPACED = {"CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC"}   # Unicode names of scripts without word spaces
 SAME_ROW = 0.5     # centres closer than this many line heights share a printed line
+CONTENT = 0.5      # share of the nearby pages that print a line in mid-page: it is part of the text
 REPEATED = 0.8    # share of the nearby pages that print a line in its place: a running header or footer
 GUTTER = 1.5      # the strip between two texts printed side by side, in line heights
 OVER = 1.5        # a line that runs over two texts side by side reaches this far past the strip between them, in line heights
@@ -680,6 +681,7 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
 
     inner = Counter(letters(l.text) for lines in pages.values() for l in lines[5:-4])
     edge = Counter(letters(l.text) for zone in zones.values() for side in zone for l in side)
+    middle = {n: {letters(l.text) for l in lines[5:-4]} for n, lines in pages.items()}
 
     def keys(zone):
         """The zone's lines, and each two neighbours as one: a letterhead can be read as one line or as two."""
@@ -732,8 +734,11 @@ def strip_furniture(pages: dict[int, list[Line]]) -> dict[int, list[tuple[Line, 
                             measured[id(l), side] = share, pair
                         share, pair = measured[id(l), side]
                         echo[id(l)] = 1.0 if edge[key] > 0.25 * len(zones) + 1 else share   # also a line most pages print, wherever
-                        # a line also printed in mid-page is content ("Cukup jelas."), however many pages end with it
-                        if not MARK.match(l.text) and id(l) not in text and share >= 0.5 and inner[key] * 2 < edge[key]:
+                        # a line that the pages around also print between their other lines is content ("Cukup jelas."), however
+                        # many of them end with it; a letterhead stands there on the signed page alone
+                        near = [key in middle[m] for m in zones if abs(m - n) <= 6]
+                        if (not MARK.match(l.text) and id(l) not in text and sum(near) < CONTENT * len(near)
+                                and (share >= REPEATED or share >= 0.5 and inner[key] * 2 < edge[key])):
                             reason = "repeated_on_other_pages"
                             if pair:
                                 removed[n].append((pair, reason))
