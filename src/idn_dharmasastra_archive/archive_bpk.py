@@ -364,8 +364,8 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
     nomor = d["meta"]["Nomor"] if "/" in d["meta"]["Nomor"] else None   # the id is only a form of it
     tag = ""
     with tempfile.TemporaryDirectory() as tmp:
-        # (file id, format, BPK file, sha256 of the BPK file, path to upload, path inside its archive)
-        downloaded: list[tuple[str, str, dict, str, Path, str | None]] = []
+        # (file id, BPK file, sha256 of the BPK file, path to upload, path inside its archive)
+        downloaded: list[tuple[str, dict, str, Path, str | None]] = []
         for n, f in enumerate(d["files"], start=1):
             file_id = work if n == 1 else f"{work}_{n}"
             if file_id in done or f"{work}_{n}" in done:   # the second: an archive whose files are up
@@ -376,7 +376,7 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
             if fmt not in ARCHIVES:
                 path = Path(tmp) / f"{file_id}.{fmt}"
                 path.write_bytes(content)
-                downloaded.append((file_id, fmt, f, bpk_sha, path, None))
+                downloaded.append((file_id, f, bpk_sha, path, None))
                 continue
             try:
                 inner = unpack(content, fmt, Path(tmp) / f"unpack{n}")
@@ -402,13 +402,13 @@ def process(session, listing, jenis: str, region: str | None, done: dict[str, st
                 fid = file_id if len(usable) == 1 else f"{work}_{n}_{k}"
                 path = Path(tmp) / f"{fid}.{inner_fmt}"
                 path.write_bytes(src.read_bytes())
-                downloaded.append((fid, inner_fmt, f, bpk_sha, path, rel))
+                downloaded.append((fid, f, bpk_sha, path, rel))
 
         if not downloaded:
             return lines, tag
         item, repaired_keys = upload_batch(jenis, year, {p.name: p for *_, p, _ in downloaded})
         entries = []
-        for file_id, fmt, f, bpk_sha, path, rel in downloaded:
+        for file_id, f, bpk_sha, path, rel in downloaded:
             uploaded = path.read_bytes()   # what archive.org has: differs from BPK's when repaired
             entry = {
                 "id": file_id,
