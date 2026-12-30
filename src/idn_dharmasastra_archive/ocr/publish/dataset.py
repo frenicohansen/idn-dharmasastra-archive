@@ -112,7 +112,7 @@ class Writer:
         self.node(kind, solid(mark), number, 6, page, file, start, **place)
 
     def opening(self, held: list[tuple], rows: list[int], pages: list[int], file: str) -> None:
-        """The blocks and items ``text.opening`` found in a paragraph whose rows start at ``rows``."""
+        """The blocks and items ``structure.opening`` found in a paragraph whose rows start at ``rows``."""
         for kind, row, offset, *rest in held:
             if kind == "close":
                 self.block["until"] = rows[row] + offset
@@ -275,19 +275,18 @@ def hyphen_bits(token: str) -> float:
 
 
 def read_file(file: dict, writer: Writer, links: list[dict],
-              resolved: dict[int, tuple[str | None, dict | None, list[dict]]] | None = None,
-              family: certification.Family | None = None) -> list[dict]:
+              resolved: dict[int, tuple[str | None, dict | None, list[dict]]],
+              family: certification.Family) -> list[dict]:
     """Write one PDF or Office file of the regulation; returns its page evidence.
 
     ``family`` holds the copy certifications that the files before this one printed."""
-    resolved = resolved if resolved is not None else {page["page"]: shown_reading(page) for page in file["pages"]}
     doubts = {page["page"]: [] for page in file["pages"]}
     pages = {page["page"]: page_lines(page, doubts[page["page"]]) for page in file["pages"]}
     source = {page["page"]: reading_characters(page, resolved[page["page"]][1]) for page in file["pages"]}
     joiner = Joiner(Counter(word for lines in pages.values() for l in lines
                             for word in WORD.findall(l.text.casefold())[:-1]), hyphen_bits)
     removed = strip_furniture(pages)
-    omitted_ink = copy_furniture(file, pages, removed, family or certification.Family())
+    omitted_ink = copy_furniture(file, pages, removed, family)
     urls = {page["page"]: page["source_url"] for page in file["pages"]}
     pictures = {page["page"] for page in file["pages"] if likely_picture(page)}
     captions, starts = {}, {}

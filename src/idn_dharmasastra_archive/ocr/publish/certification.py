@@ -26,6 +26,7 @@ DATE = re.compile(
 COLUMNS = re.compile(r"\S\s{5,}\S")
 WEB = re.compile(r"[A-Za-z]{2,}(?:\.[A-Za-z]{2,}){2,}")
 BLANK = re.compile(r"…|\.{3}|\.(?: \.){2}")   # a model form leaves its date or number as dots
+MINIMUM = 2.2
 UNDATED_MINIMUM = 5.0   # a page that prints no closing needs a surer opening than a signed one
 OPENING = 70   # an opening on a page without a closing is a short line with its own continuation
 STRETCH = 1.4   # a line this much wider than its own characters hold two columns
@@ -397,12 +398,11 @@ def block(rows, layout, reader, weights, indexes, minimum, undated):
     return []
 
 
-def predict(rows, reader, weights, previous=False, minimum=2.2):
+def predict(rows, reader, weights, previous=False):
     layout = signed(rows)
     if not layout.dates and previous:
         previous = len(rows) <= 17 and not any(l[6] or heading(l[0]) for l in rows) and not layout.gazettes
-    opened = starts(layout, previous)
-    if chosen := block(rows, layout, reader, weights, opened, minimum, False):
+    if chosen := block(rows, layout, reader, weights, starts(layout, previous), MINIMUM, False):
         return chosen, layout
     undated = not (layout.dates or previous or any(BLANK.search(row[0]) for row in rows))
     return [], replace(layout, undated=undated)
