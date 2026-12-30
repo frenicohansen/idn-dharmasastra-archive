@@ -7,10 +7,10 @@ import os
 from pathlib import Path
 
 from ..record import INDRA_VERSION
-from . import colour_ink, mixed_reader, orientation, page_facts, script_reader, second_reader, table_cells
-from .indra import invalid_page
-from .indra_worker import GuidedLM
-from .poppler import capture
+from ..read import colour_ink, mixed_reader, orientation, page_facts, script_reader, second_reader, table_cells
+from ..read.indra import invalid_page
+from ..read.indra_worker import GuidedLM
+from ..read.poppler import capture
 
 KEY = page_facts.KEY
 PNG = b"\x89PNG\r\n\x1a\n"

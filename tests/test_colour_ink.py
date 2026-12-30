@@ -22,7 +22,7 @@ from idn_dharmasastra_archive.ocr.judge import faded
 from idn_dharmasastra_archive.ocr.judge.page import shown_reading
 from idn_dharmasastra_archive.ocr.publish import dataset
 from idn_dharmasastra_archive.ocr.read import colour_ink, guided_reading
-from idn_dharmasastra_archive.ocr.read.page_jobs import check_outcome, outcome_from_json, outcome_to_json
+from idn_dharmasastra_archive.ocr.convert.pass_jobs import check_outcome, outcome_from_json, outcome_to_json
 from test_dataset import plain, record, scanned
 from test_dataset_schema import SCHEMA_PATH, validate
 

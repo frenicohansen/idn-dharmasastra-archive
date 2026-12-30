@@ -12,7 +12,7 @@ except ImportError:
     cv2 = None
 
 from idn_dharmasastra_archive.ocr import convert as conversion
-from idn_dharmasastra_archive.ocr.read.page_jobs import PNG
+from idn_dharmasastra_archive.ocr.convert.pass_jobs import PNG
 
 STORED = [{"text": "Pasal 2", "conf": 0.99, "box": [10, 0, 500, 40]},
           {"text": "Pemerintah daerah berlaku.", "conf": 0.99, "box": [10, 50, 500, 90]}]

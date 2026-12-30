@@ -64,7 +64,7 @@ from ..judge.mixed import YEAR_BEFORE
 from ..judge.ocr_router import load_packaged_router
 from ..read import mixed_reader, script_reader, second_reader, table_cells
 from ..read.indra_worker import verify_lm_file
-from ..read.page_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
+from ..convert.pass_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
                              remaining)
 from ..record import FADED, INDRA, INDRA_VERSION, POPPLER, jenis_of, write_record, year_of
 from . import colab_run

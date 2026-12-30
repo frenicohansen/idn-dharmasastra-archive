@@ -273,7 +273,7 @@ class ScriptPipelineIntegrationTests(unittest.TestCase):
         from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
         from idn_dharmasastra_archive.ocr.judge.page import reroute_file
         from idn_dharmasastra_archive.ocr.publish import dataset, export
-        from idn_dharmasastra_archive.ocr.read.page_jobs import check_outcome, empty_outcome
+        from idn_dharmasastra_archive.ocr.convert.pass_jobs import check_outcome, empty_outcome
 
         model = load_packaged_router()
         ru_prose = (

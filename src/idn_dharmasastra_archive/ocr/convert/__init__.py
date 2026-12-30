@@ -24,7 +24,7 @@ from ..read import colour_ink, guided_reading, office, orientation, page_facts, 
 from ..read.indra import invalid_page, run_indra
 from ..read.indra_worker import GUIDED_ENGINE, gray_like_png, read_page
 from ..read.mixed_reader import RECOGNIZER_SHA256
-from ..read.page_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, mixed_engine,
+from ..convert.pass_jobs import (JOBS, KEY, PNG, cpu, empty_outcome, engines, line_boxes, lm_engine, mixed_engine,
                              pdf_frame_boxes, reading_strength, render_gray, ruled_strip, save_png, script_engine,
                              second_engine, table_engine, turn_upright)
 from ..read.poppler import capture, pdf_page_count, poppler_pages, raster_coverage, render_page

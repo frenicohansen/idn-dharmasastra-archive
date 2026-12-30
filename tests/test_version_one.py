@@ -157,7 +157,7 @@ class Queued(unittest.TestCase):
 
 class Waiting(unittest.TestCase):
     def test_pages_indra_reads_in_a_pass_are_counted_as_waiting_for_their_mixed_reading(self):
-        from idn_dharmasastra_archive.ocr.read.page_jobs import empty_outcome
+        from idn_dharmasastra_archive.ocr.convert.pass_jobs import empty_outcome
         page = guided_page()
         reading = page["candidates"].pop("indra_tiny")
         page["candidates"].pop("indra_tiny_lm")
