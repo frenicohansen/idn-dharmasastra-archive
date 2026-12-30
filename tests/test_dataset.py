@@ -323,6 +323,13 @@ class TextLayer(unittest.TestCase):
         self.assertTrue(regulation["text"][node["start"]:].startswith("PENULASAN"))   # the text is as it was read
         self.assertNotIn("# PENULASAN", regulation["text"])
         self.assertEqual("pp_7_2001/penjelasan/pasal-1", regulation["structure"][-2]["id"])
+        # a clean title that starts the page counts although the text layer does not put it in the middle
+        regulation, _ = build(digital(1, articles(1, 6, f"{FILL}.")),
+                              digital(2, f"{'PENJELASAN'.rjust(68)}\n{middle('NOMOR 7 TAHUN 2001')}\n\n{articles(1, 2, f'{FILL}.')}"))
+        self.assertIn("penjelasan", [kind for kind, _ in kinds(regulation)])
+        # the same word in the middle of a page, under no restart, is no title
+        regulation, _ = build(digital(1, f"{articles(1, 3, f'{FILL}.')}\n\n{'PENJELASAN'.rjust(68)}\n\n{articles(4, 6, f'{FILL}.')}"))
+        self.assertNotIn("penjelasan", [kind for kind, _ in kinds(regulation)])
         # numbers that start again under no title are left as they are
         regulation, _ = build(digital(1, articles(1, 6, f"{FILL}.")),
                               digital(2, f"{middle('KETENTUAN UMUM')}\n\n{articles(1, 2, f'{FILL}.')}"))

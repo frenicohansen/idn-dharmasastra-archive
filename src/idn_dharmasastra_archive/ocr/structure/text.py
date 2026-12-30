@@ -975,11 +975,19 @@ def restore_letter_l(found: list[list], known: Callable[[Line], bool]) -> list[t
     return changed
 
 
-def explanation_title(centred_lines: dict[int, list[tuple[int, Line]]], first: int, stop: int) -> tuple[tuple[int, int], Line] | None:
-    """The one centred line between two paragraphs that is like the word Penjelasan, with its place."""
-    titles = [((at, row), line) for at in range(first + 1, stop) for row, line in centred_lines.get(at, ())
-              if alike(letters(line.text), "penjelasan")]
-    return titles[0] if len(titles) == 1 else None
+def explanation_title(paragraphs: list[list], centred_lines: dict[int, list[tuple[int, Line]]], first: int,
+                      stop: int) -> tuple[int, int] | None:
+    """The one centred line or first line of a page between two paragraphs that is like the word Penjelasan."""
+    titles = set()
+    for at in range(first + 1, stop):
+        kind, segments, _ = paragraphs[at]
+        if kind not in ("p", "centred"):
+            continue
+        before = paragraphs[at - 1][1][-1][0]
+        rows = {row for row, _ in centred_lines.get(at, ())}
+        rows |= {row for row, (page, _) in enumerate(segments) if page != (segments[row - 1][0] if row else before)}
+        titles |= {(at, row) for row in rows if alike(letters(segments[row][1]), "penjelasan")}
+    return titles.pop() if len(titles) == 1 else None
 
 
 def recovered_headings(
@@ -1029,8 +1037,9 @@ def recovered_headings(
             if value is not None and (kind == "bab" or number.isdecimal()):
                 anchors[kind].append((at, value, number, heading(line.text) == (kind, number)))
         if kind == "pasal" and number.isdecimal():
-            if last and int(number) <= 2 and last[1] >= RESTART <= last[2] and (title := explanation_title(centred_lines, last[0], at)):
-                found[title[0]] = "penjelasan", "", title[1].text   # the article numbers start again: the explanation
+            if last and int(number) <= 2 and last[1] >= RESTART <= last[2] and (
+                    title := explanation_title(paragraphs, centred_lines, last[0], at)):
+                found[title] = "penjelasan", "", squash(paragraphs[title[0]][1][title[1]][1])   # the numbers start again: the explanation
             last = at, int(number), 1 + (last[2] if last else 0)
     for kind, headings in anchors.items():
         recover(kind, headings)
