@@ -422,9 +422,9 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 #### `removed[].why` values
 
 - `page_number`: sequential page number at top or bottom of the page.
-- `repeated_on_other_pages`: running header or footer repeated in the same position across nearby pages (such as `PRESIDEN REPUBLIK INDONESIA`).
-- `reader_label`: line labelled `Page-Header` or `Page-Footer` by the OCR layout model.
-- `catchword_of_next_page`: cue word at the bottom of a page repeating the opening words of the next page.
+- `repeated_on_other_pages`: running header or footer repeated in the same position across nearby pages (such as `PRESIDEN REPUBLIK INDONESIA`), unless the same line is printed in the middle of pages at least half as often as at their edges (`Cukup jelas.`).
+- `reader_label`: line labelled `Page-Header` or `Page-Footer` by the OCR layout model. A scanned line stays in `text` when it touches the body (right under or over a body line in its column). A block of such lines that stands clear of the body (a letterhead address under the text) is decided as a whole by its top line, which stays only when no other page prints it and it opens like an annex title (`LAMPIRAN II PERATURAN ...`), runs from the body's left margin over half its width, or is a centred heading of up to three words at the foot of a page (`ARTICLE III`); then the whole block stays.
+- `catchword_of_next_page`: cue word at the bottom of a page repeating the opening words of the next page. A last line with numbers is one only when the next page opens with the same numbers (the coordinates of a map sheet are not).
 - `copy_certification` identifies the detached certification beneath the national gazette line.
 
 ## Quality and known gaps

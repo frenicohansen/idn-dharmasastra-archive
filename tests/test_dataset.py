@@ -396,6 +396,85 @@ class Scan(unittest.TestCase):
         self.assertEqual(before["text"], after["text"])
 
 
+BODY = "yang diatur menurut ketentuan peraturan ini di seluruh wilayah daerah dan seterusnya"
+
+
+def body_lines(count, start=200, x0=100, x1=2000):
+    return [(f"Baris {i} {BODY}", x0, start + 60 * i, x1) for i in range(count)]
+
+
+class Furniture(unittest.TestCase):
+    def test_a_line_the_reader_took_for_a_footer_stays_when_the_text_goes_on_under_it(self):
+        body = plain(body_lines(8))
+        label = plain([("Mengingat : 1. Pasal 18 ayat (6) Undang-Undang Dasar Negara", 100, 680, 2000)], "Page-Footer")
+        end = plain([("Republik Indonesia Tahun 1945;", 100, 740, 900)])
+        regulation, evidence = build(scanned(1, [body, label, end]))
+        self.assertIn("Mengingat : 1. Pasal 18 ayat (6) Undang-Undang Dasar Negara\n\nRepublik Indonesia Tahun 1945;",
+                      regulation["text"])
+        self.assertEqual([], evidence[0]["removed"])
+
+    def test_a_letterhead_address_under_the_text_still_goes(self):
+        address = plain([("Jalan Merdeka Nomor 1 Telepon (0123) 456789", 600, 1400, 1500)], "Page-Footer")
+        regulation, evidence = build(scanned(1, [plain(body_lines(8)), address]))
+        self.assertNotIn("Jalan Merdeka", regulation["text"])
+        self.assertEqual([{"text": "Jalan Merdeka Nomor 1 Telepon (0123) 456789", "why": "reader_label"}],
+                         evidence[0]["removed"])
+
+    def test_a_letterhead_block_under_the_text_goes_whole_whatever_one_of_its_lines_is_like(self):
+        """The last line is centred and short, which keeps a lone "ARTICLE III": it must not bring the lines over it."""
+        address = plain([("Jalan Merdeka Nomor 1 Kota Contoh Kode Pos 12345", 650, 1400, 1450),
+                         ("Telepon : (0123) 456789 Fax (0123) 456780", 750, 1460, 1350),
+                         ("Website : contoh.go.id", 850, 1520, 1250)], "Page-Footer")
+        regulation, evidence = build(scanned(1, [plain(body_lines(8)), address]))
+        self.assertNotIn("Jalan Merdeka", regulation["text"])
+        self.assertNotIn("Website", regulation["text"])
+        self.assertEqual(3, len(evidence[0]["removed"]))
+
+    def test_a_line_that_ends_each_page_but_stands_in_the_text_too_stays(self):
+        """"Cukup jelas." closes the last explanation of every page, and is printed in the middle of them as often."""
+        def page(n):
+            word = lambda i: "".join(chr(97 + (n * 7 + i * 11 + k * 13 + k * k) % 26) for k in range(40))   # no two lines alike
+            text = [(word(i), 100, y, 2000) for i, y in enumerate((200, 260, 320, 380, 440, 640, 700, 760))]
+            lines = [*text[:5], ("Cukup jelas.", 100, 520, 400), ("Cukup jelas.", 100, 580, 400), *text[5:], ("Cukup jelas.", 100, 840, 400)]
+            return scanned(n, [plain(lines)])
+
+        regulation, evidence = build(*(page(n) for n in range(1, 5)))
+        self.assertEqual(12, regulation["text"].count("Cukup jelas."))
+        self.assertEqual([[]] * 4, [row["removed"] for row in evidence])
+
+    def test_a_web_address_touching_the_text_still_goes(self):
+        address = plain([("jdih.kemdikbud.go.id", 100, 680, 900)], "Page-Footer")
+        regulation, _ = build(scanned(1, [plain(body_lines(8)), address]))
+        self.assertNotIn("jdih.kemdikbud", regulation["text"])
+
+    def test_an_annex_title_the_reader_took_for_a_header_stays(self):
+        head = plain([("LAMPIRAN II PERATURAN DAERAH KABUPATEN SEKADAU", 100, 200, 1900)], "Page-Header")
+        regulation, evidence = build(scanned(1, [plain(body_lines(8)), plain(body_lines(8, 800))]),
+                                     scanned(2, [head, plain(body_lines(8, 400))]))
+        self.assertIn("LAMPIRAN II PERATURAN DAERAH KABUPATEN SEKADAU", regulation["text"])
+        self.assertEqual([], evidence[1]["removed"])
+
+    def test_a_centred_heading_at_the_foot_stays_but_a_roman_page_number_goes(self):
+        heading = plain([("ARTICLE III", 900, 1000, 1200)], "Page-Footer")
+        roman = plain([("viii", 950, 1100, 1050)], "Page-Footer")
+        flourish = plain([("--ooBoo--", 950, 1200, 1150)], "Page-Footer")   # a run of dashes closes a text: it is no heading
+        regulation, _ = build(scanned(1, [plain(body_lines(8)), heading, roman, flourish]))
+        self.assertIn("ARTICLE III", regulation["text"])
+        self.assertNotIn("viii", regulation["text"])
+        self.assertNotIn("ooBoo", regulation["text"])
+
+    def test_map_coordinates_at_the_foot_are_no_catchword_but_a_word_is(self):
+        def page(n, last, first):
+            lines = [(first, 100, 200, 2000), *body_lines(7, 260)]
+            return scanned(n, [plain(lines), plain([(last, 1500, 700, 1900)])])
+
+        coordinates, evidence = build(page(1, "124° 54' 30\" BT", "124° 54' 45\" BT 124° 55' 0\" BT"),
+                                      page(2, "x", "124° 54' 45\" BT 124° 55' 0\" BT"))
+        self.assertIn("124° 54' 30\" BT", coordinates["text"])
+        self.assertEqual([], evidence[0]["removed"])
+        word, evidence = build(page(1, "Agar", "Pasal 1"), page(2, "x", "Agar setiap orang mengetahuinya"))
+        self.assertEqual([{"text": "Agar", "why": "catchword_of_next_page"}], evidence[0]["removed"])
+
 class GuidedReading(unittest.TestCase):
     """The guided reading of an Indra page is the text of the page; the raw reading stays as evidence."""
 
