@@ -37,7 +37,7 @@ from .archive_run import (
     BATCH_REGULATIONS, EXIT_NETWORK, MAX_ATTEMPTS, REGIONAL, LowDisk, NetworkDown, Regulation, Run, Stop,
     complete_records, load_index, log, read_directory, take_shard, write_atomic,
 )
-from ..record import INDRA_VERSION, conversion_header
+from ..record import INDRA_VERSION, OFFICE_FORMATS, conversion_header
 from ..sources import select_mappings
 from .state import StateStore, write_queue
 
@@ -223,12 +223,20 @@ def build_unit(mapping: Path, groups: dict[int, list[dict]], unit: list[Regulati
 
 
 def whole(record: dict) -> bool:
-    """Every file was read and every one of its pages is there with a reading."""
-    return (all(file["status"] == "processed"
-                and [page["page"] for page in file["pages"]] == list(range(1, file["page_count"] + 1))
-                and all(page["status"] != "failed" and isinstance(page["candidates"], dict) for page in file["pages"])
-                for file in record["files"])
-            and record["tier_summary"]["pages"] == sum(len(file["pages"]) for file in record["files"]))
+    """Every file has its expected readings, including one sequence slot for an Office original."""
+    total = 0
+    for file in record["files"]:
+        if file["status"] != "processed":
+            return False
+        pages, count = file["pages"], file["page_count"]
+        if count is None and file["format"] in OFFICE_FORMATS:
+            count = 1
+        if [page["page"] for page in pages] != list(range(1, count + 1)):
+            return False
+        if any(page["status"] == "failed" or not isinstance(page["candidates"], dict) for page in pages):
+            return False
+        total += len(pages)
+    return record["tier_summary"]["pages"] == total
 
 
 def belongs(record: object, header: dict, entries: list[dict]) -> bool:
@@ -307,8 +315,11 @@ def remote(unit_file: Path, result: Path, scratch: Path) -> int:
     """Convert the unit described by ``unit_file`` with ``Run`` and pack records and failures into ``result``."""
     members = [Regulation(**item) for item in json.loads(unit_file.read_text())]
     shutil.rmtree(scratch, ignore_errors=True)
+    missing = [tool for tool in ("libreoffice", "bwrap", "prlimit") if not shutil.which(tool)]
+    office_unavailable = (f"Office deferred to local conversion because Colab lacks {', '.join(missing)}"
+                          if missing else None)
     runner = Run(unit_file.parent, scratch / "out", scratch / "work", scratch / "out", workers=REMOTE_WORKERS,
-                 shard=UNIT_REGULATIONS)
+                 shard=UNIT_REGULATIONS, office_unavailable=office_unavailable)
     batch = scratch / "out/unit"
     try:
         runner.convert_batch(batch, members)

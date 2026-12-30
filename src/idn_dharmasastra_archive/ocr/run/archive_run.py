@@ -35,7 +35,7 @@ from urllib.request import urlopen
 import yaml
 
 from ...build_release import Loader
-from ..record import INDRA_VERSION, conversion_header, reusable
+from ..record import INDRA_VERSION, OFFICE_FORMATS, conversion_header, matching_record, reusable_file
 from ..sources import select_mappings, source_file
 
 BATCH_REGULATIONS = 250
@@ -253,13 +253,14 @@ def take_shard(pending: list[Regulation], limit: int, cap: int = SHARD_REGULATIO
 class Run:
     def __init__(self, repo: Path, root: Path, work: Path, scan: Path, *, limit: int | None = None,
                  batch_size: int = BATCH_REGULATIONS, owned: Callable[[str], bool] = lambda jenis: True,
-                 workers: int = 4, shard: int = SHARD_REGULATIONS):
+                 workers: int = 4, shard: int = SHARD_REGULATIONS, office_unavailable: str | None = None):
         """``owned`` picks the jenis this run converts, so that two runs never share a regulation. ``workers`` and
-        ``shard`` size one ``tiered-laws`` call."""
+        ``shard`` size one ``tiered-laws`` call. ``office_unavailable`` reports why a worker must defer Office files."""
         self.repo, self.root, self.work, self.scan = repo, root, work, scan
         self.mapping = repo / "data/mapping"
         self.limit, self.batch_size = limit, batch_size
         self.owned, self.workers, self.shard = owned, workers, shard
+        self.office_unavailable = office_unavailable
         self.attempted = 0
         self.stop = threading.Event()
         self.child: subprocess.Popen | None = None
@@ -427,6 +428,10 @@ class Run:
                 errors = [str(file.get(key, "")).lower() for file in record["files"] for key in ("error", "errors")]
                 if any("disk quota exceeded" in text or "no space left on device" in text for text in errors):
                     raise OSError(f"Scratch storage exhausted while processing {bpk_id}")
+                office_errors = [f"{file['id']}: {file['error']}" for file in record["files"]
+                                 if file.get("format") in OFFICE_FORMATS and file.get("error")]
+                if office_errors:
+                    failed[bpk_id] = "; ".join(office_errors)
 
     def stage(self, batch: Path, shard: list[Regulation], local: Path, cache: Path,
               failed: dict[int, str]) -> dict[int, list[dict]]:
@@ -438,13 +443,24 @@ class Run:
         for reg in shard:
             failed.pop(reg.bpk_id, None)
             try:
-                groups.update(select_mappings([self.mapping / reg.path]))
+                mappings = select_mappings([self.mapping / reg.path])
             except (OSError, ValueError, yaml.YAMLError) as exc:
                 failed[reg.bpk_id] = f"invalid mapping: {exc}"
-        header = {bpk_id: conversion_header(bpk_id, f"indra-ocr {INDRA_VERSION}") for bpk_id in groups}
-        wanted = [(bpk_id, entry) for bpk_id, entries in groups.items()
-                  if reusable(batch / "regulations" / f"{bpk_id}.json", header[bpk_id], entries) is None
-                  for entry in entries if entry["format"] == "pdf"]
+                continue
+            if self.office_unavailable and any(entry["format"] in OFFICE_FORMATS
+                                               for entry in mappings[reg.bpk_id]):
+                failed[reg.bpk_id] = self.office_unavailable
+                continue
+            groups.update(mappings)
+        wanted = []
+        for bpk_id, entries in groups.items():
+            header = conversion_header(bpk_id, f"indra-ocr {INDRA_VERSION}")
+            earlier = matching_record(batch / "regulations" / f"{bpk_id}.json", header)
+            saved = {file["id"]: file for file in (earlier["files"] if earlier else [])
+                     if isinstance(file, dict) and isinstance(file.get("id"), str)}
+            wanted.extend((bpk_id, entry) for entry in entries
+                          if (entry["format"] == "pdf" or entry["format"] in OFFICE_FORMATS)
+                          and not reusable_file(saved.get(entry["id"]), entry))
         return self.download(wanted, groups, local, cache, failed)
 
     def download(self, wanted: list[tuple[int, dict]], groups: dict[int, list[dict]], local: Path, cache: Path,
@@ -461,7 +477,7 @@ class Run:
                     raise Stop
                 try:
                     path = source_file(entry, local, cache, True)
-                    (local / f"{entry['id']}.pdf").symlink_to(path)
+                    (local / f"{entry['id']}.{entry['format']}").symlink_to(path)
                     return bpk_id, None
                 except OSError as exc:
                     if exc.errno in {errno.ENOSPC, errno.EDQUOT}:

@@ -7,7 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
 
+from idn_dharmasastra_archive.ocr.record import INDRA_VERSION, OFFICE_FORMATS, conversion_header
 from idn_dharmasastra_archive.ocr.run import archive_run as run
+from idn_dharmasastra_archive.ocr.sources import select_mappings
 
 SHA = "a" * 64
 
@@ -142,6 +144,43 @@ class NetworkTests(Tree):
         execute.assert_not_called()
         self.assertEqual(run.read_directory(self.batch), {})
         self.assertEqual(self.runner.attempts(), {})
+
+    def test_stage_uses_office_suffixes_and_reuses_the_finished_pdf(self):
+        reg = self.shard[0]
+        mapping = self.mapping / reg.path
+        pdf_id = mapping.stem
+        for part, fmt in enumerate(sorted(OFFICE_FORMATS | {"zip"}), 2):
+            file_id = f"{pdf_id}_{part}"
+            mapping.with_name(f"{file_id}.yaml").write_text(
+                mapping.read_text().replace(pdf_id, file_id).replace(".pdf", f".{fmt}"))
+        entries = select_mappings([mapping])[reg.bpk_id]
+        saved = self.batch / "regulations"
+        saved.mkdir()
+        header = conversion_header(reg.bpk_id, f"indra-ocr {INDRA_VERSION}")
+        (saved / f"{reg.bpk_id}.json").write_text(json.dumps({
+            **header, "files": [{**entries[0], "status": "processed"}],
+        }))
+        local = self.base / "originals"
+        local.mkdir()
+        original = self.base / "original"
+        original.touch()
+        with patch.object(run, "source_file", return_value=original) as source:
+            groups = self.runner.stage(self.batch, [reg], local, self.base / "cache", {})
+        self.assertEqual(groups, {reg.bpk_id: entries})
+        self.assertEqual({path.suffix[1:] for path in local.iterdir()}, OFFICE_FORMATS)
+        self.assertTrue(all(path.resolve() == original for path in local.iterdir()))
+        self.assertEqual(source.call_count, len(OFFICE_FORMATS))
+
+    def test_stage_defers_office_on_an_unequipped_worker(self):
+        reg = self.shard[0]
+        mapping = self.mapping / reg.path
+        mapping.write_text(mapping.read_text().replace(".pdf", ".doc"))
+        self.runner.office_unavailable = "Office deferred to local conversion because Colab lacks libreoffice, bwrap"
+        failures = {}
+        with patch.object(run, "source_file") as source:
+            self.runner.stage(self.batch, [reg], self.base / "originals", self.base / "cache", failures)
+        source.assert_not_called()
+        self.assertEqual(failures, {reg.bpk_id: self.runner.office_unavailable})
 
     def test_one_unfetchable_source_is_counted_and_the_rest_converted(self):
         def fetch(entry, local, cache, fetch_flag):

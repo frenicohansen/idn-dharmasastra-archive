@@ -58,9 +58,9 @@ class SafeTree(ET.TreeBuilder):
         raise ValueError("Office XML contains a DTD")
 
 
-def positive(node: ET.Element, attr: str, limit: int, default: int = 1) -> int:
+def bounded(node: ET.Element, attr: str, limit: int, default: int = 1, *, minimum: int = 1) -> int:
     value = int(node.get(q(attr), default))
-    if not 1 <= value <= limit:
+    if not minimum <= value <= limit:
         raise ValueError(f"Office XML has an out-of-range {attr}")
     return value
 
@@ -74,7 +74,7 @@ def inline(node: ET.Element, hidden: set[str]):
         if child.get(q("text:style-name")) in hidden:
             pass
         elif tag == q("text:s"):
-            yield " " * positive(child, "text:c", 16_384)
+            yield " " * bounded(child, "text:c", 16_384)
         elif tag == q("text:tab"):
             yield "\t"
         elif tag == q("text:line-break"):
@@ -95,7 +95,7 @@ def inline(node: ET.Element, hidden: set[str]):
 def format_number(value: int, kind: str, sync: bool) -> str:
     if re.fullmatch(r"0*1", kind):
         return str(value).zfill(len(kind))
-    if kind in {"A", "a"}:
+    if kind in {"A", "a"} and value > 0:
         if sync:
             letters = chr(ord("A") + (value - 1) % 26) * ((value - 1) // 26 + 1)
         else:
@@ -104,7 +104,7 @@ def format_number(value: int, kind: str, sync: bool) -> str:
                 value, remainder = divmod(value - 1, 26)
                 letters = chr(ord("A") + remainder) + letters
         return letters.lower() if kind == "a" else letters
-    if kind in {"I", "i"} and value <= 3999:
+    if kind in {"I", "i"} and 1 <= value <= 3999:
         parts = []
         for amount, symbol in ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"),
                                (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"),
@@ -158,14 +158,14 @@ class Reading:
 
         def formatted(level):
             style = levels[level]
-            value = counts[level] if level in counts else positive(style, "text:start-value", 100_000)
+            value = counts[level] if level in counts else bounded(style, "text:start-value", 100_000, minimum=0)
             return format_number(value, style.get(q("style:num-format"), ""),
                                  style.get(q("style:num-letter-sync")) == "true")
 
         try:
             if (template := spec.get(q("loext:num-list-format"))) is not None:
                 return re.sub(r"%([1-9]\d*)%", lambda match: formatted(int(match[1])), template)
-            display = positive(spec, "text:display-levels", 128)
+            display = bounded(spec, "text:display-levels", 128)
             value = ".".join(formatted(level) for level in range(max(1, depth - display + 1), depth + 1))
             return spec.get(q("style:num-prefix"), "") + value + spec.get(q("style:num-suffix"), "")
         except (KeyError, ValueError):
@@ -213,8 +213,9 @@ class Reading:
                 label = ""
                 if first is not None:
                     spec = levels.get(depth)
-                    start = positive(spec, "text:start-value", 100_000) if spec is not None else 1
-                    counts[depth] = positive(item, "text:start-value", 100_000, counts.get(depth, start - 1) + 1)
+                    start = bounded(spec, "text:start-value", 100_000, minimum=0) if spec is not None else 1
+                    counts[depth] = bounded(
+                        item, "text:start-value", 100_000, counts.get(depth, start - 1) + 1, minimum=0)
                     for lower_level in tuple(counts):
                         if lower_level > depth:
                             del counts[lower_level]
@@ -235,12 +236,12 @@ class Reading:
         if node.tag in PARAGRAPHS:
             label = ""
             if node.tag == q("text:h") and node.get(q("text:is-list-header")) != "true":
-                depth = positive(node, "text:outline-level", 128)
+                depth = bounded(node, "text:outline-level", 128)
                 if depth in self.outline:
                     spec = self.outline[depth]
-                    start = positive(spec, "text:start-value", 100_000)
-                    self.outline_counts[depth] = positive(
-                        node, "text:start-value", 100_000, self.outline_counts.get(depth, start - 1) + 1)
+                    start = bounded(spec, "text:start-value", 100_000, minimum=0)
+                    self.outline_counts[depth] = bounded(
+                        node, "text:start-value", 100_000, self.outline_counts.get(depth, start - 1) + 1, minimum=0)
                     for lower_level in tuple(self.outline_counts):
                         if lower_level > depth:
                             del self.outline_counts[lower_level]
@@ -277,15 +278,15 @@ class Reading:
         for node in row:
             if node.tag not in {CELL, COVERED}:
                 continue
-            repeat = positive(node, "table:number-columns-repeated", 16_384)
+            repeat = bounded(node, "table:number-columns-repeated", 16_384)
             if node.tag == CELL:
                 parts = list(self.flow(node))
                 text = "\n".join(block["text"] for block in parts if not block.get("nested_table"))
                 for block in parts:
                     if "table" in block:
                         nested.append({**block, "nested_table": True})
-                colspan = positive(node, "table:number-columns-spanned", 16_384)
-                rowspan = positive(node, "table:number-rows-spanned", 1_048_576)
+                colspan = bounded(node, "table:number-columns-spanned", 16_384)
+                rowspan = bounded(node, "table:number-rows-spanned", 1_048_576)
                 if spreadsheet and not text and node.get(q("office:value-type")) not in (None, "string", "void"):
                     text = next((node.get(q(f"office:{attr}")) for attr in (
                         "value", "date-value", "time-value", "boolean-value") if node.get(q(f"office:{attr}"))), "")
@@ -305,7 +306,7 @@ class Reading:
     def table(self, node: ET.Element, spreadsheet: bool) -> tuple[dict | None, list[dict]]:
         rows, nested, pending, column_count = [], [], 0, 0
         for source_row, header in self.row_elements(node):
-            repeat = positive(source_row, "table:number-rows-repeated", 1_048_576)
+            repeat = bounded(source_row, "table:number-rows-repeated", 1_048_576)
             cells = list(self.cells(source_row, header, spreadsheet, nested))
             if not cells:
                 pending += repeat
@@ -330,7 +331,7 @@ class Reading:
         }}, nested
 
 
-def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str]]:
+def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str], list[dict]]:
     try:
         root = ET.fromstring(raw, parser=ET.XMLParser(target=SafeTree()))
     except ET.ParseError as exc:
@@ -340,7 +341,7 @@ def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str]]:
     if body is None:
         raise ValueError(f"LibreOffice did not produce an ODF {kind} body")
     reading = Reading(root)
-    blocks = []
+    blocks, furniture = [], []
     if spreadsheet:
         for sheet in body.findall("table:table", NS):
             block, nested = reading.table(sheet, spreadsheet=True)
@@ -353,12 +354,13 @@ def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str]]:
                 blocks.extend(shapes)
     else:
         blocks.extend(reading.flow(body))
+        print_areas = {q(f"style:{role}{suffix}"): role for role in ("header", "footer")
+                       for suffix in ("", "-left", "-first")}
         for master in root.findall("office:master-styles/style:master-page", NS):
-            # Master pages repeat across print pages. Retain their distinct text once.
             for area in master:
-                if area.tag in {q(f"style:{role}{suffix}") for role in ("header", "footer")
-                                for suffix in ("", "-left", "-first")}:
+                if role := print_areas.get(area.tag):
                     for block in reading.flow(area):
-                        if block not in blocks:
-                            blocks.append(block)
-    return blocks, reading.reasons
+                        marked = {**block, "role": role}
+                        if marked not in furniture:
+                            furniture.append(marked)
+    return blocks, reading.reasons, furniture

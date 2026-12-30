@@ -292,6 +292,18 @@ class ResultTests(Tree):
         self.assertEqual(set(records), {1, 2})
         self.assertEqual(failures, [])
 
+    def test_a_pageless_office_reading_is_a_complete_result(self):
+        entry = self.wanted[1][0]
+        entry.update(format="docx", archive_url=entry["archive_url"].removesuffix(".pdf") + ".docx")
+        record = make_record([entry])
+        record["files"][0]["page_count"] = None
+        record["files"][0]["pages"] = record["files"][0]["pages"][:1]
+        record["files"][0]["pages"][0]["source_page"] = None
+        summarize(record)
+        members = {**self.records, "regulations/1.json": json.dumps(record).encode(), "failures.json": b"[]"}
+        records, _ = self.read(archive_of(members))
+        self.assertEqual(set(records), {1, 2})
+
     def test_unsafe_archives_are_rejected(self):
         link = tarfile.TarInfo("regulations/1.json")
         link.type, link.linkname = tarfile.SYMTYPE, "/etc/passwd"

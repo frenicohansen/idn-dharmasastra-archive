@@ -125,7 +125,7 @@ class OfficeTests(unittest.TestCase):
            <table:table-row><table:table-cell><text:p>Keterangan</text:p></table:table-cell></table:table-row>
           </table:table>
         """, kind="spreadsheet")
-        blocks, flags = read_flat_odf(raw, spreadsheet=True)
+        blocks, flags, _ = read_flat_odf(raw, spreadsheet=True)
         self.assertEqual(flags, set())
         self.assertEqual([blocks[0]["text"], blocks[2]["text"]], ["Tarif", "Lainnya"])
         table = blocks[1]["table"]
@@ -140,12 +140,12 @@ class OfficeTests(unittest.TestCase):
         </text:p>"""
         style = """<style:style style:name="Hidden" style:family="text">
             <style:text-properties text:display="none"/></style:style>"""
-        blocks, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        blocks, _, _ = read_flat_odf(odf(body, style), spreadsheet=False)
         self.assertEqual([block["text"] for block in blocks], ["Pasal 1", "Cap"])
         sheet = """<table:table table:name="Bagan"><table:shapes><draw:g>
             <draw:custom-shape><text:p>Sekretariat</text:p></draw:custom-shape>
         </draw:g></table:shapes></table:table>"""
-        blocks, reasons = read_flat_odf(odf(sheet, kind="spreadsheet"), spreadsheet=True)
+        blocks, reasons, _ = read_flat_odf(odf(sheet, kind="spreadsheet"), spreadsheet=True)
         self.assertEqual([block["text"] for block in blocks], ["Bagan", "Sekretariat"])
         self.assertEqual(reasons, {"embedded_office_visual"})
 
@@ -158,9 +158,44 @@ class OfficeTests(unittest.TestCase):
             </table:table-row></table:table>
             <text:p>Sesudah</text:p>
         </table:table-cell></table:table-row></table:table>"""
-        blocks, _ = read_flat_odf(odf(body), spreadsheet=False)
+        blocks, _, _ = read_flat_odf(odf(body), spreadsheet=False)
         self.assertEqual(blocks[0]["text"], "Sebelum\nJenis | Tarif\nSesudah")
         self.assertEqual(export.table_grid({**blocks[1]["table"], "columns": 2}), [["Jenis", "Tarif"]])
+        entry = self.make_rtf()
+        with patch.object(office, "convert", return_value=odf(body)):
+            page = office.read_document(self.root / f"{entry['id']}.rtf", entry)
+        self.assertEqual(page["candidates"]["libreoffice"]["text"], blocks[0]["text"])
+
+    def test_writer_master_page_text_stays_in_the_candidate_outside_the_body(self):
+        body = odf("<text:p>Pasal 1</text:p>").replace(b"<office:body>", b"""
+            <office:master-styles><style:master-page>
+                <style:header><text:p>Judul</text:p></style:header>
+                <style:footer><text:p>Catatan <text:page-number>3</text:page-number></text:p></style:footer>
+            </style:master-page></office:master-styles><office:body>""")
+        entry = self.make_rtf()
+        with patch.object(office, "convert", return_value=body):
+            page = office.read_document(self.root / f"{entry['id']}.rtf", entry)
+        raw = page["candidates"]["libreoffice"]
+        self.assertEqual(raw["text"], "Pasal 1")
+        self.assertEqual(raw["blocks"], [{"label": "Text", "text": "Pasal 1"}])
+        self.assertEqual(raw["print_furniture"], [
+            {"label": "Text", "role": "header", "text": "Judul"},
+            {"label": "Text", "role": "footer", "text": "Catatan"},
+        ])
+
+    def test_numeric_numbering_can_start_or_restart_at_zero(self):
+        body = """<text:list text:style-name="L">
+            <text:list-item><text:p>Awal</text:p></text:list-item>
+            <text:list-item><text:p>Kedua</text:p></text:list-item>
+            <text:list-item text:start-value="0"><text:p>Ulang</text:p></text:list-item>
+        </text:list>"""
+        style = """<text:list-style style:name="L">
+            <text:list-level-style-number text:level="1" text:start-value="0"
+                style:num-format="1" style:num-suffix="."/>
+        </text:list-style>"""
+        blocks, flags, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        self.assertEqual([block["text"] for block in blocks], ["0. Awal", "1. Kedua", "0. Ulang"])
+        self.assertFalse(flags)
 
     def test_ooxml_limits_and_doctype_are_checked_before_conversion(self):
         source = self.root / "source.docx"
@@ -246,7 +281,7 @@ class OfficeTests(unittest.TestCase):
             office.read_document(source, {"format": "rtf", "archive_url": "https://archive.org/download/item/x.rtf"})
 
     def test_flat_odf_joins_styles_and_content_and_refuses_a_dtd(self):
-        blocks, _ = read_flat_odf(office.flat_odf(self.odt()), False)
+        blocks, _, _ = read_flat_odf(office.flat_odf(self.odt()), False)
         self.assertEqual(blocks[0]["text"], "Pasal 1")
         with self.assertRaisesRegex(ValueError, "DTD"):
             office.flat_odf(self.odt(doctype=b"<!DOCTYPE d [<!ENTITY x SYSTEM 'file:///secret'>]>"))
@@ -263,7 +298,7 @@ class OfficeTests(unittest.TestCase):
             archive.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
             archive.writestr("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
             archive.writestr("word/document.xml", '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Pasal 1 Tarif Rp 500</w:t></w:r></w:p></w:body></w:document>')
-        blocks, _ = read_flat_odf(office.convert_x2t(source, "docx"), False)
+        blocks, _, _ = read_flat_odf(office.convert_x2t(source, "docx"), False)
         self.assertIn("Pasal 1 Tarif Rp 500", [block["text"] for block in blocks])
 
     def test_resume_upgrades_office_and_preserves_a_finished_pdf(self):

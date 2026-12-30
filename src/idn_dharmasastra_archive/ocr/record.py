@@ -43,6 +43,8 @@ class Block(TypedDict):
     bbox: NotRequired[list[float]]  # Indra and Office blocks; a VLM block has none
     table: NotRequired[dict]        # parsed rows, with the position of each cell
     table_warning: NotRequired[str]
+    nested_table: NotRequired[bool]
+    role: NotRequired[str]          # Office print header or footer
 
 
 class Reading(TypedDict, total=False):
@@ -50,14 +52,15 @@ class Reading(TypedDict, total=False):
 
     Poppler: ``text``. Indra and the guided reading: ``markdown``, ``lines``, ``blocks``, and the guided reading
     adds ``edits`` and ``model_sha256``. LightOnOCR: ``text``, ``token_cap_reached``, ``loop_stopped``.
-    Office: ``text``, ``blocks``. Ruled tables: ``status``, ``dpi``, ``tables``. Automatic table cells: ``dpi``,
-    ``models``, ``tables``.
+    Office: ``text``, ``blocks`` and optional ``print_furniture``. Ruled tables: ``status``, ``dpi``, ``tables``.
+    Automatic table cells: ``dpi``, ``models``, ``tables``.
     """
 
     text: str
     markdown: str
     lines: list[Line]
     blocks: list[Block]
+    print_furniture: list[Block]
     token_cap_reached: bool
     loop_stopped: bool
     edits: list
