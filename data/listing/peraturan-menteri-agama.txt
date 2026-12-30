@@ -468,4 +468,14 @@
 /Details/130973/peraturan-menag-no-22-tahun-2014
 /Details/130975/peraturan-menag-no-21-tahun-2014
 /Details/130854/peraturan-menag-no-20-tahun-2014
+/Details/130855/peraturan-menag-no-19-tahun-2014
+/Details/130856/peraturan-menag-no-18-tahun-2014
+/Details/130848/peraturan-menag-no-17-tahun-2014
+/Details/130852/peraturan-menag-no-16-tahun-2014
+/Details/130853/peraturan-menag-no-15-tahun-2014
+/Details/130851/peraturan-menag-no-14-tahun-2014
+/Details/130849/peraturan-menag-no-13-tahun-2014
+/Details/130847/peraturan-menag-no-12-tahun-2014
+/Details/130846/peraturan-menag-no-11-tahun-2014
+/Details/130841/peraturan-menag-no-10-tahun-2014
 #checked 2026-12-29
