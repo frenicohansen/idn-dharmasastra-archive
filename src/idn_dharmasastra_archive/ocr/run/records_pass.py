@@ -62,7 +62,7 @@ from pathlib import Path
 from ..convert import apply_outcome, cpu_text, guided_step, page_jobs, plan_record, read_spec
 from ..judge.mixed import YEAR_BEFORE
 from ..judge.ocr_router import load_packaged_router
-from ..read import mixed_reader, script_reader, second_reader
+from ..read import mixed_reader, script_reader, second_reader, table_cells
 from ..read.indra_worker import verify_lm_file
 from ..read.page_jobs import (JOBS, PNG, check_outcome, line_boxes, merge_outcome, outcome_from_json, outcome_to_json,
                              remaining)
@@ -89,10 +89,11 @@ _planning: dict = {}
 
 
 def start_planning(gpu: set[str], examined: set[tuple[str, str, int]], second: str | None = None,
-                   mixed_with: str | None = None, script: bool = False, guided_with: str | None = None) -> None:
+                   mixed_with: str | None = None, script: bool = False, guided_with: str | None = None,
+                   cells: bool = False) -> None:
     lm = load_packaged_router()[0] if script else None
     _planning.update(gpu=gpu, examined=examined, second=second, mixed_with=mixed_with, script=script, lm=lm,
-                     guided_with=guided_with)
+                     guided_with=guided_with, cells=cells)
 
 
 def plan_path(path: str) -> tuple[int, str, dict | None]:
@@ -100,7 +101,7 @@ def plan_path(path: str) -> tuple[int, str, dict | None]:
     record = json.loads(Path(path).read_text(encoding="utf-8"))
     work = plan_record(record, _planning["gpu"], _planning["examined"], _planning["second"], _planning["mixed_with"],
                        script=_planning.get("script", False), lm=_planning.get("lm"),
-                       guided_with=_planning.get("guided_with"))
+                       guided_with=_planning.get("guided_with"), cells=_planning.get("cells", False))
     return record["bpk_id"], record["files"][0]["id"] if record["files"] else "", work
 
 
@@ -118,11 +119,12 @@ class Pass(Run):
 
     def __init__(self, repo: Path, root: Path, work: Path, scan: Path, *, gpu: set[str] = frozenset(),
                  source_cache: Path | None = None, second_model: Path | None = None, lm_model: Path | None = None,
-                 lm_sha256: str | None = None, mixed: bool = False, script_models: Path | None = None, **options):
+                 lm_sha256: str | None = None, mixed: bool = False, script_models: Path | None = None,
+                 table_models: Path | None = None, **options):
         super().__init__(repo, root, work, scan, **options)
         self.gpu, self.source_cache, self.second_model = gpu, source_cache, second_model
         self.lm_model, self.lm_sha256, self.mixed = lm_model, lm_sha256, mixed
-        self.script_models = script_models
+        self.script_models, self.table_models = script_models, table_models
         self.mixed_waiting = 0   # pages Indra read in this pass that the mixed reader takes in the next one
         self.stored = Counter()  # the guided reading of stored pages: with edits, without, and not the stored reading
         self.works: dict[int, dict] = {}
@@ -148,7 +150,8 @@ class Pass(Run):
                                                     initializer=start_planning,
                                                     initargs=(self.gpu, self.examined(), second,
                                                               self.lm_sha256 if self.mixed else None,
-                                                              bool(self.script_models), self.lm_sha256)) as pool:
+                                                              bool(self.script_models), self.lm_sha256,
+                                                              bool(self.table_models))) as pool:
             for directory in sorted(record_directories(self.scan)):
                 paths = sorted((directory / "regulations").glob("*.json"), key=lambda p: int(p.stem))
                 members = []
@@ -191,9 +194,9 @@ class Pass(Run):
             if item is None:
                 continue
             tables, second, gpu, mixed = set(item["tables"]), set(item["second"]), set(item["gpu"]), set(item["mixed"])
-            scripts, guided = set(item["script"]), set(item["guided"])
-            wanted = set(item["facts"]) | tables | second | gpu | mixed | scripts | guided
-            rendered = tables | second | gpu   # these pages are rendered at 300 DPI, so their turn can be derived
+            scripts, guided, cells = set(item["script"]), set(item["guided"]), set(item["cells"])
+            wanted = set(item["facts"]) | tables | second | gpu | mixed | scripts | guided | cells
+            rendered = tables | second | gpu | cells   # these pages are rendered at 300 DPI, so their turn can be derived
             pages = info[file["id"]] = {}
             for page in file["pages"]:
                 if page["page"] not in wanted:
@@ -250,7 +253,8 @@ class Pass(Run):
             spec = {"workers": self.workers, "out": str(out), "regulations": {},
                     "second_model": None if self.second_model is None else str(self.second_model),
                     "lm_model": None if self.lm_model is None else str(self.lm_model), "lm_sha256": self.lm_sha256,
-                    "script_models": None if self.script_models is None else str(self.script_models)}
+                    "script_models": None if self.script_models is None else str(self.script_models),
+                    "table_models": None if self.table_models is None else str(self.table_models)}
             for reg in members:
                 info = self.page_info(reg, groups[reg.bpk_id])
                 spec["regulations"][reg.bpk_id] = {
@@ -548,7 +552,7 @@ class PassLane(colab_run.Lane):
                 driver.fail(by_id[bpk_id], error)
         return (counts["facts_pages"] + counts["indra_pages"] + counts["ruled_candidates"]
                 + counts["second_pages"] + counts["mixed_pages"] + counts["faded_pages"] + counts["script_pages"]
-                + counts["guided_stored_pages"] + counts["guided_unedited_pages"] + counts["unlike_pages"])
+                + counts["cells_pages"] + counts["guided_stored_pages"] + counts["guided_unedited_pages"] + counts["unlike_pages"])
 
 
 def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None = None) -> int:
@@ -556,7 +560,8 @@ def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None =
     items = json.loads(unit_file.read_text())
     members = [Regulation(**item["reg"]) for item in items]
     second_model = unit_file.parent / "models" / second_reader.MODEL_NAME   # sent with the code, see main
-    planned = any(work["second"] or work["mixed"] for item in items for work in item["work"].values())
+    tables_planned = any(work.get("cells") for item in items for work in item["work"].values())
+    planned = tables_planned or any(work["second"] or work["mixed"] for item in items for work in item["work"].values())
     if planned or second_model.exists():
         try:
             second_reader.verify_model(second_model)
@@ -588,11 +593,20 @@ def remote(unit_file: Path, result: Path, scratch: Path, lm_sha256: str | None =
             return EXIT_MODEL
     else:
         script_models = None
+    table_models = unit_file.parent / "models" / "tables"   # sent with the code, see main
+    if tables_planned or table_models.exists():
+        try:
+            table_cells.verify_models(table_models)
+        except (OSError, ValueError) as exc:
+            log(f"the table models are missing or wrong in this session: {exc}")
+            return EXIT_MODEL
+    else:
+        table_models = None
     shutil.rmtree(scratch, ignore_errors=True)
     runner = UnitPass(unit_file.parent, scratch / "out", scratch / "work", scratch / "out",
                       units={item["reg"]["bpk_id"]: item for item in items}, workers=colab_run.REMOTE_WORKERS,
                       shard=colab_run.UNIT_REGULATIONS, second_model=second_model, lm_model=lm_model,
-                      lm_sha256=lm_sha256, script_models=script_models)
+                      lm_sha256=lm_sha256, script_models=script_models, table_models=table_models)
     runner.works = {item["reg"]["bpk_id"]: item["work"] for item in items}
     try:
         runner.convert_batch(scratch / "out", members)
@@ -641,7 +655,8 @@ def describe(run: Pass, members: list[Regulation]) -> str:
     base = (f"{len(members)} regulations, {counts['files']} PDFs, {counts['facts']} pages for facts, "
             f"{counts['indra']} Indra pages, {counts['tables']} table pages, {counts['second']} second readings, "
             f"{counts['mixed']} mixed readings, {counts['guided']} guided readings, {counts['gpu']} GPU renders")
-    return f"{base}, {counts['script']} script pages" if counts["script"] else base
+    base = f"{base}, {counts['script']} script pages" if counts["script"] else base
+    return f"{base}, {counts['cells']} automatic-table pages" if counts["cells"] else base
 
 
 def lock(path: Path, message: str):
@@ -676,6 +691,9 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
     parser.add_argument("--script-models", type=Path,
                         help="directory holding pinned non-Latin ONNX and tessdata_best files, default <scan>/models/script if present")
     parser.add_argument("--no-script-reading", action="store_true", help="leave non-Latin script reading out")
+    parser.add_argument("--table-models", type=Path,
+                        help="directory holding the three pinned table ONNX files (see docs/tiered-pipeline.md): scanned pages whose "
+                             "Indra reading has a Table block get the automatic table candidate. Needs the second reader")
     parser.add_argument("--workers", type=int, default=4, help="reader worker processes (default 4)")
     parser.add_argument("--read", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--remote", type=Path, help=argparse.SUPPRESS)
@@ -699,6 +717,15 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
         except (OSError, ValueError) as exc:
             parser.exit(EXIT_MODEL, f"second-reading model: {exc}\nPass --second-model PATH to the pinned file, or "
                                     f"--no-second-reading.\n")
+    table_models = None
+    if args.table_models:
+        if second_model is None:
+            parser.error("--table-models needs the second reader")
+        try:
+            table_cells.verify_models(args.table_models)
+        except (OSError, ValueError) as exc:
+            parser.exit(EXIT_MODEL, f"table models: {exc}\n")
+        table_models = args.table_models.resolve()
     if bool(args.lm_model) != bool(args.lm_sha256):
         parser.error("--lm-model and --lm-sha256 go together")
     if args.mixed and not (args.lm_model and second_model):
@@ -738,7 +765,8 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
         run = LocalPass(repo, root, work, scan, gpu=gpu, limit=args.limit, source_cache=args.source_cache,
                         workers=args.workers, second_model=second_model,
                         lm_model=args.lm_model and args.lm_model.resolve(),
-                        lm_sha256=args.lm_sha256, mixed=args.mixed, script_models=script_models)
+                        lm_sha256=args.lm_sha256, mixed=args.mixed, script_models=script_models,
+                        table_models=table_models)
         stack.callback(run.db.close)
         if args.retry:
             run.db.execute("DELETE FROM failures")
@@ -770,6 +798,9 @@ def main(argv: list[str] | None = None, *, colab: colab_run.Colab | None = None)
                 if script_models:
                     for name in script_reader.MODELS:
                         extra[f"models/script/{name}"] = script_models / name
+                if table_models:
+                    for model in table_cells.MODELS.values():
+                        extra[f"models/tables/{model['file']}"] = table_models / model["file"]
                 colab_run.build_code_bundle(repo, bundle, extra or None)
                 driver = colab_run.Driver(run, colab or colab_run.Colab(), bundle, args.lanes, lane=PassLane)
                 signal.signal(signal.SIGTERM, lambda *_: driver.request_stop())

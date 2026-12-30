@@ -11,9 +11,13 @@ file is another law's has no text) and is listed under
 files, marked ``left_out``. A file that cannot be told stays in the text with its label. OUT gets
 
     index.csv                       one line per regulation: what it is, and how many pages are doubtful
-    regulations/<type>.jsonl.gz     one regulation per line: text, structure, tables, pages, BPK facts
+    regulations/<type>.jsonl.gz     one regulation per line: text, structure, tables, automatic_tables, pages, BPK facts
     pages/<type>.jsonl.gz           one page per line: every raw reading, what was left out and why
     build.sqlite                    what is built so far
+
+``automatic_tables`` lists apart from the text the tables that ``records-pass --table-models`` found by methods that
+must agree (``read/table_cells.py``). They are an extra: the text, ``structure``, ``tables`` and ``blocks`` are the same
+with or without them. A file that belongs to another law has none.
 
 A labelled block of a law's opening ("Menimbang :", "Mengingat :", "Menetapkan :") is a ``pembuka`` node of
 ``structure`` whose ``label`` is the label as printed; the items of the block are its children.
@@ -45,6 +49,7 @@ from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import (article_gaps, clause_gaps, page_doubts, shown_engine, shown_reading, sound_scan, stamp_boxes,
                           stamped, touches)
 from ..read.second_reader import disagreements
+from ..read.table_cells import ENGINE as TABLE_CELLS
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
 from ..structure.furniture import strip_furniture
 from ..structure.geometry import Line, column, solid, squash
@@ -332,7 +337,7 @@ def read_file(file: dict, writer: Writer, links: list[dict],
             "picture": "likely" if n in pictures else None, "caption": captions.get(n), "scripts": used,
             "quality": quality, "doubts": marks,
             "readings": {READER.get(name, name): reading.get("text") or reading.get("markdown") or ""
-                         for name, reading in page["candidates"].items()},
+                         for name, reading in page["candidates"].items() if name != TABLE_CELLS},
             "changed_words": [*changed_words(page, candidate), *restored[n]],
             "disputed_digits": [*disputed, *faded_disputed],
             "second_reading": {"engine": second["engine"], "model_sha256": second["model_sha256"], "lines": second["lines"],
@@ -391,6 +396,26 @@ def scope(record: dict) -> tuple[str, str | None]:
     return kind, jenis[len(kind) + 1:] or None
 
 
+def automatic_tables(files: list[dict]) -> list[dict]:
+    """The tables of the automatic reader (``candidates[TABLE_CELLS]``), one entry each, with the link to the PDF page.
+
+    ``rows`` has the shape of ``tables[].rows``; row ``i`` holds the cells that start in row ``i`` of the grid (a cell
+    that spans rows is listed once, in its first row, so a row can be empty). The method does not tell headers, so
+    ``header`` is false in every cell."""
+    found = []
+    for file in files:
+        for page in file["pages"]:
+            for number, table in enumerate((page["candidates"].get(TABLE_CELLS) or {}).get("tables", ())):
+                rows = [[] for _ in range(table["rows"])]
+                for cell in table["cells"]:
+                    rows[cell["row"]].append({"text": squash(cell["text"]), "column": cell["column"],
+                                              "colspan": cell["colspan"], "rowspan": cell["rowspan"], "header": False})
+                found.append({"id": f"{file['id']}:p{page['page']}:auto{number}", "file": file["id"], "page": page["page"],
+                              "columns": table["columns"], "rows": rows, "method": TABLE_CELLS,
+                              "url": page["source_url"]})
+    return found
+
+
 def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
     """The published regulation and the evidence of its pages."""
     files = [file for file in record["files"] if file["pages"]]
@@ -427,7 +452,7 @@ def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
                    "bpk_url": file["bpk_detail_url"], "sha256": file["sha256"], "pages": len(file["pages"])}
                   for file in files],
         "text": writer.text, "structure": structure, "missing_chapters": missing_chapters(structure),
-        "tables": writer.tables,
+        "tables": writer.tables, "automatic_tables": automatic_tables(files),
         "blocks": writer.blocks, "pages": pages}, evidence
 
 
@@ -481,7 +506,7 @@ def without_text(regulation: dict) -> dict:
     """The regulation as built from files that are not its own: no file, no text, no page."""
     quality = {name: 0 if name.startswith("pages") else value for name, value in regulation["quality"].items()}
     return {**regulation, "files": [], "text": "", "structure": [], "missing_chapters": [],
-            "tables": [], "blocks": [], "pages": [], "quality": quality}
+            "tables": [], "automatic_tables": [], "blocks": [], "pages": [], "quality": quality}
 
 
 def build_one(path: Path, code: str, known: str | None, owners: file_owner.Known | None = None) -> tuple | None:

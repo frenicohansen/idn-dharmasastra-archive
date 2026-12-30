@@ -167,7 +167,7 @@ A built dataset folder holds:
 
 ```text
 index.csv                      one row per regulation (spreadsheet-ready index)
-regulations/<type>.jsonl.gz    one JSON object per line: text, structure, tables, blocks, pages, BPK metadata
+regulations/<type>.jsonl.gz    one JSON object per line: text, structure, tables, automatic_tables, blocks, pages, BPK metadata
 pages/<type>.jsonl.gz          one JSON object per line: raw readings, doubts, edits, removals, hyphen log
 ```
 
@@ -218,6 +218,7 @@ Gzipped JSON Lines (`schema.json#/$defs/regulation`). One line is one regulation
 | `structure` | `array` | Flat list of structural nodes with parent links and character offsets into `text` | `[{"id": "uu_48_2007/pasal-1", ...}]` |
 | `missing_chapters` | `array` | Chapter numbers absent from each file or division's `BAB` sequence | `[{"number": 7, "file": "pp_62_1991", "from_page": 4, "to_page": 4}]` |
 | `tables` | `array` | Structured tables and digital-PDF aligned layout blocks with offsets into `text` | `[{"id": "...", "columns": 3, "rows": [...]}]` |
+| `automatic_tables` | `array` | Tables found by methods that must agree, kept apart from the text and marked as made automatically (see below); empty for most laws | `[{"id": "pp_33_2023:p4:auto0", "columns": 3, "rows": [...], "method": "indra_tiny_table_agree_v2", "url": "..."}]` |
 | `blocks` | `array` | Text blocks (paragraphs, headings, tables, layout blocks) with language labels | `[{"file": "uu_48_2007", "page": 1, "start": 0, "end": 32, "language": "id", "language_from": "page"}]` |
 | `pages` | `array` | Per-page character spans, readers, quality labels, languages, and scan URLs | `[{"file": "uu_48_2007", "page": 1, "start": 0, "end": 1339, ...}]` |
 
@@ -315,6 +316,30 @@ Notes on `structure`:
 | `columns` | `integer \| null` | Number of columns, or `null` for digital-PDF aligned layout blocks | `null` (or `10`) |
 | `continues` | `string \| null` | `id` of the previous page's table when a scanned table continues across pages, else `null` | `null` |
 | `rows` | `array \| null` | Array of rows (each row is an array of `{text, column, colspan, rowspan, header}` cells), or `null` for digital-PDF aligned layout blocks kept inside fenced code blocks (` ``` `) in `text` | `null` (or `[[{"text": "118°BT", "column": 0, "colspan": 1, "rowspan": 1, "header": true}, ...]]`) |
+
+#### `automatic_tables[]`
+
+An extra beside the text. These tables are **made automatically and not checked by a person**. `text`, `structure`, `tables`, `blocks`, page labels and doubts are the same with or without them; nothing in the text points at them. Use them to get cells where `tables[]` has none or has them wrong, and look at the page (`url`) before you rely on a cell.
+
+| Field | Type | Meaning | Example |
+| --- | --- | --- | --- |
+| `id` | `string` | `<file>:p<page>:auto<n>` | `"pp_33_2023:p4:auto0"` |
+| `file` | `string` | File identifier | `"pp_33_2023"` |
+| `page` | `integer` | 1-based page number | `4` |
+| `columns` | `integer` | Number of columns of the grid | `3` |
+| `rows` | `array` | Row `i` holds the cells that start in row `i` of the grid, each `{text, column, colspan, rowspan, header}` as in `tables[].rows`. A cell that spans rows is listed once, in its first row, so a row can be empty. `header` is `false` everywhere: the method does not tell headers | `[[{"text": "No", "column": 0, "colspan": 1, "rowspan": 1, "header": false}, ...]]` |
+| `method` | `string` | The rule that let the table through | `"indra_tiny_table_agree_v2"` |
+| `url` | `string` | The PDF page on archive.org, the same link as `pages[].url` | `"https://archive.org/download/.../pp_33_2023.pdf#page=4"` |
+
+How they are made. Only scanned pages whose Indra reading holds a `Table` block are looked at. Three models find the table and its cells on the 300 DPI page: PP-DocLayoutV4 (where the table is), an RT-DETR-L cell detector, and SLANet_plus (a structure model); the ruled lines of the page are a third source of cells. No model writes a word. Every cell is filled with the lines Indra already read, so the words are Indra's reading and only their place is new. A table is kept only when the cell detector's grid, with its text, equals the grid of the structure model or of the ruled lines, and three checks find nothing wrong: a line inside the table that no cell takes (a caption pulled into a header), a cell without text that holds ink (a dash, an asterisk or a `1` that Indra missed; a second reader, PP-OCRv5, fills it only when it is at least 90% sure), and a box ruled only round the outside with several unruled rows in it. Otherwise the page has no automatic table. The models, their revisions and the cost are in [tiered pipeline](../tiered-pipeline.md).
+
+How good they are. On 38 tables of 38 unseen scanned pages that the rule let through (7 national, 23 ministry, 8 regional), a person judged on the page image whether the rows and columns were right: **35 of 38 (92.1%)**. No amount was wrong because of the structure. The bar we set for publishing without a mark was 95%, so these tables are published as a marked extra. Every cell read exactly as printed in 27 of the 38; most of the other differences are misreadings that Indra's own text has too (`≤` as `s`, `Σ` as `E`, `m²` as `m2`, dotted leaders, check boxes).
+
+The three tables that were wrong show the kinds of error to expect:
+
+- a row of dots (`...`) came out empty, because the dots are too small for the ink check;
+- a word printed sideways fell as separate letters into three cells;
+- a line such as `1. A. Izin Budidaya` was split in two, and the `A.` landed one cell to the left, in the number cell.
 
 #### `blocks[]`
 

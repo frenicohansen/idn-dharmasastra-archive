@@ -333,6 +333,28 @@
         }
       }
     },
+    "automatic_table": {
+      "description": "A table found by methods that must agree (the cell detector with the structure model or the ruled lines). An extra beside the text: nothing in text, structure or tables refers to it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "file", "page", "columns", "rows", "method", "url"],
+      "properties": {
+        "id": { "type": "string" },
+        "file": { "type": "string" },
+        "page": { "type": "integer", "minimum": 1 },
+        "columns": { "type": "integer", "minimum": 1 },
+        "rows": {
+          "description": "Row i holds the cells that start in row i of the grid; a cell that spans rows is listed once, in its first row. header is false everywhere: the method does not tell headers.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/table_cell" }
+          }
+        },
+        "method": { "type": "string" },
+        "url": { "type": "string", "description": "The PDF page, as in pages[].url." }
+      }
+    },
     "block": {
       "type": "object",
       "additionalProperties": false,
@@ -546,6 +568,7 @@
         "structure",
         "missing_chapters",
         "tables",
+        "automatic_tables",
         "blocks",
         "pages"
       ],
@@ -578,6 +601,10 @@
         "tables": {
           "type": "array",
           "items": { "$ref": "#/$defs/table" }
+        },
+        "automatic_tables": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/automatic_table" }
         },
         "blocks": {
           "type": "array",

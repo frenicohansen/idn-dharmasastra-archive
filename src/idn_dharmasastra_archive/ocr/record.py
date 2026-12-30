@@ -50,7 +50,8 @@ class Reading(TypedDict, total=False):
 
     Poppler: ``text``. Indra and the guided reading: ``markdown``, ``lines``, ``blocks``, and the guided reading
     adds ``edits`` and ``model_sha256``. LightOnOCR: ``text``, ``token_cap_reached``, ``loop_stopped``.
-    Office: ``text``, ``blocks``. Ruled tables: ``status``, ``dpi``, ``tables``.
+    Office: ``text``, ``blocks``. Ruled tables: ``status``, ``dpi``, ``tables``. Automatic table cells: ``dpi``,
+    ``models``, ``tables``.
     """
 
     text: str
@@ -108,6 +109,7 @@ class Page(TypedDict):
     orientation: NotRequired[dict]
     second_reading: NotRequired[dict]
     ruled_tables: NotRequired[dict]
+    table_cells: NotRequired[dict]                # read: the pages the automatic table reader looked at, by rule
     vlm_guard: NotRequired[VlmGuard]              # judge
 
 

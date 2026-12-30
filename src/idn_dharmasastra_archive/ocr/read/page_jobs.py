@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from ..record import INDRA_VERSION
-from . import colour_ink, mixed_reader, orientation, page_facts, script_reader, second_reader
+from . import colour_ink, mixed_reader, orientation, page_facts, script_reader, second_reader, table_cells
 from .indra import invalid_page
 from .indra_worker import GuidedLM
 from .poppler import capture
@@ -15,7 +15,7 @@ from .poppler import capture
 KEY = page_facts.KEY
 PNG = b"\x89PNG\r\n\x1a\n"
 PNG_COMPRESSION = 6   # lossless either way; costs no more than level 1 here and stays within 5% of poppler's own file size
-JOBS = ("facts", "indra", "tables", "gpu", "second", "mixed", "script", "guided")
+JOBS = ("facts", "indra", "tables", "gpu", "second", "mixed", "script", "guided", "cells")
 
 
 _engines: dict = {}
@@ -54,6 +54,13 @@ def script_engine(models_dir: str) -> script_reader.ScriptReaderSuite:
     if "script" not in _engines:
         _engines["script"] = script_reader.ScriptReaderSuite(Path(models_dir), threads=2)
     return _engines["script"]
+
+
+def table_engine(models_dir: str, second_model: str) -> table_cells.TableReader:
+    """The table models and the second reader, loaded once per process."""
+    if "tables" not in _engines:
+        _engines["tables"] = table_cells.TableReader(Path(models_dir), second_engine(second_model))
+    return _engines["tables"]
 
 
 def lm_engine(task: dict) -> GuidedLM | None:
@@ -147,7 +154,8 @@ def turn_upright(png: Path, result: dict, job: dict) -> int:
 
 def empty_outcome() -> dict:
     return {"indra": {}, "guided": {}, "ruled": {}, "png": set(), "facts": {}, "second": {}, "mixed": {}, "faded": {},
-            "orientation": {}, "turn": {}, "script": {}, "script_gate": {}, "again": {}, "unlike": set(), "poppler": None, "errors": []}
+            "orientation": {}, "turn": {}, "script": {}, "script_gate": {}, "again": {}, "cells": {}, "unlike": set(), "poppler": None,
+            "errors": []}
 
 
 def remaining(work: dict, outcome: dict) -> dict | None:
@@ -163,6 +171,8 @@ def remaining(work: dict, outcome: dict) -> dict | None:
                 "mixed": [n for n in item["mixed"] if n not in got["mixed"] and n not in got.get("unlike", ())]}
         if "guided" in item:
             rest["guided"] = [n for n in item["guided"] if n not in got.get("again", {}) and n not in got.get("unlike", ())]
+        if "cells" in item:
+            rest["cells"] = [n for n in item["cells"] if n not in got.get("cells", {})]
         if "script" in item:
             rest["script"] = [n for n in item["script"]
                               if n not in got.get("script", {}) and n not in got.get("script_gate", {})]
@@ -186,6 +196,7 @@ def merge_outcome(total: dict, new: dict) -> dict:
         have["script"].update(got.get("script", {}))
         have["script_gate"].update(got.get("script_gate", {}))
         have["again"].update(got.get("again", {}))
+        have["cells"].update(got.get("cells", {}))
         have["unlike"] |= got.get("unlike", set())
         have["png"] |= got["png"]
         have["poppler"] = got["poppler"] or have["poppler"]
@@ -223,6 +234,8 @@ def check_outcome(work: dict, outcome: dict) -> None:
             raise ValueError(f"{file_id}: pages that are not the stored reading and were not planned, or were read all the same")
         if not set(got["orientation"]) <= set().union(*(item.get(job, ()) for job in JOBS)) | asked:
             raise ValueError(f"{file_id}: orientations for pages that were not planned")
+        if not set(got.get("cells", {})) <= set(item.get("cells", ())):
+            raise ValueError(f"{file_id}: table cells for pages that were not planned")
         script_allowed = set(item.get("script", ())) | asked
         if not set(got.get("script", {})) <= script_allowed or not set(got.get("script_gate", {})) <= script_allowed:
             raise ValueError(f"{file_id}: script readings for pages that were not planned")
@@ -239,6 +252,9 @@ def check_outcome(work: dict, outcome: dict) -> None:
         for number, reading in got["ruled"].items():
             if reading is not None and not (isinstance(reading, dict) and isinstance(reading.get("tables"), list)):
                 raise ValueError(f"{file_id} page {number}: invalid ruled-table reading")
+        for number, reading in got.get("cells", {}).items():
+            if reading is not None and (problem := table_cells.invalid_reading(reading)):
+                raise ValueError(f"{file_id} page {number}: table cells {problem}")
         for number, facts in got["facts"].items():
             if problem := page_facts.invalid_facts(facts):
                 raise ValueError(f"{file_id} page {number}: facts {problem}")
@@ -293,7 +309,8 @@ def outcome_to_json(outcome: dict) -> dict:
                       "turn": {str(n): v for n, v in got["turn"].items()},
                       "script": {str(n): v for n, v in got.get("script", {}).items()},
                       "script_gate": {str(n): v for n, v in got.get("script_gate", {}).items()},
-                      "again": {str(n): v for n, v in got.get("again", {}).items()}, "unlike": sorted(got.get("unlike", ())),
+                      "again": {str(n): v for n, v in got.get("again", {}).items()},
+                      "cells": {str(n): v for n, v in got.get("cells", {}).items()}, "unlike": sorted(got.get("unlike", ())),
                       "poppler": got["poppler"],
                       "png": sorted(got["png"]), "errors": got["errors"]} for file_id, got in outcome.items()}
 
@@ -312,6 +329,7 @@ def outcome_from_json(data: object) -> dict:
                             "script": {int(n): v for n, v in got.get("script", {}).items()},
                             "script_gate": {int(n): v for n, v in got.get("script_gate", {}).items()},
                             "again": {int(n): v for n, v in got.get("again", {}).items()},
+                            "cells": {int(n): v for n, v in got.get("cells", {}).items()},
                             "unlike": {int(n) for n in got.get("unlike", ())},
                             "poppler": got["poppler"],
                             "png": {int(n) for n in got["png"]}, "errors": [str(e) for e in got["errors"]]}

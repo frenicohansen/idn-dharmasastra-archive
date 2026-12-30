@@ -24,7 +24,7 @@ from idn_dharmasastra_archive.ocr.run import colab_run as colab
 from idn_dharmasastra_archive.ocr.read import page_facts
 from idn_dharmasastra_archive.ocr.run import records_pass as rp
 from idn_dharmasastra_archive.ocr.judge.ocr_router import load_packaged_router
-from idn_dharmasastra_archive.ocr.read import second_reader
+from idn_dharmasastra_archive.ocr.read import second_reader, table_cells
 from idn_dharmasastra_archive.ocr.record import VLM
 from idn_dharmasastra_archive.ocr.run.state import StateStore
 from idn_dharmasastra_archive.ocr.structure.tables import attach_tables
@@ -38,6 +38,10 @@ QUALITY = {"route": "accept_native", "reasons": [], "metrics": {}}
 HARD = {"route": "escalate_hard_page", "reasons": ["table_candidate"], "metrics": {}}
 PNG = pagejobs.PNG + b"fake image"
 RULED = {"status": "needs_review", "dpi": 300, "tables": [{"box": [0, 0, 9, 9], "cells": []}]}
+CELLS = {"dpi": 300, "models": {name: model["sha256"] for name, model in table_cells.MODELS.items()},
+         "tables": [{"box": [0, 0, 100, 100], "agreement": ["structure"], "rows": 2, "columns": 2, "cells": [
+             {"row": r, "column": c, "rowspan": 1, "colspan": 1, "box": [c * 50, r * 50, c * 50 + 50, r * 50 + 50],
+              "text": text} for (r, c), text in {(0, 0): "No", (0, 1): "Uraian", (1, 0): "1", (1, 1): "Retribusi"}.items()]}]}
 
 
 def reading(text, label="Text"):
@@ -101,7 +105,7 @@ def second(lines, text=lambda line: line["text"]):
 
 def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=lambda line: line["text"],
                 during_second=lambda number: None, second_fail=(), turned=None, mixed_text=lambda text: text,
-                mixed_second_text=lambda text: text, guided_edits=None, unlike=()):
+                mixed_second_text=lambda text: text, guided_edits=None, unlike=(), cells_abstain=(), cells_fail=()):
     """Stand in for the reader: a plausible result for every job the spec asks for. A stored page in ``unlike`` is not
     the reading Indra makes now; otherwise the guided job finds ``guided_edits[number]`` (none by default)."""
     spec = json.loads(Path(spec_file).read_text())
@@ -147,6 +151,12 @@ def fake_reader(spec_file, *, fail=(), abstain=(), image_body=(), second_text=la
                     got["ruled"][number] = None if number in abstain else RULED
                 elif number in got["indra"] and number == 4:
                     got["ruled"][number] = RULED
+                if job.get("cells"):
+                    if number in cells_fail:
+                        got["errors"].append(f"{file_id} page {number}: table cells failed: boom")
+                    else:
+                        got["cells"][number] = None if number in cells_abstain else {
+                            **CELLS, "models": {n: m["sha256"] for n, m in table_cells.MODELS.items()}}
                 if job["gpu"]:
                     (out / "pages" / f"{file_id}_p{number}.png").write_bytes(PNG + (b" turned" if number in (turned or {}) else b""))
                     got["png"].add(number)
@@ -352,6 +362,25 @@ class OutcomeTests(unittest.TestCase):
                 self.assertIn("urusen", candidates["indra_tiny_lm"]["lines"][1]["text"])
                 self.assertIn("urusen", candidates["indra_tiny_lm"]["markdown"])
                 self.assertEqual(candidates["indra_tiny_lm"]["edits"], [edit])
+
+    def test_table_cells_come_only_for_planned_pages_and_only_by_the_pinned_models(self):
+        work = {"f": {**self.work()["f"], "cells": [2]}}
+        pagejobs.check_outcome(work, self.outcome(cells={2: CELLS}))
+        pagejobs.check_outcome(work, self.outcome(cells={2: None}))   # looked, nothing found
+        for bad in ({9: CELLS}, {2: {**CELLS, "models": {}}}, {2: {"tables": []}}, {2: {**CELLS, "tables": [{"cells": []}]}},
+                    {2: {**CELLS, "tables": [{"cells": [{"row": 0, "column": 0, "rowspan": 0, "colspan": 1, "text": "x"}]}]}}):
+            with self.assertRaises(ValueError, msg=bad):
+                pagejobs.check_outcome(work, self.outcome(cells=bad))
+        with self.assertRaises(ValueError):
+            pagejobs.check_outcome(self.work(), self.outcome(cells={2: CELLS}))   # nothing was planned
+        outcome = self.outcome(cells={2: CELLS, 3: None})
+        self.assertEqual(pagejobs.outcome_from_json(json.loads(json.dumps(pagejobs.outcome_to_json(outcome)))), outcome)
+        old = pagejobs.outcome_to_json(self.outcome())
+        for got in old.values():
+            del got["cells"]   # the result of a session that has no table job
+        self.assertEqual(pagejobs.outcome_from_json(old)["f"]["cells"], {})
+        self.assertEqual(pagejobs.remaining({"f": {**self.work()["f"], "cells": [2, 3]}},
+                                            self.outcome(cells={2: None}))["f"]["cells"], [3])
 
     def test_the_json_form_round_trips(self):
         outcome = self.outcome(errors=["x"], orientation={1: {"rotation": 90, "skew": None, "vertical": None,
@@ -583,6 +612,79 @@ class RunTests(Setup):
         self.assertEqual(batch[2][0].size, 1000 + rp.GPU_PAGE_BYTES)
 
 
+class AutomaticTableTests(Setup):
+    """The pass that reads the automatic tables (``--table-models``): what it plans, keeps and notes."""
+
+    def setUp(self):
+        super().setUp()
+        self.models = self.base / "table-models"
+        self.record = make_record(1, [native(1), scanned(2), scanned(3, TABLE, "Table"), scanned(4, TABLE, "Table"),
+                                      scanned(5, TABLE, "Table", queued=True), scanned(6, TABLE, "Table")])
+        self.record["files"][0]["pages"][5]["status"] = "failed"
+        self.record["files"][0]["pages"][5]["selected_engine"] = None
+        self.write("pp", self.record)
+
+    def plan(self, record=None, cells=True):
+        return conversion.plan_record(record or self.record, set(), set(), cells=cells)["pp_1_2001"]["cells"]
+
+    def test_only_scanned_pages_with_a_table_block_are_planned_and_only_when_the_models_are_given(self):
+        self.assertEqual(self.plan(), [3, 4, 5])
+        self.assertEqual(self.plan(cells=False), [])
+        pages = self.record["files"][0]["pages"]
+        pages[3]["candidates"][table_cells.ENGINE] = CELLS               # a table was found
+        pages[4][table_cells.NOTE] = {table_cells.ENGINE: 0}             # looked, found none
+        pages[2]["candidates"]["indra_tiny"]["blocks"][0].pop("bbox")    # a Table block without a box
+        self.assertEqual(self.plan(), [])
+        pages[4][table_cells.NOTE] = {"another_rule": 0}                 # looked by another rule: look again
+        self.assertEqual(self.plan(), [5])
+
+    def test_a_table_is_kept_beside_the_reading_and_the_text_of_the_page_does_not_change(self):
+        before = copy.deepcopy(self.record["files"][0]["pages"])
+        self.go(self.runner(table_models=self.models))
+        pages = self.read("pp", 1)["files"][0]["pages"]
+        for page, old in zip(pages, before):
+            self.assertEqual({key: page[key] for key in ("markdown", "lines", "blocks", "selected_engine", "status", "tier",
+                                                         "quality", "source_url")},
+                             {key: old[key] for key in ("markdown", "lines", "blocks", "selected_engine", "status", "tier",
+                                                        "quality", "source_url")})
+            for engine, reading in old["candidates"].items():
+                self.assertEqual(page["candidates"][engine], reading)
+        for number in (3, 4, 5):
+            self.assertEqual(pages[number - 1]["candidates"][table_cells.ENGINE], CELLS)
+            self.assertEqual(pages[number - 1][table_cells.NOTE], {table_cells.ENGINE: 1})
+        for number in (1, 2, 6):
+            self.assertNotIn(table_cells.ENGINE, pages[number - 1]["candidates"])
+            self.assertNotIn(table_cells.NOTE, pages[number - 1])
+
+    def test_a_page_with_no_table_is_noted_and_a_rerun_looks_at_nothing_and_fetches_nothing(self):
+        self.reader = lambda spec: fake_reader(spec, cells_abstain={4})
+        self.go(self.runner(table_models=self.models))
+        pages = self.read("pp", 1)["files"][0]["pages"]
+        self.assertNotIn(table_cells.ENGINE, pages[3]["candidates"])
+        self.assertEqual(pages[3][table_cells.NOTE], {table_cells.ENGINE: 0})   # looked and found none, not "not looked at"
+        self.fetches.clear()
+        self.assertEqual(self.go(self.runner(table_models=self.models)), [])
+        self.assertEqual(self.fetches, [])
+
+    def test_a_failure_leaves_every_other_result_of_the_page_and_the_page_waits_for_the_next_pass(self):
+        self.reader = lambda spec: fake_reader(spec, cells_fail={3})
+        run = self.runner(table_models=self.models)
+        self.go(run)
+        pages = self.read("pp", 1)["files"][0]["pages"]
+        self.assertIn(conversion.RULED, pages[2]["candidates"])      # the other table reader's result is kept
+        self.assertIn(page_facts.KEY, pages[2])
+        self.assertNotIn(table_cells.ENGINE, pages[2]["candidates"])
+        self.assertNotIn(table_cells.NOTE, pages[2])                 # not looked at: the next plan lists it again
+        self.assertEqual(self.plan(self.read("pp", 1)), [3])
+        self.assertEqual(pages[3]["candidates"][table_cells.ENGINE], CELLS)
+        self.assertIn(1, run.works)
+
+    def test_nothing_is_read_without_the_models(self):
+        self.go(self.runner())
+        pages = self.read("pp", 1)["files"][0]["pages"]
+        self.assertFalse(any(table_cells.ENGINE in page["candidates"] or table_cells.NOTE in page for page in pages))
+
+
 class LaneTests(Setup):
     class FakePassColab(FakeColab):
         def run(self, name, command):
@@ -596,6 +698,9 @@ class LaneTests(Setup):
             if model.is_file():
                 (remote / "r/models").mkdir(exist_ok=True)
                 shutil.copy(model, remote / "r/models" / model.name)
+            tables = self.base / "table-models"   # the table models travel in the code bundle too
+            if tables.is_dir():
+                shutil.copytree(tables, remote / "r/models/tables", dirs_exist_ok=True)
             code = rp.remote(remote / "r/unit.json", remote / "result.tgz", remote / "scratch")
             if self.garble:
                 (remote / "result.tgz").write_bytes(self.garble)
@@ -1205,6 +1310,37 @@ class CommandTests(Setup):
             self.assertEqual(self.run_main("--no-second-reading", "--lanes", 1), 0)
         self.assertEqual(bundles, [{f"models/{second_reader.MODEL_NAME}": MODEL}, {}])
         self.assertIn("second_reading", self.read("pp", 1)["files"][0]["pages"][2])
+
+    def test_the_table_models_are_checked_before_anything_is_planned_and_go_to_the_lane_when_used(self):
+        self.write("pp", make_record(1, [native(1), stale(2), scanned(3, TABLE, "Table")]))
+        folder = self.base / "table-models"
+        folder.mkdir()
+        files = {model["file"]: f"model {name}".encode() for name, model in table_cells.MODELS.items()}
+        for name, data in files.items():
+            (folder / name).write_bytes(data)
+        pinned = {name: {**model, "sha256": hashlib.sha256(files[model["file"]]).hexdigest()}
+                  for name, model in table_cells.MODELS.items()}
+        before = (self.scan / "pp/regulations/1.json").read_bytes()
+        with self.assertRaises(SystemExit) as stop:   # the files are not the pinned ones
+            self.run_main("--second-model", self.model, "--table-models", folder, "--plan")
+        self.assertEqual(stop.exception.code, rp.EXIT_MODEL)
+        with self.assertRaises(SystemExit) as stop:   # the second reader is part of the rule
+            self.run_main("--no-second-reading", "--table-models", folder, "--plan")
+        self.assertEqual(stop.exception.code, 2)
+        self.assertEqual((self.scan / "pp/regulations/1.json").read_bytes(), before)
+        bundles = []
+        real = colab.build_code_bundle
+
+        def spy(repo, target, extra=None):
+            real(repo, target, extra)
+            with tarfile.open(target) as tar:
+                bundles.append(sorted(name for name in tar.getnames() if name.startswith("models/")))
+        with patch.dict(table_cells.MODELS, pinned), patch.object(colab, "build_code_bundle", spy):
+            self.assertEqual(self.run_main("--second-model", self.model, "--table-models", folder, "--lanes", 1), 0)
+        self.assertEqual(bundles, [sorted([f"models/{second_reader.MODEL_NAME}",
+                                           *(f"models/tables/{name}" for name in files)])])
+        page = self.read("pp", 1)["files"][0]["pages"][2]
+        self.assertEqual(page[table_cells.NOTE], {table_cells.ENGINE: 1})   # the lane's reader had the models too
 
     def test_a_regulation_too_big_for_a_lane_is_left_for_a_local_run(self):
         (self.repo / "data/mapping/pp/2001").mkdir(parents=True)

@@ -44,6 +44,10 @@ In born-digital PDFs (`reader: "text_layer"`), tables are preserved as space-ali
 
 Cell extraction for digital PDFs was tested in an unseen evaluation of 108 real table pages across 51 laws using raster ruling geometry, `pdfplumber` PDF vectors, Table Transformer (`tatr`), and Docling `TableFormerV2`. No method reached the 95% exact-table bar: semi-ruled tables (multiple aligned rows inside one drawn box) caused correlated failures across geometry and vector methods (~80% exact), standalone neural models scored 13%–14% exact on Indonesian legal layouts, and requiring neural agreement reached 93.8% (15/16) on only 14.8% of tables. Digital tables therefore remain aligned text until a reliable method clears the bar.
 
+### Automatic tables find about half of the real tables
+
+`automatic_tables[]` (see the [README](README.md#automatic_tables)) holds cells for scanned tables that three methods agree on. It is an extra beside the text, not a fix of `tables[]`. On unseen scanned pages it found about half of the real tables: on 72 unseen pages with 47 real tables it published 23 (national 12 of 15, ministry 9 of 18, regional 2 of 14), so for regional laws about 1 table in 7. Most scanned regional pages that Indra labels `Table` are not tables (price lists, organisation charts, prose, stamp and routing slips), and the real regional tables are long money lists without ruled lines, where the three methods disagree on the number of rows; the table is then left out. Digital PDFs get none: their tables stay aligned text. Of the tables that are published, 35 of 38 had the right rows and columns (92.1%). Three kinds of error were seen: a row of dots left empty, a word printed sideways split over cells, and a letter one cell to the left. A page without an automatic table does not mean the page has no table. The tables are not linked across pages and have no header cells.
+
 ### Scanned tables can still misalign
 
 Scanned tables (`indra_tiny`, `lightonocr_2_1b`) keep HTML-parsed cells in `tables[]` and Markdown pipe tables in `text`. Known limits:

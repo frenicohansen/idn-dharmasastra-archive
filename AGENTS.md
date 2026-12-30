@@ -14,6 +14,7 @@ Verify with `uv run python -m unittest discover -s tests`. Keep downloaded PDFs,
 - Tier 3 runs on a Colab T4 with the pinned LightOnOCR-2-1B on vLLM in `float32`, because `float16` decodes every token to `!`. Upload the runner, pass `colab exec --timeout 900` and repeat until it prints DONE. Stop only the session you named with `colab stop -s NAME`.
 - The 12 pages in `docs/examples/unseen-full-page-eval.json` stay out of router tuning and training, by both `file_id` and `bpk_id`.
 - `records-pass` is the one step that rereads PDFs of finished records (page facts, Indra for `needs_ocr_pages` and image-body pages, ruled tables, GPU renders). It only adds readings and facts. Check `records-pass --plan` before a run; failures need `--retry`.
+- `candidates.indra_tiny_table_agree_v2` (automatic tables, `read/table_cells.py`, `--table-models`) is read only by `publish/dataset.py`, which lists it as `automatic_tables`. No selection, router, guard, view, merge or evidence may read it: the text must stay the same with and without it. `tests/test_table_cells.py` checks that.
 - Stage explicit paths when committing, so scratch files stay out of the commit.
 
 ## Where to read next
