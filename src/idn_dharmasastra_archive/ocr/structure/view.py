@@ -95,17 +95,15 @@ def set_view(file_id: str, page: dict, engine: str | None = None, *, candidate: 
                       for number, block in enumerate(page["blocks"], 1)]
 
 
-def annotate(file: dict, *, shown: Callable[[dict], str] | None = None,
-             reading: Callable[[dict], tuple[str | None, dict | None]] | None = None) -> list[dict]:
-    """Rebuild the reading views from the candidates and return the table links; neither is stored in a record.
+def annotate(file: dict, *, reading: Callable[[dict], tuple[str | None, dict | None]] | None = None) -> list[dict]:
+    """Rebuild the stored reading views from the candidates and return the computed table links.
 
-    ``shown`` names the engine whose reading a page shows; ``reading`` yields ``(engine, candidate)`` when the
-    view is composed from multiple stored candidates; without either, the page's selected engine is used.
+    ``reading`` yields ``(engine, candidate)`` for a publication view. By default the view uses the page's selected engine.
     """
     for page in file["pages"]:
         if reading is not None:
             engine, candidate = reading(page)
             set_view(file["id"], page, engine, candidate=candidate)
         else:
-            set_view(file["id"], page, shown(page) if shown else None)
+            set_view(file["id"], page)
     return attach_tables(file["pages"])
