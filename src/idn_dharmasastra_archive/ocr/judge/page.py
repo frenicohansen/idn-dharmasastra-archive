@@ -10,7 +10,7 @@ from ..read import office
 from ..read.indra_worker import GUIDED_ENGINE
 from ..read.page_facts import DPI as RULES_DPI, GRID, KEY, MARGIN
 from ..record import INDRA, MIXED, POPPLER, VLM, year_of
-from . import faded
+from . import faded, office as office_judge
 from .digital_text import (active_script_reading, apply_script_verdict, cross_source_quality, script_doubts,
                            update_saved_script_gate)
 from .native import RASTER_THRESHOLD, native_quality
@@ -299,7 +299,9 @@ def page_doubts(page: dict, *, picture: bool, scripts: list[str], skipped: list[
             why.append(name)
     if unreadable:
         why.append("unreadable_number")
-    if page["status"] in ("needs_review", "tier3_queued") and not sound_scan(page):
+    if office_judge.office_page(page):
+        why.extend(office_judge.doubts(page))
+    elif page["status"] in ("needs_review", "tier3_queued") and not sound_scan(page):
         why.append("reader_check")
     if page["status"] == "auto_accepted" and stamped(page):
         why.append("ink_outside_the_text")

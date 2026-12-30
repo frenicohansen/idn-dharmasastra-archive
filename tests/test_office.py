@@ -11,6 +11,7 @@ from unittest.mock import patch
 import zipfile
 
 from idn_dharmasastra_archive.ocr.convert import convert_file, convert_group, summarize
+from idn_dharmasastra_archive.ocr.judge import office as office_judge
 from idn_dharmasastra_archive.ocr.judge.page import reroute_file
 from idn_dharmasastra_archive.ocr.structure.view import annotate, set_view
 from idn_dharmasastra_archive.ocr import convert as conversion
@@ -75,7 +76,7 @@ class OfficeTests(unittest.TestCase):
         self.assertIsNone(file["page_count"])
         self.assertIsNone(page["source_page"])
         self.assertEqual(page["status"], "needs_review")
-        self.assertEqual(page["quality"]["reasons"], ["embedded_office_visual"])
+        self.assertEqual(page["quality"]["reasons"], ["office_picture_may_contain_unread_text"])
         self.assertEqual([block["text"] for block in page["blocks"][:5]],
                          ["Pasal 1", "(3) Hak warga", "a. Daftar", "Ketentuan:", "(4) Surat lama"])
         self.assertEqual(reroute_file(file, load_packaged_router()), {})
@@ -84,18 +85,25 @@ class OfficeTests(unittest.TestCase):
         record = {**conversion_header(42, "indra-ocr 1.3.1"), "files": [file]}
         summarize(record)
         write_record(self.root / "regulations" / "42.json", record)
-        regulation, _ = dataset.build({**record, "files": [{**file, "bpk_filename": "n.rtf", "bpk_detail_url": "d"}]}, None)
+        regulation, evidence = dataset.build({**record, "files": [{**file, "bpk_filename": "n.rtf", "bpk_detail_url": "d"}]}, None)
+        self.assertIsNone(regulation["pages"][0]["source_page"])
+        self.assertIsNone(evidence[0]["source_page"])
+        self.assertEqual([doubt["reason"] for doubt in evidence[0]["doubts"]],
+                         ["clause_number_skipped", "office_picture_may_contain_unread_text"])
+        self.assertEqual(evidence[0]["office_visuals"], [
+            {"kind": "image", "width_mm": None, "height_mm": None, "may_contain_unread_text": True}])
         self.assertEqual(["file", "pasal", "ayat", "huruf", "ayat"], [node["type"] for node in regulation["structure"]])
         (self.root / "dataset" / "regulations").mkdir(parents=True)
         (self.root / "dataset" / "regulations" / "pp.jsonl.gz").write_bytes(dataset.packed([regulation]))
         target = self.root / "export"
-        export.export(self.root / "dataset", target)
+        self.assertEqual(export.export(self.root / "dataset", target)["unresolved"], [])
         with gzip.open(target / "records.jsonl.gz", "rt") as stream:
             entries = [json.loads(line) for line in stream]
         self.assertEqual({row["kind"] for row in entries}, {"clause", "table_row"})
         self.assertEqual(next(row["fields"] for row in entries if row["kind"] == "table_row"),
                          [{"label": "Jenis", "value": "Pasar"}, {"label": "Tarif", "value": "Rp 500"}])
         self.assertTrue(all(source["url"] == entry["archive_url"] for row in entries for source in row["sources"]))
+        self.assertTrue(all(source["page"] is None for row in entries for source in row["sources"]))
         index = target / "search.sqlite"
         search.build(target / "records.jsonl.gz", index)
         with sqlite3.connect(index) as db:
@@ -125,7 +133,7 @@ class OfficeTests(unittest.TestCase):
            <table:table-row><table:table-cell><text:p>Keterangan</text:p></table:table-cell></table:table-row>
           </table:table>
         """, kind="spreadsheet")
-        blocks, flags, _ = read_flat_odf(raw, spreadsheet=True)
+        blocks, flags, _, _ = read_flat_odf(raw, spreadsheet=True)
         self.assertEqual(flags, set())
         self.assertEqual([blocks[0]["text"], blocks[2]["text"]], ["Tarif", "Lainnya"])
         table = blocks[1]["table"]
@@ -140,31 +148,52 @@ class OfficeTests(unittest.TestCase):
         </text:p>"""
         style = """<style:style style:name="Hidden" style:family="text">
             <style:text-properties text:display="none"/></style:style>"""
-        blocks, _, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        blocks, _, _, _ = read_flat_odf(odf(body, style), spreadsheet=False)
         self.assertEqual([block["text"] for block in blocks], ["Pasal 1", "Cap"])
         sheet = """<table:table table:name="Bagan"><table:shapes><draw:g>
             <draw:custom-shape><text:p>Sekretariat</text:p></draw:custom-shape>
         </draw:g></table:shapes></table:table>"""
-        blocks, reasons, _ = read_flat_odf(odf(sheet, kind="spreadsheet"), spreadsheet=True)
+        blocks, reasons, _, visuals = read_flat_odf(odf(sheet, kind="spreadsheet"), spreadsheet=True)
         self.assertEqual([block["text"] for block in blocks], ["Bagan", "Sekretariat"])
-        self.assertEqual(reasons, {"embedded_office_visual"})
+        self.assertEqual(reasons, set())
+        self.assertEqual(visuals, [{"kind": "drawing", "width_mm": None, "height_mm": None}])
+
+    def test_picture_representations_share_a_placement_and_small_image_is_decorative(self):
+        body = """<text:p>Pasal 1</text:p>
+            <text:p><draw:frame svg:width="2cm" svg:height=".75in">
+                <draw:image/><draw:image/>
+            </draw:frame></text:p>"""
+        entry = self.make_rtf()
+        with patch.object(office, "convert", return_value=odf(body)):
+            file = convert_file(entry, 1976, self.args, model=load_packaged_router())
+        regulation, evidence = dataset.build({"bpk_id": 42, "files": [file]}, None)
+        self.assertEqual(file["pages"][0]["status"], "auto_accepted")
+        self.assertEqual(regulation["pages"][0]["quality"], "no_problem_found")
+        self.assertEqual(evidence[0]["office_visuals"], [
+            {"kind": "image", "width_mm": 20, "height_mm": 19.05, "may_contain_unread_text": False}])
 
     def test_nested_tables_keep_the_parent_text_order_and_child_cells(self):
         body = """<table:table><table:table-row><table:table-cell>
             <text:p>Sebelum</text:p>
             <table:table><table:table-row>
-                <table:table-cell><text:p>Jenis</text:p></table:table-cell>
+                <table:table-cell><text:p>Jenis Unik</text:p></table:table-cell>
                 <table:table-cell><text:p>Tarif</text:p></table:table-cell>
             </table:table-row></table:table>
             <text:p>Sesudah</text:p>
         </table:table-cell></table:table-row></table:table>"""
-        blocks, _, _ = read_flat_odf(odf(body), spreadsheet=False)
-        self.assertEqual(blocks[0]["text"], "Sebelum\nJenis | Tarif\nSesudah")
-        self.assertEqual(export.table_grid({**blocks[1]["table"], "columns": 2}), [["Jenis", "Tarif"]])
+        blocks, _, _, _ = read_flat_odf(odf(body), spreadsheet=False)
+        self.assertEqual(blocks[0]["text"], "Sebelum\nJenis Unik | Tarif\nSesudah")
+        self.assertEqual(export.table_grid({**blocks[1]["table"], "columns": 2}), [["Jenis Unik", "Tarif"]])
         entry = self.make_rtf()
         with patch.object(office, "convert", return_value=odf(body)):
-            page = office.read_document(self.root / f"{entry['id']}.rtf", entry)
+            file = convert_file(entry, 1976, self.args, model=load_packaged_router())
+        page = file["pages"][0]
         self.assertEqual(page["candidates"]["libreoffice"]["text"], blocks[0]["text"])
+        regulation, _ = dataset.build({"bpk_id": 42, "files": [file]}, None)
+        self.assertEqual(regulation["text"].count("Jenis Unik"), 1)
+        self.assertEqual([table.get("nested", False) for table in regulation["tables"]], [False, True])
+        self.assertEqual(regulation["tables"][0]["rows"][0][0]["text"], "Sebelum\nSesudah")
+        self.assertEqual(sum(row["search_text"].count("jenis unik") for row in export.regulation_chunks(regulation)), 1)
 
     def test_writer_master_page_text_stays_in_the_candidate_outside_the_body(self):
         body = odf("<text:p>Pasal 1</text:p>").replace(b"<office:body>", b"""
@@ -190,7 +219,7 @@ class OfficeTests(unittest.TestCase):
             <table:table-source table:table-name="Lain"/>
             <table:table-row><table:table-cell><text:p>Isi lain</text:p></table:table-cell></table:table-row>
         </table:table>"""
-        blocks, flags, _ = read_flat_odf(odf(body, kind="spreadsheet"), spreadsheet=True)
+        blocks, flags, _, _ = read_flat_odf(odf(body, kind="spreadsheet"), spreadsheet=True)
         self.assertEqual([block["text"] for block in blocks], ["Lembar", "Isi"])
         self.assertEqual(flags, {"office_external_content_omitted"})
 
@@ -204,7 +233,7 @@ class OfficeTests(unittest.TestCase):
             <text:list-level-style-number text:level="1" text:start-value="0"
                 style:num-format="1" style:num-suffix="."/>
         </text:list-style>"""
-        blocks, flags, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        blocks, flags, _, _ = read_flat_odf(odf(body, style), spreadsheet=False)
         self.assertEqual([block["text"] for block in blocks], ["0. Awal", "1. Kedua", "0. Ulang"])
         self.assertFalse(flags)
 
@@ -222,7 +251,7 @@ class OfficeTests(unittest.TestCase):
         style = NUMBERING.replace('style:name="Law"', 'style:name="L"').replace("</text:list-style>", """
             <text:list-level-style-number text:level="3" style:num-format="1" style:num-suffix="."/>
         </text:list-style>""")
-        blocks, flags, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        blocks, flags, _, _ = read_flat_odf(odf(body, style), spreadsheet=False)
         self.assertEqual([block["text"] for block in blocks],
                          ["(1) Awal", "1. Dalam", "b. Kedua", "c. Ketiga", "(2) Lanjut"])
         self.assertFalse(flags)
@@ -242,7 +271,7 @@ class OfficeTests(unittest.TestCase):
         style = NUMBERING.replace("</text:list-style>", """
             <text:list-level-style-number text:level="3" style:num-format="1" style:num-suffix="."/>
         </text:list-style>""")
-        blocks, flags, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        blocks, flags, _, _ = read_flat_odf(odf(body, style), spreadsheet=False)
         self.assertEqual([block["text"] for block in blocks], ["1. Awal", "2. Lanjut", "b. Kedua"])
         self.assertFalse(flags)
 
@@ -270,6 +299,21 @@ class OfficeTests(unittest.TestCase):
                              b'</r:Relationships>')
         self.assertEqual(office.validate_source(source, "docx"),
                          {"embedded_office_visual", "office_external_content_omitted"})
+        entry = {"format": "docx", "archive_url": "https://archive.org/download/item/pp_18_1976.docx"}
+        with patch.object(office, "convert", return_value=odf("<text:p>Pasal 1</text:p>")):
+            page = office.read_document(source, entry)
+        self.assertEqual(page["office_visuals"], [{"kind": "unknown", "width_mm": None, "height_mm": None}])
+        self.assertEqual(office_judge.doubts(page),
+                         ["office_external_content_omitted", "office_picture_may_contain_unread_text"])
+
+    def test_unread_office_file_does_not_get_a_printed_page_number(self):
+        entry = self.make_rtf()
+        with patch.object(office, "convert", return_value=odf("")):
+            file = convert_file(entry, 1976, self.args, model=load_packaged_router())
+        regulation, evidence = dataset.build({"bpk_id": 42, "files": [file]}, None)
+        self.assertIn("[Dokumen tidak terbaca]", regulation["text"])
+        self.assertEqual(evidence[0]["quality"], "unread")
+        self.assertEqual([doubt["reason"] for doubt in evidence[0]["doubts"]], ["office_no_extractable_text"])
 
     def odt(self, content=WRITER, doctype=b""):
         """An ODT package whose styles.xml and content.xml hold the two halves of a flat document."""
@@ -296,6 +340,7 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(list(page["candidates"]), ["onlyoffice_x2t"])
         self.assertEqual(page["quality"]["fallback_from"], "libreoffice")
         self.assertEqual(page["quality"]["fallback_reason"], "LibreOffice conversion timed out after 90 s")
+        self.assertIn("office_converter_fallback", office_judge.doubts(page))
         self.assertIn("Pasal 1", page["candidates"]["onlyoffice_x2t"]["text"])
         view = dict(page)
         set_view("pp_18_1976", view)
@@ -330,7 +375,7 @@ class OfficeTests(unittest.TestCase):
             office.read_document(source, {"format": "rtf", "archive_url": "https://archive.org/download/item/x.rtf"})
 
     def test_flat_odf_joins_styles_and_content_and_refuses_a_dtd(self):
-        blocks, _, _ = read_flat_odf(office.flat_odf(self.odt()), False)
+        blocks, _, _, _ = read_flat_odf(office.flat_odf(self.odt()), False)
         self.assertEqual(blocks[0]["text"], "Pasal 1")
         with self.assertRaisesRegex(ValueError, "DTD"):
             office.flat_odf(self.odt(doctype=b"<!DOCTYPE d [<!ENTITY x SYSTEM 'file:///secret'>]>"))
@@ -347,7 +392,7 @@ class OfficeTests(unittest.TestCase):
             archive.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
             archive.writestr("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
             archive.writestr("word/document.xml", '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Pasal 1 Tarif Rp 500</w:t></w:r></w:p></w:body></w:document>')
-        blocks, _, _ = read_flat_odf(office.convert_x2t(source, "docx"), False)
+        blocks, _, _, _ = read_flat_odf(office.convert_x2t(source, "docx"), False)
         self.assertIn("Pasal 1 Tarif Rp 500", [block["text"] for block in blocks])
 
     def test_resume_upgrades_office_and_preserves_a_finished_pdf(self):
@@ -385,4 +430,5 @@ class OfficeTests(unittest.TestCase):
         path = self.root / "pp_18_1976.rtf"
         path.write_bytes(b"{\\rtf1 Test}")
         return {"id": path.stem, "format": "rtf", "bpk_id": 42, "sha256": file_hash(path),
+                "bpk_filename": path.name, "bpk_detail_url": "https://peraturan.bpk.go.id/Details/42",
                 "archive_url": "https://archive.org/download/item/pp_18_1976.rtf"}

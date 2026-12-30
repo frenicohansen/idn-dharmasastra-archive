@@ -316,6 +316,7 @@ Notes on `structure`:
 | `columns` | `integer \| null` | Number of columns, or `null` for digital-PDF aligned layout blocks | `null` (or `10`) |
 | `continues` | `string \| null` | `id` of the previous page's table when a scanned table continues across pages, else `null` | `null` |
 | `rows` | `array \| null` | Array of rows (each row is an array of `{text, column, colspan, rowspan, header}` cells), or `null` for digital-PDF aligned layout blocks kept inside fenced code blocks (` ``` `) in `text` | `null` (or `[[{"text": "118°BT", "column": 0, "colspan": 1, "rowspan": 1, "header": true}, ...]]`) |
+| `nested` | `true` (optional) | The grid came from a table inside an Office table cell. The grid appears once in `text` and is indexed there | `true` |
 
 #### `automatic_tables[]`
 
@@ -357,7 +358,9 @@ The three tables that were wrong show the kinds of error to expect:
 | Field | Type | Meaning | Example |
 | --- | --- | --- | --- |
 | `file` | `string` | File identifier | `"uu_48_2007"` |
-| `page` | `integer` | 1-based page number (`1` for Office documents) | `1` |
+| `page` | `integer` | 1-based PDF page number or the sequence entry `1` for an Office file | `1` |
+| `source_page` | `null` (Office only) | The original Office file has no source page number for this reading | `null` |
+| `office_visuals` | `array[object]` (Office only) | Observed picture placements | `[{"kind": "image", "width_mm": 25.4, "height_mm": 25.4, "may_contain_unread_text": false}]` |
 | `start` | `integer \| null` | Inclusive character offset of this page in `text`, or `null` if all text on the page was stripped as furniture | `0` |
 | `end` | `integer \| null` | Exclusive character offset in `text`, or `null` when `start` is `null` | `1339` |
 | `reader` | `string \| null` | Engine that produced the published text (see reader table below) | `"text_layer"` |
@@ -378,7 +381,9 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `id` | `string` | Page identifier `<file>:p<page>` | `"pp_26_2019:p4"` |
 | `regulation` | `string` | Parent regulation `id` | `"pp_26_2019"` |
 | `file` | `string` | File identifier | `"pp_26_2019"` |
-| `page` | `integer` | 1-based page number | `4` |
+| `page` | `integer` | 1-based PDF page number or the sequence entry `1` for an Office file | `4` |
+| `source_page` | `null` (Office only) | The original Office file has no source page number for this reading | `null` |
+| `office_visuals` | `array[object]` (Office only) | Same picture placements as in the regulation's page summary | `[]` |
 | `url` | `string` | Direct `archive.org` link | `"https://archive.org/download/peraturan-indonesia-pp-2019/pp_26_2019.pdf#page=4"` |
 | `reader` | `string \| null` | Engine shown in `text` (see table below) | `"indra_tiny_lm"` |
 | `picture` | `string \| null` | `"likely"` or `null` | `null` |
@@ -394,6 +399,8 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `removed` | `array` | Page furniture lines left out of `text`: `{text, why}` | `[{"text": "- 4 -", "why": "page_number"}]` |
 | `line_end_hyphens` | `array` | Line-break hyphen decisions: `{printed, kept_hyphen, evidence}` (`evidence`: `same_word_twice`, `document`, or `character_model`) | `[{"printed": "Undang-|undang", "kept_hyphen": true, "evidence": "same_word_twice"}]` |
 | `left_out` | `string` (optional) | Present only as `"belongs_to_another_law"` for pages of files excluded into `files_of_other_laws` | `"belongs_to_another_law"` |
+
+Each Office visual gives its kind (`image`, `drawing`, `object`, or `unknown`) and its placed width and height in millimetres. A null dimension means the converter supplied no usable measurement. One frame with multiple renderings is one placement. An image passes the geometry check if its longest side is at most 46 mm and at most 1.5 times its shortest side. `may_contain_unread_text` marks larger or more elongated images, unmeasured placements, drawings, and embedded objects. The array can contain pictures even when the reading has no doubts. Search citations use `page: null` for Office sources and link to the original file.
 
 #### `reader` values
 
@@ -431,6 +438,12 @@ Gzipped JSON Lines (`schema.json#/$defs/page`). One line is one page's full audi
 | `clause_number_skipped` | A list item or `ayat` number jumped or repeated (including `l.` misread as `1.` where no `m.` follows) |
 | `unreadable_number` | A digit sequence contains `?` or a garbled symbol (`©`, `®`) |
 | `reader_check` | Router or VLM guard marked the page for review or queued it for Tier 3 |
+| `office_picture_may_contain_unread_text` | At least one Office visual may contain text the converter did not read |
+| `office_numbering_unresolved` | The converter output did not supply enough information to reconstruct a list or outline number |
+| `office_external_content_omitted` | Linked Office content or a cached sheet from another workbook was left out |
+| `office_converter_fallback` | LibreOffice failed and OnlyOffice supplied the reading |
+| `office_display_value_unavailable` | A spreadsheet cell supplied a raw value without the displayed formatting |
+| `office_no_extractable_text` | The Office converter supplied no text |
 | `ink_outside_the_text` | Accepted scan has heavy ink outside text boxes below the letterhead (often a rubber stamp over names) |
 | `two_readers_disagree_on_a_number` | Indra and PP-OCRv5 read different numbers on at least one line (both stored in `second_reading.disagreements`) |
 | `mixed_reader_disputes_digits` | Pre-1986 mixed reader read different digits from stock Indra (stored in `disputed_digits`) |

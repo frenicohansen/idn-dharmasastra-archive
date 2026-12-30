@@ -108,5 +108,7 @@ Only the six official Indonesian heading words (`Pasal`, `BAB`, `Bagian`, `Parag
 
 ## 9. Office documents and export quirks
 
-- **Office formats (`.doc`, `.docx`, `.rtf`, `.xls`, `.xlsx`):** Converted offline via sandboxed LibreOffice (with OnlyOffice `x2t` fallback for word-processing files only, never spreadsheets because `x2t` strips number formatting). Office files have no print page numbers (`page: 1`, `url` has no `#page=`). Embedded images, OLE objects, and external links are omitted and mark the file for review.
+- **Office formats (`.doc`, `.docx`, `.rtf`, `.xls`, `.xlsx`):** Converted offline via sandboxed LibreOffice, with OnlyOffice `x2t` fallback for word-processing files. Each file has one reading entry (`page: 1`, `source_page: null`). Its link opens the original file. Office doubts name the problem, including unresolved numbering, omitted linked content, and converter fallback.
+- **Office pictures:** `office_visuals` records observed placements and the geometry check for possible unread text. Small pictures treated as decoration stay listed. The check cannot interpret picture contents. Older readings that recorded a visual without measurements report it as an unknown placement. Any text inside a picture may require reading the original.
+- **Nested Office tables:** The parent cell keeps its surrounding text and the nested grid has its own entry. The nested text appears once in the published body and is searchable in that passage. Older Office readings need to be refreshed to recover the boundary between the parent cell text and its child grid.
 - **Unread pages in search:** `export-laws` emits `unread` pages as `figure` chunks with empty `text`, so full-text queries in `search-laws` do not match them unless a caption is present.

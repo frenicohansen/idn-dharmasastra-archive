@@ -240,19 +240,22 @@ def read_document(path: Path, entry: dict) -> dict:
         except (ValueError, subprocess.SubprocessError) as second:
             raise ValueError(f"{failure}; OnlyOffice fallback: {second}") from second
         engine, quality = FALLBACK_ENGINE, {"fallback_from": ENGINE, "fallback_reason": str(failure)[:300]}
-    blocks, reading_reasons, furniture = read_flat_odf(raw, spreadsheet)
+    blocks, reading_reasons, furniture, visuals = read_flat_odf(raw, spreadsheet)
     reasons.update(reading_reasons)
     text = "\n\n".join(block["text"] for block in blocks
                        if not block.get("nested_table") and block["text"].strip())
     if not text.strip():
         reasons.add("office_no_extractable_text")
-    if "embedded_office_visual" in reasons:
+    if "embedded_office_visual" in reasons and not any(visual["kind"] in {"image", "object"} for visual in visuals):
+        visuals.append({"kind": "unknown", "width_mm": None, "height_mm": None})
+    reasons.discard("embedded_office_visual")
+    if visuals:
         blocks.append({"label": "Picture", "text": ""})
     return {
         # The schema's sequence slot is used by outline and table IDs, not as a source page.
         "page": 1, "source_page": None, "source_url": entry["archive_url"], "tier": 1,
-        "selected_engine": engine, "status": "needs_review" if reasons else "auto_accepted",
-        "quality": {"route": "review_office" if reasons else "accept_native", "reasons": sorted(reasons), **quality},
+        "selected_engine": engine, "office_visuals": visuals,
+        "quality": {"reasons": sorted(reasons), **quality},
         "candidates": {engine: {"text": text, "blocks": blocks,
                                 **({"print_furniture": furniture} if furniture else {})}},
     }

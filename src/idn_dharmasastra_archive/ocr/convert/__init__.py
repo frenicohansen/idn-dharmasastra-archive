@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from ..judge import mixed
+from ..judge import mixed, office as office_judge
 from ..judge.digital_text import apply_script_verdict, cross_source_quality, wants_script_gate
 from ..judge.native import RASTER_THRESHOLD, native_quality
 from ..judge.ocr_router import DualCharLM, Router, load_packaged_router, ocr_furniture, route_ocr
@@ -110,7 +110,9 @@ def convert_file(entry: dict, year: int, args: argparse.Namespace, *,
         if entry["format"] == "pdf":
             route_file(file, path, year, args, model)
         else:
-            file.update(pages=[office.read_document(path, entry)], status="processed")
+            page = office.read_document(path, entry)
+            office_judge.judge(page)
+            file.update(pages=[page], status="processed")
     except FileNotFoundError as exc:
         return {**file, "status": "missing", "error": str(exc)}
     except (OSError, ValueError, subprocess.SubprocessError) as exc:

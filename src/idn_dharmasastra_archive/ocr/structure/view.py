@@ -85,6 +85,12 @@ def set_view(file_id: str, page: dict, engine: str | None = None, *, candidate: 
         for block in page["blocks"]:
             if block["label"] == "Text" and is_heading(block["text"].strip()):
                 block["label"] = "Section-Header"
+            if table := block.get("table"):
+                for row in table["rows"]:
+                    for cell in row:
+                        if "text_without_nested_tables" in cell:
+                            cell["text"] = cell.pop("text_without_nested_tables")
+                block["text"] = "\n".join(" | ".join(cell["text"] for cell in row) for row in table["rows"] if row)
     elif engine == SCRIPT_READER:
         page.update(markdown=candidate["text"], lines=copy.deepcopy(candidate.get("lines", [])),
                     blocks=text_blocks(candidate["text"]))

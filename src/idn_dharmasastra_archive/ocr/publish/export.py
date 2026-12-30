@@ -151,7 +151,8 @@ class Chunker:
             "language": self.language(*span, pages) if span else self.language(0, 0, pages),
             "quality_status": max((page["quality"] for page in pages), key=QUALITY_ORDER.index, default="unread"),
             "reader": readers.pop() if len(readers) == 1 else "mixed" if readers else None,
-            "sources": [{"file_id": page["file"], "sha256": self.sha256[page["file"]], "page": page["page"],
+            "sources": [{"file_id": page["file"], "sha256": self.sha256[page["file"]],
+                         "page": page.get("source_page", page["page"]),
                          "url": page["url"]} for page in pages], **extra})
 
     def text_chunks(self) -> None:
@@ -175,7 +176,7 @@ class Chunker:
         by_page = {(page["file"], page["page"]): page for page in self.regulation["pages"]}
         known: dict[str, tuple[list[str], list[int]]] = {}   # the column labels and pages of each table
         for table in self.regulation["tables"]:
-            if table["rows"] is None:   # a layout kept as printed: its text is in the chunks of the text
+            if table["rows"] is None or table.get("nested"):   # already in the text chunks
                 continue
             labels, header = column_labels(table)
             pages = [table["page"]]
@@ -239,8 +240,10 @@ def export(dataset: Path, out: Path) -> dict:
             totals["page_quality"].update(page["quality"] for page in regulation["pages"])
             totals["readers"].update(page["reader"] for page in regulation["pages"])
             cited = {(source["file_id"], source["page"]) for chunk in chunks for source in chunk["sources"]}
-            unresolved += [{"file_id": page["file"], "page": page["page"], "status": "uncited"}
-                           for page in regulation["pages"] if (page["file"], page["page"]) not in cited]
+            for page in regulation["pages"]:
+                file_id, number = page["file"], page.get("source_page", page["page"])
+                if (file_id, number) not in cited:
+                    unresolved.append({"file_id": file_id, "page": number, "status": "uncited"})
     manifest = {"regulations": regulations, "pages": pages, **{key: dict(value) for key, value in totals.items()},
                 "unresolved": unresolved}
     (out / "export_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

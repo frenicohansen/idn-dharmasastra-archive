@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from math import isfinite
 
 NS = {name: f"urn:oasis:names:tc:opendocument:xmlns:{name}:1.0"
       for name in ("office", "style", "text", "table", "draw")}
 NS.update(draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0",
           loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0",
+          svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0",
           xml="http://www.w3.org/XML/1998/namespace")
 # An amount grouped in thousands, then a slash and letters: the shape of a rate, whichever unit follows,
 # and whichever short run of letters (or none) stands before the amount.
@@ -28,6 +30,9 @@ TABLE = q("table:table")
 TEXT_LIST = q("text:list")
 FRAMES = {q("draw:frame"), q("draw:custom-shape"), q("draw:g")}
 VISUAL = {q(f"draw:{name}") for name in ("image", "object", "object-ole", "plugin", "applet", "custom-shape")}
+DRAWINGS = {q(f"draw:{name}") for name in ("custom-shape", "rect", "ellipse", "circle", "path", "polygon",
+                                         "polyline", "caption", "measure")}
+LENGTH_UNITS = {"mm": 1, "cm": 10, "in": 25.4, "pt": 25.4 / 72, "pc": 25.4 / 6, "px": 25.4 / 96}
 NOTE_BODY = q("text:note-body")
 SHAPES = q("table:shapes")
 ROW_CONTAINERS = {q(f"table:{name}") for name in ("table-header-rows", "table-rows", "table-row-group")}
@@ -56,6 +61,50 @@ class SafeTree(ET.TreeBuilder):
 
     def doctype(self, name, pubid, system):
         raise ValueError("Office XML contains a DTD")
+
+
+def length_mm(value: str) -> float | None:
+    unit = LENGTH_UNITS.get(value[-2:])
+    if unit is None:
+        return None
+    try:
+        size = float(value[:-2]) * unit
+    except ValueError:
+        return None
+    return round(size, 3) if isfinite(size) and size > 0 else None
+
+
+def visual_size(node: ET.Element, kind: str) -> dict:
+    return {"kind": kind, "width_mm": length_mm(node.get(q("svg:width"), "")),
+            "height_mm": length_mm(node.get(q("svg:height"), ""))}
+
+
+def visual_elements(node: ET.Element):
+    """One observation per object placement, with its alternative renderings grouped together."""
+    if node.tag == TABLE and node.get(q("table:print")) == "false" and node.find("table:table-source", NS) is not None:
+        return
+    if node.tag == q("draw:frame"):
+        representations = [child for child in node if child.tag in VISUAL]
+    else:
+        representations = [node] if node.tag in VISUAL or node.tag in DRAWINGS else []
+    if representations:
+        if any(part.tag not in DRAWINGS and part.tag != q("draw:image") for part in representations):
+            kind = "object"
+        elif any(part.tag in DRAWINGS for part in representations):
+            kind = "drawing"
+        else:
+            kind = "image"
+        yield visual_size(node, kind), representations
+    for child in node:
+        if child not in representations:
+            yield from visual_elements(child)
+
+
+def parse_odf(raw: bytes) -> ET.Element:
+    try:
+        return ET.fromstring(raw, parser=ET.XMLParser(target=SafeTree()))
+    except ET.ParseError as exc:
+        raise ValueError(f"invalid LibreOffice XML: {exc}") from exc
 
 
 def bounded(node: ET.Element, attr: str, limit: int, default: int = 1, *, minimum: int = 1) -> int:
@@ -119,6 +168,7 @@ def format_number(value: int, kind: str, sync: bool) -> str:
 class Reading:
     def __init__(self, root: ET.Element):
         self.reasons = set()
+        self.bullet_visuals = []
         self.hidden = {
             style.attrib[q("style:name")] for style in root.iter(q("style:style"))
             if q("style:name") in style.attrib and any(
@@ -135,8 +185,6 @@ class Reading:
         self.recent: dict[str, dict[int, int]] = {}
         self.grid_remaining = MAX_GRID
         self.text_remaining = MAX_TEXT
-        if any(node.tag in VISUAL for node in root.iter()):
-            self.reasons.add("embedded_office_visual")
 
     def use_text(self, length: int) -> None:
         self.text_remaining -= length
@@ -151,7 +199,8 @@ class Reading:
         if spec.tag == q("text:list-level-style-bullet"):
             return spec.get(q("text:bullet-char"), "•")
         if spec.tag == q("text:list-level-style-image"):
-            self.reasons.add("embedded_office_visual")
+            properties = spec.find("style:list-level-properties", NS)
+            self.bullet_visuals.append(visual_size(properties if properties is not None else spec, "image"))
             return ""
         if not spec.get(q("style:num-format")):
             return ""
@@ -300,6 +349,8 @@ class Reading:
                         raise ValueError("Office table exceeds extraction limits")
                     self.use_text(len(text) * (repeat - 1))
                     cell = {"text": text, "header": header, "colspan": colspan, "rowspan": rowspan}
+                    if any("table" in block for block in parts):
+                        cell["text_without_nested_tables"] = "\n".join(block["text"] for block in parts if "table" not in block)
                     if rate := COMBINED_RATE.fullmatch(text):
                         cell["review"] = {"reason": "amount_and_rate_unit_in_one_cell", "status": "needs_review",
                                           "amount": rate[1], "unit": rate[2]}
@@ -335,11 +386,8 @@ class Reading:
         }}, nested
 
 
-def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str], list[dict]]:
-    try:
-        root = ET.fromstring(raw, parser=ET.XMLParser(target=SafeTree()))
-    except ET.ParseError as exc:
-        raise ValueError(f"invalid LibreOffice XML: {exc}") from exc
+def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str], list[dict], list[dict]]:
+    root = parse_odf(raw)
     kind = "spreadsheet" if spreadsheet else "text"
     body = root.find(f"office:body/office:{kind}", NS)
     if body is None:
@@ -371,4 +419,4 @@ def read_flat_odf(raw: bytes, spreadsheet: bool) -> tuple[list[dict], set[str], 
                         marked = {**block, "role": role}
                         if marked not in furniture:
                             furniture.append(marked)
-    return blocks, reading.reasons, furniture
+    return blocks, reading.reasons, furniture, [fact for fact, _ in visual_elements(root)] + reading.bullet_visuals

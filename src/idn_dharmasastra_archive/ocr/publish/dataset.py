@@ -44,10 +44,11 @@ from typing import TypedDict
 
 from idn_dharmasastra_archive import ocr
 from ... import facts as bpk
-from ..judge import file_owner, language, mixed
+from ..judge import file_owner, language, mixed, office
 from ..judge.native import load_packaged_native, total_bits
 from ..judge.page import (article_gaps, clause_gaps, page_doubts, shown_engine, shown_reading, sound_scan, stamp_boxes,
                           stamped, touches)
+from ..read.office import ENGINES as OFFICE_ENGINES
 from ..read.second_reader import disagreements
 from ..read.table_cells import ENGINE as TABLE_CELLS
 from ..record import INDRA, POPPLER, base_jenis, jenis_of
@@ -122,7 +123,8 @@ class Writer:
                 self.item(rest[0], pages[row], file, rows[row] + offset, rest[1])
 
     def write(self, file: str, found: list[list], urls: dict[int, str], links: dict[str, str],
-              recovered: dict[tuple[int, int], tuple[str, str, str]], pages: dict[int, list[Line]]) -> dict[int, LineSpans]:
+              recovered: dict[tuple[int, int], tuple[str, str, str]], pages: dict[int, list[Line]], *,
+              pageless: bool = False) -> dict[int, LineSpans]:
         positioned = {page: [] for page in pages}
         lines = {page: iter(lines) for page, lines in pages.items()}
 
@@ -142,9 +144,11 @@ class Writer:
                 self.opening(held[at], rows, [page for page, _ in segments], file)
             if kind == "picture":
                 caption = f": {segments[0][1]}" if segments[0][1] else ""
-                self.add(file, n, f"[Kemungkinan gambar{caption} (halaman {n})]({urls[n]})")
+                location = "" if pageless else f" (halaman {n})"
+                self.add(file, n, f"[Kemungkinan gambar{caption}{location}]({urls[n]})")
             elif kind == "unread":
-                self.add(file, n, f"[Halaman {n} tidak terbaca]({urls[n]})")
+                location = "Dokumen" if pageless else f"Halaman {n}"
+                self.add(file, n, f"[{location} tidak terbaca]({urls[n]})")
             elif kind == "table":
                 table = line.table["table"]
                 grid = [[""] * table["column_count"] for _ in table["rows"]]
@@ -158,6 +162,7 @@ class Writer:
                 self.tables.append({
                     "id": line.table["id"], "file": file, "page": n, "start": start, "end": len(self.text),
                     "columns": table["column_count"], "continues": links.get(line.table["id"]),
+                    **({"nested": True} if line.table.get("nested_table") else {}),
                     "rows": [[{k: cell[k] for k in ("text", "column", "colspan", "rowspan", "header")}
                               for cell in row] for row in table["rows"]]})
             elif kind == "pre":
@@ -298,6 +303,7 @@ def read_file(file: dict, writer: Writer, links: list[dict],
         if not lines and not removed[n]:
             starts.setdefault(n, []).append(["unread", [(n, "")], None])
     kept = {n: Counter(solid("".join(l.raw for l in lines))) for n, lines in pages.items()}
+    pageless = any(office.office_page(page) for page in file["pages"])
     first_node = len(writer.nodes)
     writer.node("file", file["id"], "", 0, 1, file["id"])
     found, centred_lines = paragraphs(pages, starts, joiner)
@@ -307,7 +313,7 @@ def read_file(file: dict, writer: Writer, links: list[dict],
         number, raw = raw_mark(by_page[line.page], line)
         restored[line.page].append({"line": number, "word": 0, "box": raw["box"], "read": old, "published": "l."})
     positions = writer.write(file["id"], found, urls, {link["to"]: link["from"] for link in links},
-                             recovered_headings(found, centred_lines), pages)
+                             recovered_headings(found, centred_lines), pages, pageless=pageless)
     nodes = writer.nodes[first_node:]
     tree(nodes, len(writer.text))   # the checks need the parents; the final tree is made over all files
     skipped = article_gaps(nodes), clause_gaps(nodes, writer.text, KIND.values())
@@ -328,7 +334,8 @@ def read_file(file: dict, writer: Writer, links: list[dict],
                            skipped=[(file["id"], n) in found for found in skipped],
                            unreadable=bool(UNREADABLE.search(" ".join(l.text for l in pages[n]))), differing=differing,
                            disputed=disputed, faded_disputed=faded_disputed)
-        quality = "no_problem_found" if sound_scan(page) else QUALITY.get(page["status"])
+        office_fields = {"source_page": None, "office_visuals": office.visuals(page)} if pageless else {}
+        quality = "no_problem_found" if office_fields or sound_scan(page) else QUALITY.get(page["status"])
         marks = located_doubts(page, why, positions[n], differing, writer.text, omitted_ink.get(n, set()), faded_disputed)
         if not source[n] or quality is None:
             quality = "unread"
@@ -336,6 +343,7 @@ def read_file(file: dict, writer: Writer, links: list[dict],
             quality = "doubtful"
         out.append({
             "id": f"{file['id']}:p{n}", "file": file["id"], "page": n, "url": page["source_url"],
+            **office_fields,
             "reader": READER.get(shown, shown),
             "picture": "likely" if n in pictures else None, "caption": captions.get(n), "scripts": used,
             "quality": quality, "doubts": marks,
@@ -356,7 +364,9 @@ def reading_characters(page: dict, candidate: dict | None = None) -> Counter:
     if page["selected_engine"] == POPPLER:
         return Counter(solid(page["candidates"][POPPLER]["text"]))
     candidate = (page["candidates"].get(shown_engine(page)) or {}) if candidate is None else candidate
-    return Counter(solid("".join(block_text(block) for block in candidate.get("blocks", page["blocks"]))))
+    omit_nested = page["selected_engine"] in OFFICE_ENGINES
+    return Counter(solid("".join(block_text(block, omit_nested_tables=omit_nested)
+                                 for block in candidate.get("blocks", page["blocks"]))))
 
 
 def raw_mark(page: dict, line) -> tuple[int, dict] | None:
@@ -439,6 +449,7 @@ def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
         body = writer.text[start:end] if start is not None else ""
         row["language"] = identifier.page(language.page_body(body, row))
         pages.append({"file": row["file"], "page": row["page"], "start": start, "end": end,
+                      **{key: row[key] for key in ("source_page", "office_visuals") if key in row},
                       **{key: row[key] for key in ("reader", "picture", "caption", "scripts", "quality", "doubts", "url",
                                                     "language")}})
         row["regulation"] = first

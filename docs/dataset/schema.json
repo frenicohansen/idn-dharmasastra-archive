@@ -34,6 +34,21 @@
       "enum": ["likely", null],
       "description": "Hint that a page is mostly a map, chart, or drawing. Text read from the page is still kept."
     },
+    "office_visuals": {
+      "type": "array",
+      "description": "Observed picture placements in this Office file. Alternate renderings of one placement count once.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "width_mm", "height_mm", "may_contain_unread_text"],
+        "properties": {
+          "kind": { "enum": ["image", "drawing", "object", "unknown"] },
+          "width_mm": { "type": ["number", "null"], "minimum": 0 },
+          "height_mm": { "type": ["number", "null"], "minimum": 0 },
+          "may_contain_unread_text": { "type": "boolean" }
+        }
+      }
+    },
     "doubt_reason": {
       "type": "string",
       "enum": [
@@ -46,6 +61,12 @@
         "clause_number_skipped",
         "unreadable_number",
         "reader_check",
+        "office_picture_may_contain_unread_text",
+        "office_numbering_unresolved",
+        "office_external_content_omitted",
+        "office_converter_fallback",
+        "office_display_value_unavailable",
+        "office_no_extractable_text",
         "ink_outside_the_text",
         "two_readers_disagree_on_a_number",
         "mixed_reader_disputes_digits",
@@ -320,6 +341,7 @@
         "id": { "type": "string" },
         "file": { "type": "string" },
         "page": { "type": "integer", "minimum": 1 },
+        "nested": { "const": true, "description": "This grid came from a table inside an Office table cell." },
         "start": { "type": "integer", "minimum": 0 },
         "end": { "type": "integer", "minimum": 0 },
         "columns": { "type": ["integer", "null"], "minimum": 1 },
@@ -391,6 +413,8 @@
       "properties": {
         "file": { "type": "string" },
         "page": { "type": "integer", "minimum": 1 },
+        "source_page": { "type": "null", "description": "The Office original has no source page number for this reading." },
+        "office_visuals": { "$ref": "#/$defs/office_visuals" },
         "start": { "type": ["integer", "null"], "minimum": 0 },
         "end": { "type": ["integer", "null"], "minimum": 0 },
         "reader": { "$ref": "#/$defs/reader" },
@@ -645,6 +669,8 @@
         "regulation": { "type": "string" },
         "file": { "type": "string" },
         "page": { "type": "integer", "minimum": 1 },
+        "source_page": { "type": "null", "description": "The Office original has no source page number for this reading." },
+        "office_visuals": { "$ref": "#/$defs/office_visuals" },
         "url": { "type": "string" },
         "reader": { "$ref": "#/$defs/reader" },
         "picture": { "$ref": "#/$defs/picture_hint" },
