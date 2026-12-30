@@ -7,14 +7,12 @@ import hashlib
 import html
 import re
 import unicodedata
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
 from .bpk_session import BASE
 
-SOURCE = "peraturan.bpk.go.id"
 JENIS_ID = {"uu": 8, "perppu": 9, "pp": 10, "perpres": 11}    # BPK's "jenis" filter values
 BENTUK = {"uu": "uu", "perpu": "perppu", "perppu": "perppu", "pp": "pp", "perpres": "perpres"}
 JENIS_TITLE = {"uu": "Undang-Undang", "perppu": "Peraturan Pemerintah Pengganti Undang-Undang",
@@ -49,11 +47,6 @@ def parse_listing(text: str) -> list[Listing]:
     paths = dict.fromkeys(re.findall(
         r'<a class="text-gray-600 text-decoration-none" href="(/Details/\d+/[^"#?]+)"', text))
     return [Listing(p, int(p.split("/")[2])) for p in paths]
-
-
-def last_page(text: str) -> int:
-    pages = [int(p) for p in re.findall(r"[?&](?:amp;)?p=(\d+)", text)]
-    return max(pages, default=1)
 
 
 def cite_to_id(citation: str) -> str | None:
@@ -207,27 +200,3 @@ def work_id(meta: dict, jenis: str, region: str | None = None) -> str:
         if "-" in nomor:   # the hyphen form is the slash number's alone: "4-5" and "4/5" would be one id
             raise ValueError(f"invalid id: the number {nomor!r} has a hyphen but no slash")
     return validate_id(f"{bentuk}_{nomor}_{tahun}")
-
-
-# ---- records -------------------------------------------------------------------------------
-
-
-def listings(session, jenis: str, cache: Path | None = None) -> Iterator[Listing]:
-    """Every regulation of ``jenis`` in BPK's listing, newest first. ``cache``: a folder that
-    keeps the listing pages, so later batches of one workflow run read them from disk instead
-    of walking ~190 pages again (~9.5 min a batch); a new run starts with an empty folder."""
-    page, last = 1, 1
-    while page <= last:
-        saved = cache / f"{jenis}_{page}.html" if cache else None
-        if saved and saved.exists():
-            text = saved.read_text()
-        else:
-            text = session.get(f"/Search?jenis={JENIS_ID[jenis]}&p={page}").text
-            if saved:
-                saved.write_text(text)
-        last = max(last, last_page(text))
-        items = parse_listing(text)
-        if not items:
-            return
-        yield from items
-        page += 1
