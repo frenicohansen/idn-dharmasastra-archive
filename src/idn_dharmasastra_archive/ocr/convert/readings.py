@@ -204,15 +204,23 @@ def initial_reading(page):
         read_second(page, page.gray300, page.job["lines"])
 
 
-def stored_readings(page):
-    for name, read_again in (("mixed", read_mixed), ("guided", read_guided)):
-        if page.job.get(name):
-            try:
-                read_again(page, page.gray300, page.job["lines"])
-            except Exception as exc:
-                page.result["errors"].append(
-                    f"{page.task['file_id']} page {page.number}: {name} reading failed: {type(exc).__name__}: {exc}"
-                )
+def read_stored(page, name, reader):
+    if page.job.get(name):
+        try:
+            reader(page, page.gray300, page.job["lines"])
+        except Exception as exc:
+            page.result["errors"].append(
+                f"{page.task['file_id']} page {page.number}: {name} reading failed: {type(exc).__name__}: {exc}"
+            )
+
+
+def stored_mixed(page):
+    read_stored(page, "mixed", read_mixed)
+
+
+def stored_guided(page):
+    read_stored(page, "guided", read_guided)
+
 
 
 def derive_orientation(page):
@@ -337,7 +345,8 @@ def read_ruled(page):
 READINGS = (
     render_for_readings,
     initial_reading,
-    stored_readings,
+    stored_mixed,
+    stored_guided,
     derive_orientation,
     read_facts,
     read_script,
