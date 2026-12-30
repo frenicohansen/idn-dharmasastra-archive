@@ -93,6 +93,22 @@ class ColourInkPixelsTests(unittest.TestCase):
         # Black text inside the stamp stayed dark
         self.assertLess(int(faded_gray[1045:1105, 120:200].min()), 60)
 
+    def test_fade_memory_stays_bounded_per_pixel_so_the_page_limit_keeps_a_worker_below_3_gb(self):
+        import tracemalloc
+
+        img = self._blank(h=2400, w=1700)
+        cv2.putText(img, "MUHARRAM", (120, 1100), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (18, 18, 18), 5)
+        cv2.circle(img, (280, 1080), 120, (205, 70, 45), 10)
+        cv2.circle(img, (1500, 2300), 60, (205, 70, 45), 10)   # coloured ink at both ends: the box is the whole page
+        orig_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        col, _, tiles = colour_ink.colour_masks(img)
+        tracemalloc.start()
+        colour_ink.fade_image(img, orig_gray, col, tiles)
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        self.assertLess(peak / img.shape[0] / img.shape[1], 40)
+        self.assertLess(40 * colour_ink.MAX_PIXELS, 3e9)
+
 
 class FadedCombineTests(unittest.TestCase):
     def _touch(self, *indices, colour=0.10, black=0.14, pixels=120, overlap=30):

@@ -19,6 +19,9 @@ from .indra import invalid_page
 
 VERSION = 1
 
+# Pages above this many pixels at 300 DPI (maps and posters: a 490 MP page took 11 to 13 GB) skip the colour step
+MAX_PIXELS = 60_000_000
+
 # Fast pre-check thresholds (on 1/8 stride of 300 DPI, ~37 DPI)
 FAST_STRIDE = 8
 FAST_SAT = 30
@@ -185,32 +188,37 @@ def touched_lines(col_clean, black, lines: list[dict], shape300: tuple[int, int]
 
 
 def fade_image(bgr, orig_gray, col_clean, tiles):
-    """Fade only pixels inside the dilated ``col_clean`` regions; everything else stays ``orig_gray``."""
+    """Fade only pixels inside the dilated ``col_clean`` regions; everything else stays ``orig_gray``.
+
+    Memory stays near 30 bytes a pixel of the box around the coloured ink, which is why ``MAX_PIXELS``
+    bounds the pages this runs on.
+    """
     import cv2
     import numpy as np
 
     h, w = bgr.shape[:2]
     dil = cv2.dilate(col_clean.astype(np.uint8), np.ones((7, 7), np.uint8))
     region = cv2.resize(dil, (w, h), interpolation=cv2.INTER_LINEAR) > 0
-    if not region.any():
+    rows, cols = np.flatnonzero(region.any(axis=1)), np.flatnonzero(region.any(axis=0))
+    if not rows.size:
         return orig_gray.copy()
     out = orig_gray.copy()
-    ys, xs = np.nonzero(region)
-    y0, y1 = int(ys.min()), int(ys.max()) + 1
-    x0, x1 = int(xs.min()), int(xs.max()) + 1
+    y0, y1 = int(rows[0]), int(rows[-1]) + 1
+    x0, x1 = int(cols[0]), int(cols[-1]) + 1
     sub_bgr = bgr[y0:y1, x0:x1]
     sub_reg = region[y0:y1, x0:x1]
     sub_orig = orig_gray[y0:y1, x0:x1].astype(np.float32)
 
-    bg_full = cv2.resize(tiles, (w, h), interpolation=cv2.INTER_LINEAR)[y0:y1, x0:x1]
-    wb = np.clip(sub_bgr.astype(np.float32) * (255.0 / bg_full), 0, 255)
-    wb_mx = wb.max(axis=2)
-    wb_mn = wb.min(axis=2)
-    wb_sat = wb_mx - wb_mn
-    warm = _warm_yellow(wb[:, :, 0], wb[:, :, 1], wb[:, :, 2])
-
-    t = np.clip((wb_sat - FADE_SAT_LO) / FADE_SAT_SPAN, 0.0, 1.0)
-    t = np.where(sub_reg & ~warm, t, 0.0)
+    wb = sub_bgr.astype(np.float32)
+    wb *= 255.0 / cv2.resize(tiles, (w, h), interpolation=cv2.INTER_LINEAR)[y0:y1, x0:x1]
+    np.clip(wb, 0, 255, out=wb)
+    t = wb.max(axis=2)
+    t -= wb.min(axis=2)
+    t -= FADE_SAT_LO
+    t /= FADE_SAT_SPAN
+    np.clip(t, 0.0, 1.0, out=t)
+    t[~sub_reg | _warm_yellow(wb[:, :, 0], wb[:, :, 1], wb[:, :, 2])] = 0.0
+    del wb
 
     m = sub_bgr.max(axis=2).astype(np.float32)
     hi = float(np.percentile(orig_gray[::8, ::8], 50))
