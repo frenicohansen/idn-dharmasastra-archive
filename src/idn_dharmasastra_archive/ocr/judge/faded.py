@@ -21,9 +21,8 @@ from ..record import FADED, INDRA
 MATCH_IOU = 0.50
 COVER_LIMIT = 0.40       # reject a faded box that covers a second non-empty raw line by this much
 MIN_CONF = 0.85
-CONF_MARGIN = 0.02       # pure ASCII same-length replacements need this much confidence gain
+CONF_MARGIN = 0.04       # pure ASCII same-length replacements need this much confidence gain
 MAX_DIGIT_ORIG_CONF = 0.95
-MIN_LETTER_RATIO = 0.85  # never truncate a line to much fewer letters
 
 
 def _iou(a: list, b: list) -> float:
@@ -48,8 +47,18 @@ def _letters_only(text: str) -> str:
     return "".join(ch for ch in text if ch.isalpha())
 
 
+def _alnum_only(text: str) -> str:
+    return "".join(ch for ch in text if ch.isalnum())
+
+
 def _non_ascii(text: str) -> int:
     return sum(ord(ch) > 127 for ch in text)
+
+
+def _camel_merges(text: str) -> set[str]:
+    """Words containing a lowercase letter immediately followed by an uppercase letter (accidental word merge)."""
+    return {word for word in text.split()
+            if any(left.islower() and right.isupper() for left, right in zip(word, word[1:]))}
 
 
 def _matches(base: list[dict], faded: list[dict]) -> dict[int, int]:
@@ -124,25 +133,27 @@ def combine(base_lines: list[dict], faded_lines: list[dict], touched: dict,
         if faded_conf < MIN_CONF or faded_conf <= orig_conf:
             continue
         na_a, na_b = _non_ascii(at), _non_ascii(bt)
-        if na_b > na_a:
-            continue
         la, lb = _letters_only(at), _letters_only(bt)
-        if len(lb) < max(len(la) - 1, int(MIN_LETTER_RATIO * len(la))):
-            continue
+        aa, ab = _alnum_only(at), _alnum_only(bt)
         da, db = _digits_only(at), _digits_only(bt)
         if la == lb and da == db and digit_runs(at) == digit_runs(bt):
             continue   # pure punctuation swap
-        # Pure ASCII same-length substitutions need a clear confidence gain
-        if na_b == na_a and len(lb) <= len(la) and faded_conf < orig_conf + CONF_MARGIN:
-            continue
+        clean_faded = (
+            na_b == 0
+            and len(ab) >= len(aa)
+            and not (_camel_merges(bt) - _camel_merges(at))
+            and not (na_a == 0 and len(ab) <= len(aa) and faded_conf < orig_conf + CONF_MARGIN)
+        )
         if da == db:
-            replacements[idx] = bt
+            if clean_faded:
+                replacements[idx] = bt
             continue
         # Digits differ: always record a dispute so the page keeps a doubt
         sec_entry = (second_lines or {}).get(str(idx))
         sec_txt = sec_entry["text"] if isinstance(sec_entry, dict) and isinstance(sec_entry.get("text"), str) else None
         confirmed = (
-            sec_txt is not None
+            clean_faded
+            and sec_txt is not None
             and orig_conf < MAX_DIGIT_ORIG_CONF
             and len(digit_runs(bt)) >= len(digit_runs(at))
             and bool(numbers(bt))
@@ -154,13 +165,6 @@ def combine(base_lines: list[dict], faded_lines: list[dict], touched: dict,
         })
         if confirmed:
             replacements[idx] = bt
-        else:
-            # Keep every digit-bearing word from orig; take non-digit word fixes if token counts match
-            ao, bo = at.split(), bt.split()
-            if len(ao) == len(bo):
-                merged = " ".join(ow if _digits_only(ow) != _digits_only(nw) else nw for ow, nw in zip(ao, bo))
-                if merged != at and _letters_only(merged) != la:
-                    replacements[idx] = merged
     return replacements, disputes
 
 
