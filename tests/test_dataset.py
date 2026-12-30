@@ -676,6 +676,19 @@ Uraian tugas setiap bagian disusun oleh sekretaris jenderal.
         self.assertEqual(["Salinan sesuai dengan aslinya", "SEKRETARIAT KABINET RI", "Deputi Bidang Perekonomian,",
                           "Rina Saputri"], [r["text"] for r in evidence[1]["removed"] if r["why"] == "copy_certification"])
 
+    def test_an_annex_that_heads_with_the_number_of_the_law_still_loses_its_copy(self):
+        annex = self.ANNEX.replace("LAMPIRAN\n", "LAMPIRAN\nPERATURAN PRESIDEN REPUBLIK INDONESIA\nNOMOR 4 TAHUN 2019\n")
+        law, _ = dataset.build(record(digital(1, self.CLOSING), digital(2, annex), file_id="perpres_4_2019"), None)
+        self.assertEqual(2, law["text"].count("ANITA BAHARI"))
+        self.assertNotIn("Salinan sesuai", law["text"])
+
+    def test_a_model_form_in_an_annex_keeps_its_copy_though_the_law_prints_one(self):
+        model = self.ANNEX.replace("ANITA BAHARI", "NAMA").replace("Rina Saputri", "NIP …").replace(
+            "Uraian tugas setiap bagian", "Pada tanggal …, Uraian tugas setiap bagian")
+        law, _ = dataset.build(record(digital(1, self.CLOSING), digital(2, model), file_id="perpres_4_2019"), None)
+        self.assertEqual(1, law["text"].count("Salinan sesuai dengan aslinya"))
+        self.assertIn("NIP …", law["text"])
+
     def test_an_annex_copy_with_no_other_copy_in_the_law_stays(self):
         law, _ = dataset.build(record(digital(1, self.ANNEX), file_id="perpres_4_2019"), None)
         self.assertIn("Salinan sesuai dengan aslinya", law["text"])

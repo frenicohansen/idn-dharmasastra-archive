@@ -26,6 +26,7 @@ DATE = re.compile(
 )
 COLUMNS = re.compile(r"\S\s{5,}\S")
 WEB = re.compile(r"[A-Za-z]{2,}(?:\.[A-Za-z]{2,}){2,}")
+BLANK = re.compile(r"…|\.{3}|\.(?: \.){2}")   # a model form leaves its date or number as dots
 UNDATED_MINIMUM = 5.0   # a page that prints no closing needs a surer opening than a signed one
 OPENING = 70   # an opening on a page without a closing is a short line with its own continuation
 STRETCH = 1.4   # a line this much wider than its own characters hold two columns
@@ -371,14 +372,10 @@ def connected_prefix(chosen, rows):
     return chosen
 
 
-def predict(rows, reader, weights, previous=False, minimum=2.2):
-    layout = signed(rows)
-    if not layout.dates and previous:
-        previous = len(rows) <= 17 and not any(l[6] or heading(l[0]) for l in rows) and not layout.gazettes
-    undated = not layout.dates and not layout.gazettes and not previous
-    floor = UNDATED_MINIMUM if undated else minimum
+def block(rows, layout, reader, weights, indexes, minimum, undated):
+    """The best block that starts at one of ``indexes``: a scored opening, cut by position."""
     ranking = []
-    for i in range(len(rows)) if undated else starts(layout, previous):
+    for i in indexes:
         row = rows[i]
         if (
             row[6]
@@ -393,13 +390,27 @@ def predict(rows, reader, weights, previous=False, minimum=2.2):
         if undated and not (len(row[0]) <= OPENING and width(row) <= 0.75 * layout.width and follow(i, layout)):
             continue
         score = sum(weights[k] * v for k, v in features(i, layout, reader))
-        if score >= floor and (follow(i, layout) or score >= floor + 2):
+        if score >= minimum and (follow(i, layout) or score >= minimum + 2):
             ranking.append((score, i))
-    layout = replace(layout, undated=undated)
     for _, i in sorted(ranking, reverse=True):
         if chosen := cut(i, layout, undated):
-            return connected_prefix(chosen, rows), layout
-    return [], layout
+            return connected_prefix(chosen, rows)
+    return []
+
+
+def predict(rows, reader, weights, previous=False, minimum=2.2):
+    layout = signed(rows)
+    if not layout.dates and previous:
+        previous = len(rows) <= 17 and not any(l[6] or heading(l[0]) for l in rows) and not layout.gazettes
+    opened = starts(layout, previous)
+    if chosen := block(rows, layout, reader, weights, opened, minimum, False):
+        return chosen, layout
+    if layout.dates or previous or any(BLANK.search(row[0]) for row in rows):
+        return [], layout
+    # No closing stands above these rows: an opening elsewhere on the page is a claim that the law must support.
+    layout = replace(layout, undated=True)
+    elsewhere = [i for i in range(len(rows)) if i not in opened]
+    return block(rows, layout, reader, weights, elsewhere, UNDATED_MINIMUM, True), layout
 
 
 @cache
@@ -419,15 +430,12 @@ class Family:
     def letters(text):
         return "".join(c for c in text.casefold() if c.isalpha())
 
-    @classmethod
-    def same(cls, first, second):
-        return SequenceMatcher(None, cls.letters(first), cls.letters(second)).ratio() >= cls.SAME
-
     def knows(self, text):
-        return any(self.same(text, other) for other in self.openings)
+        mine = self.letters(text)
+        return any(SequenceMatcher(None, mine, other).ratio() >= self.SAME for other in self.openings)
 
     def learn(self, text):
-        self.openings.append(text)
+        self.openings.append(self.letters(text))
 
 
 class Claim(NamedTuple):
@@ -446,7 +454,7 @@ def omit(file: dict, pages: dict[int, list[Line]], removed: dict, family: Family
     """Record detached copy certifications as omitted source lines.
 
     A page that prints no closing loses a block only when the law shows the same opening as a copy certification
-    elsewhere: in ``family`` (the files read before), on a signed page, or on another page of the same kind.
+    on a signed page, in this file or in the files read before it (``family``).
     """
     family = Family() if family is None else family
     previous_signed_page = None
@@ -458,7 +466,6 @@ def omit(file: dict, pages: dict[int, list[Line]], removed: dict, family: Family
             line = claim.ordered[index]
             pages[claim.number].remove(line)
             removed[claim.number].append((line, "copy_certification"))
-        family.learn(claim.opening)
 
     for page in file["pages"]:
         number = page["page"]
@@ -477,18 +484,8 @@ def omit(file: dict, pages: dict[int, list[Line]], removed: dict, family: Family
             claims.append(Claim(number, ordered, chosen))
         elif chosen:
             take(Claim(number, ordered, chosen))
+            family.learn(ordered[chosen[0]].text)
         previous_signed_page = number if layout.dates else None
-    while claims:
-        sure = next(
-            (
-                claim
-                for claim in claims
-                if family.knows(claim.opening)
-                or any(other.number != claim.number and Family.same(claim.opening, other.opening) for other in claims)
-            ),
-            None,
-        )
-        if sure is None:
-            break
-        claims.remove(sure)
-        take(sure)
+    for claim in claims:
+        if family.knows(claim.opening):
+            take(claim)
