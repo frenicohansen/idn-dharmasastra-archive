@@ -1,23 +1,23 @@
 /Details/347831/permen-bumn-no-1-tahun-2025
-/Details/264274/permen-bumn-no-per-1mbu032023-tahun-2023 invalid-id
-/Details/270210/permen-bumn-no-per-3mbu032023-tahun-2023 invalid-id
-/Details/269871/permen-bumn-no-per-1mbu032023-tahun-2023 invalid-id
-/Details/264291/permen-bumn-no-per-2mbu032023-tahun-2023 invalid-id
-/Details/232668/permen-bumn-no-per-2mbu022022-tahun-2022 invalid-id
-/Details/232832/permen-bumn-no-per-7mbu092022-tahun-2022 invalid-id
-/Details/232672/permen-bumn-no-per-4mbu062022-tahun-2022 invalid-id
-/Details/232670/permen-bumn-no-per-3mbu032022-tahun-2022 invalid-id
-/Details/232667/permen-bumn-no-per-1mbu012022-tahun-2022 invalid-id
-/Details/232829/permen-bumn-no-per-5mbu092022-tahun-2022 invalid-id
-/Details/232830/permen-bumn-no-per-6mbu092022-tahun-2022 invalid-id
+/Details/264274/permen-bumn-no-per-1mbu032023-tahun-2023
+/Details/270210/permen-bumn-no-per-3mbu032023-tahun-2023
+/Details/269871/permen-bumn-no-per-1mbu032023-tahun-2023
+/Details/264291/permen-bumn-no-per-2mbu032023-tahun-2023
+/Details/232668/permen-bumn-no-per-2mbu022022-tahun-2022
+/Details/232832/permen-bumn-no-per-7mbu092022-tahun-2022
+/Details/232672/permen-bumn-no-per-4mbu062022-tahun-2022
+/Details/232670/permen-bumn-no-per-3mbu032022-tahun-2022
+/Details/232667/permen-bumn-no-per-1mbu012022-tahun-2022
+/Details/232829/permen-bumn-no-per-5mbu092022-tahun-2022
+/Details/232830/permen-bumn-no-per-6mbu092022-tahun-2022
 /Details/181405/permen-bumn-no-per-11mbu072021-tahun-2021 invalid-id
 /Details/176700/permen-bumn-no-per-06mbu042021-tahun-2021 invalid-id
 /Details/181407/permen-bumn-no-per-12mbu082021-tahun-2021 invalid-id
-/Details/176759/permen-bumn-no-per-9mbu062021-tahun-2021 invalid-id
-/Details/176763/permen-bumn-no-per-10mbu06202-tahun-2021 invalid-id
-/Details/181392/permen-bumn-no-per-08mbu052021-tahun-2021 invalid-id
-/Details/171143/permen-bumn-no-per-1mbu032021-tahun-2021 invalid-id
-/Details/176697/permen-bumn-no-per-03mbu032021-tahun-2021 invalid-id
+/Details/176759/permen-bumn-no-per-9mbu062021-tahun-2021
+/Details/176763/permen-bumn-no-per-10mbu06202-tahun-2021
+/Details/181392/permen-bumn-no-per-08mbu052021-tahun-2021
+/Details/171143/permen-bumn-no-per-1mbu032021-tahun-2021
+/Details/176697/permen-bumn-no-per-03mbu032021-tahun-2021
 /Details/176705/permen-bumn-no-per-07mbu042021-tahun-2021 invalid-id
 /Details/171151/permen-bumn-no-per-05mbu042021-tahun-2021 invalid-id
 /Details/171147/permen-bumn-no-per-4mbu032021-tahun-2021 invalid-id

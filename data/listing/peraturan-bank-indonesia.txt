@@ -616,31 +616,31 @@
 /Details/138295/peraturan-bi-no-212pbi2000
 /Details/137785/peraturan-bi-no-225pbi2000
 /Details/138287/peraturan-bi-no-23pbi2000
-/Details/138286/peraturan-bi-no-22pbi2000 invalid-id
-/Details/138297/peraturan-bi-no-214pbi2000 invalid-id
-/Details/138294/peraturan-bi-no-211pbi2000 invalid-id
-/Details/138300/peraturan-bi-no-218pbi2000 invalid-id
-/Details/138301/peraturan-bi-no-219pbi2000 invalid-id
-/Details/138303/peraturan-bi-no-223pbi2000 invalid-id
-/Details/138289/peraturan-bi-no-25pbi2000 invalid-id
-/Details/138298/peraturan-bi-no-216pbi2000 invalid-id
-/Details/137875/peraturan-bi-no-215pbi2000 invalid-id
-/Details/138304/peraturan-bi-no-226pbi2000 invalid-id
-/Details/138293/peraturan-bi-no-210pbi2000 invalid-id
-/Details/138292/peraturan-bi-no-29pbi2000 invalid-id
-/Details/138296/peraturan-bi-no-213pbi2000 invalid-id
-/Details/138314/peraturan-bi-no-112pbi1999 invalid-id
-/Details/138313/peraturan-bi-no-111pbi1999 invalid-id
-/Details/137701/peraturan-bi-no-16pbi1999 invalid-id
-/Details/138305/peraturan-bi-no-11pbi1999 invalid-id
-/Details/138315/peraturan-bi-no-113pbi1999 invalid-id
-/Details/138306/peraturan-bi-no-12pbi1999 invalid-id
-/Details/138312/peraturan-bi-no-110pbi1999 invalid-id
-/Details/138309/peraturan-bi-no-15pbi1999 invalid-id
-/Details/138311/peraturan-bi-no-18pbi1999 invalid-id
-/Details/138310/peraturan-bi-no-17pbi1999 invalid-id
-/Details/138307/peraturan-bi-no-13pbi1999 invalid-id
-/Details/137702/peraturan-bi-no-19pbi1999 invalid-id
-/Details/138308/peraturan-bi-no-14pbi1999 invalid-id
+/Details/138286/peraturan-bi-no-22pbi2000
+/Details/138297/peraturan-bi-no-214pbi2000
+/Details/138294/peraturan-bi-no-211pbi2000
+/Details/138300/peraturan-bi-no-218pbi2000
+/Details/138301/peraturan-bi-no-219pbi2000
+/Details/138303/peraturan-bi-no-223pbi2000
+/Details/138289/peraturan-bi-no-25pbi2000
+/Details/138298/peraturan-bi-no-216pbi2000
+/Details/137875/peraturan-bi-no-215pbi2000
+/Details/138304/peraturan-bi-no-226pbi2000
+/Details/138293/peraturan-bi-no-210pbi2000
+/Details/138292/peraturan-bi-no-29pbi2000
+/Details/138296/peraturan-bi-no-213pbi2000
+/Details/138314/peraturan-bi-no-112pbi1999
+/Details/138313/peraturan-bi-no-111pbi1999
+/Details/137701/peraturan-bi-no-16pbi1999
+/Details/138305/peraturan-bi-no-11pbi1999
+/Details/138315/peraturan-bi-no-113pbi1999
+/Details/138306/peraturan-bi-no-12pbi1999
+/Details/138312/peraturan-bi-no-110pbi1999
+/Details/138309/peraturan-bi-no-15pbi1999
+/Details/138311/peraturan-bi-no-18pbi1999
+/Details/138310/peraturan-bi-no-17pbi1999
+/Details/138307/peraturan-bi-no-13pbi1999
+/Details/137702/peraturan-bi-no-19pbi1999
+/Details/138308/peraturan-bi-no-14pbi1999
 #complete
 #checked 2026-12-28
