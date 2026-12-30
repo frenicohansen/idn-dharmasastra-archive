@@ -51,7 +51,7 @@ def region_of(jenis: str, file_id: str) -> str | None:
 
 
 def jenis_order(name: str) -> tuple[int, str]:
-    """The four central types first, the regional ones last, as archive-bpk walks them."""
+    """Sort by name within each group, with central types first and regional types last."""
     return (name not in bpk.CENTRAL) + 2 * (name in bpk.REGIONAL), name
 
 
