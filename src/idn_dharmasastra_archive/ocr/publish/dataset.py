@@ -255,9 +255,10 @@ def located_doubts(page: dict, reasons: list[str], spans: LineSpans, differing: 
     return marks
 
 
-def copy_furniture(file: dict, pages: dict[int, list[Line]], removed: dict) -> dict[int, set[tuple]]:
+def copy_furniture(file: dict, pages: dict[int, list[Line]], removed: dict,
+                   family: certification.Family) -> dict[int, set[tuple]]:
     """Omit copy certifications and return, by page, the ink boxes that touch their lines and no published line."""
-    certification.omit(file, pages, removed)
+    certification.omit(file, pages, removed, family)
     omitted = {}
     for page in file["pages"]:
         copied = [line for line, why in removed[page["page"]] if why == "copy_certification"]
@@ -274,8 +275,11 @@ def hyphen_bits(token: str) -> float:
 
 
 def read_file(file: dict, writer: Writer, links: list[dict],
-              resolved: dict[int, tuple[str | None, dict | None, list[dict]]] | None = None) -> list[dict]:
-    """Write one PDF or Office file of the regulation; returns its page evidence."""
+              resolved: dict[int, tuple[str | None, dict | None, list[dict]]] | None = None,
+              family: certification.Family | None = None) -> list[dict]:
+    """Write one PDF or Office file of the regulation; returns its page evidence.
+
+    ``family`` holds the copy certifications that the files before this one printed."""
     resolved = resolved if resolved is not None else {page["page"]: shown_reading(page) for page in file["pages"]}
     doubts = {page["page"]: [] for page in file["pages"]}
     pages = {page["page"]: page_lines(page, doubts[page["page"]]) for page in file["pages"]}
@@ -283,7 +287,7 @@ def read_file(file: dict, writer: Writer, links: list[dict],
     joiner = Joiner(Counter(word for lines in pages.values() for l in lines
                             for word in WORD.findall(l.text.casefold())[:-1]), hyphen_bits)
     removed = strip_furniture(pages)
-    omitted_ink = copy_furniture(file, pages, removed)
+    omitted_ink = copy_furniture(file, pages, removed, family or certification.Family())
     urls = {page["page"]: page["source_url"] for page in file["pages"]}
     pictures = {page["page"] for page in file["pages"] if likely_picture(page)}
     captions, starts = {}, {}
@@ -424,11 +428,11 @@ def build(record: dict, facts: dict | None) -> tuple[dict, list[dict]]:
     first = files[0]["id"]
     kind, region = scope(record)
     number, year = re.match(r"_([^_]+)_(\d{4})", first.removeprefix(jenis_of(first))).groups()
-    writer, evidence = Writer(), []
+    writer, evidence, family = Writer(), [], certification.Family()
     for file in files:
         resolved = {page["page"]: shown_reading(page) for page in file["pages"]}
         links = annotate(file, reading=lambda page, r=resolved: r[page["page"]][:2])
-        evidence += read_file(file, writer, links, resolved)
+        evidence += read_file(file, writer, links, resolved, family)
     pages = []
     identifier = language.packaged()
     for row in evidence:

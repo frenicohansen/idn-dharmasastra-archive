@@ -642,6 +642,79 @@ Rina Saputri""")
         law, _ = dataset.build(record(page, file_id="peraturan-menteri-dalam-negeri_4_2017"), None)
         self.assertIn("ANITA BAHARI", law["text"])
 
+    CLOSING = """Pasal 3
+Peraturan Presiden ini mulai berlaku pada tanggal diundangkan.
+                         Ditetapkan di Jakarta
+                         pada tanggal 19 Mei 2019
+                         PRESIDEN REPUBLIK INDONESIA,
+                                    ttd.
+                         ANITA BAHARI
+LEMBARAN NEGARA REPUBLIK INDONESIA TAHUN 2019 NOMOR 40
+
+    Salinan sesuai dengan aslinya
+    SEKRETARIAT KABINET RI
+    Deputi Bidang Perekonomian,
+    Rina Saputri"""
+
+    ANNEX = """LAMPIRAN
+Uraian tugas setiap bagian disusun oleh sekretaris jenderal.
+
+                         PRESIDEN REPUBLIK INDONESIA,
+                                    ttd.
+                         ANITA BAHARI
+
+    Salinan sesuai dengan aslinya
+    SEKRETARIAT KABINET RI
+    Deputi Bidang Perekonomian,
+    Rina Saputri"""
+
+    def test_an_annex_signed_without_a_date_loses_the_copy_the_law_printed_at_its_closing(self):
+        law, evidence = dataset.build(record(digital(1, self.CLOSING), digital(2, self.ANNEX), file_id="perpres_4_2019"), None)
+        self.assertEqual(2, law["text"].count("ANITA BAHARI"))
+        self.assertNotIn("Salinan sesuai", law["text"])
+        self.assertNotIn("Rina Saputri", law["text"])
+        self.assertEqual(["Salinan sesuai dengan aslinya", "SEKRETARIAT KABINET RI", "Deputi Bidang Perekonomian,",
+                          "Rina Saputri"], [r["text"] for r in evidence[1]["removed"] if r["why"] == "copy_certification"])
+
+    def test_an_annex_copy_with_no_other_copy_in_the_law_stays(self):
+        law, _ = dataset.build(record(digital(1, self.ANNEX), file_id="perpres_4_2019"), None)
+        self.assertIn("Salinan sesuai dengan aslinya", law["text"])
+
+    def test_an_annex_copy_goes_by_the_copy_of_an_earlier_file_of_the_law(self):
+        first, second = record(digital(1, self.CLOSING), file_id="perpres_4_2019"), record(digital(1, self.ANNEX), file_id="perpres_4_2019_2")
+        first["files"] += second["files"]
+        law, _ = dataset.build(first, None)
+        self.assertNotIn("Salinan sesuai", law["text"])
+        self.assertEqual(2, law["text"].count("ANITA BAHARI"))
+
+    def test_a_name_on_the_line_of_the_stamp_is_kept_in_a_text_layer(self):
+        """Permendagri 4/2017 and Permendikbud 38/2010 print the minister's name on the line of the stamp."""
+        for fused in ("    Salinan sesuai dengan aslinya                                      TJAHJO KUMOLO",
+                      "Salinan sesuai dengan aslinya.                  MOHAMMAD NUH"):
+            annex = f"""LAMPIRAN
+Uraian tugas setiap bagian disusun oleh sekretaris jenderal.
+
+                         MENTERI DALAM NEGERI,
+                                    ttd.
+{fused}
+    Kepala Biro Hukum,
+    Rina Saputri"""
+            law, _ = dataset.build(record(digital(1, self.CLOSING), digital(2, annex), file_id="perpres_4_2019"), None)
+            self.assertIn(fused.split("   ")[-1].strip(), law["text"])
+
+    def test_a_name_on_the_line_of_the_stamp_is_kept_in_a_scan(self):
+        def page(stamp, x1):
+            lines = [("MENTERI DALAM NEGERI,", 2321, 1815, 3124), (stamp, 413, 1881, x1),
+                     ("KEMENTERIAN SEKRETARIAT NEGARA", 451, 1950, 1019), ("Deputi Bidang Hukum dan", 481, 2010, 1100),
+                     ("Silvanna Djaman", 435, 2225, 1020)]
+            return scanned(2, [plain([("LAMPIRAN", 900, 200, 1100)]), plain(body_lines(3, 300)), plain(lines)])
+
+        # the name stands in capitals after the words of the stamp, or the line is wider than its letters
+        for stamp, x1 in (("Salinan sesuai dengan aslinya TJAHJO KUMOLO", 1200), ("Salinan sesuai dengan aslinya. MOHAMMAD NUH", 1200),
+                          ("Salinan sesuai dengan aslinya ttd.", 2200)):
+            law, _ = dataset.build(record(digital(1, self.CLOSING), page(stamp, x1), file_id="perpres_4_2019"), None)
+            self.assertIn(stamp, law["text"])
+
     def test_a_second_disconnected_block_is_not_part_of_the_copy(self):
         rows = [["RINA SAPUTRI", 19, 52, 33, 53], ["Paraf :", 0, 54, 7, 55], ["Kabag Bankum", 0, 55, 12, 56]]
         self.assertEqual([0], certification.connected_prefix([0, 1, 2], rows))

@@ -1,12 +1,14 @@
 """Find the beginning of a copy and follow the printed lines of its column."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache, lru_cache
 import json
 import math
 import re
 from pathlib import Path
+from difflib import SequenceMatcher
 from statistics import median
+from typing import NamedTuple
 import unicodedata
 from zlib import crc32
 
@@ -24,6 +26,9 @@ DATE = re.compile(
 )
 COLUMNS = re.compile(r"\S\s{5,}\S")
 WEB = re.compile(r"[A-Za-z]{2,}(?:\.[A-Za-z]{2,}){2,}")
+UNDATED_MINIMUM = 5.0   # a page that prints no closing needs a surer opening than a signed one
+OPENING = 70   # an opening on a page without a closing is a short line with its own continuation
+STRETCH = 1.4   # a line this much wider than its own characters hold two columns
 
 
 @dataclass(frozen=True)
@@ -33,6 +38,8 @@ class Page:
     unit: float
     dates: tuple[int, ...]
     gazettes: tuple[int, ...]
+    pitch: float = 0.0
+    undated: bool = False
 
 
 def dated(text):
@@ -83,6 +90,7 @@ def signed(rows):
     if not rows:
         return Page(rows, 1.0, 1.0, (), ())
     unit = median(max(1, l[4] - l[2]) for l in rows)
+    pitch = median([(l[3] - l[1]) / len(l[0]) for l in rows if len(l[0]) >= 12 and not l[6]] or [0.0])
     width = max(l[3] for l in rows) - min(l[1] for l in rows) or 1
     gazettes = tuple(i for i, row in enumerate(rows) if gazette(row[0]))
     marks = []
@@ -109,7 +117,7 @@ def signed(rows):
         )
         if (capitals >= 2 and signature) or (capitals >= 1 and later_gazette):
             marks.append(i)
-    return Page(rows, width, unit, tuple(marks), gazettes)
+    return Page(rows, width, unit, tuple(marks), gazettes, pitch)
 
 
 def overlap(a, b):
@@ -219,6 +227,19 @@ def registration_heading(i, rows):
     )
 
 
+def holds_name(row, layout):
+    """A line that may carry a signatory's name beside the stamp: two columns the reader joined, or a name in capitals
+    after other words. Such a line stays whole."""
+    text = row[0]
+    if len(text) >= 8 and layout.pitch and width(row) / len(text) > STRETCH * layout.pitch:
+        return True
+    words = text.split()
+    run = 0
+    while run < len(words) and words[-1 - run].strip(".,;:").isupper() and words[-1 - run].strip(".,;:").isalpha():
+        run += 1
+    return 0 < run < len(words) and sum(len(w.strip(".,;:")) for w in words[-run:]) >= 4
+
+
 def strong_boundary(row, layout):
     text = row[0]
     return (
@@ -247,14 +268,18 @@ def mixed(row, layout, legal):
     return False
 
 
-def cut(i, layout):
+def cut(i, layout, undated=False):
     """Follow the opening column and leave fused rows and legal boundaries in place."""
     rows = layout.rows
     opener = rows[i]
     date_rows = [rows[k] for k in layout.dates if k < i or abs(rows[k][2] - opener[2]) <= layout.unit * 4]
     before_gazette = not under_gazette(i, layout)
     distinct = [r for r in date_rows[-2:] if overlap(r, opener) < 0.35] if before_gazette else []
-    mixed_open = mixed(opener, layout, distinct) or (before_gazette and COLUMNS.search(opener[8]))
+    mixed_open = (
+        mixed(opener, layout, distinct)
+        or (before_gazette and COLUMNS.search(opener[8]))
+        or (undated and holds_name(opener, layout))
+    )
     if mixed_open and before_gazette and not distinct:
         return []
     if strong_boundary(opener, layout) and not mixed_open:
@@ -307,6 +332,7 @@ def cut(i, layout):
             mixed(row, layout, distinct)
             or (before_gazette and COLUMNS.search(row[8]))
             or strong_boundary(row, layout)
+            or (undated and holds_name(row, layout))
         ):
             continue
         if MARK.match(row[0]) and not staff(row[0]):
@@ -349,8 +375,10 @@ def predict(rows, reader, weights, previous=False, minimum=2.2):
     layout = signed(rows)
     if not layout.dates and previous:
         previous = len(rows) <= 17 and not any(l[6] or heading(l[0]) for l in rows) and not layout.gazettes
+    undated = not layout.dates and not layout.gazettes and not previous
+    floor = UNDATED_MINIMUM if undated else minimum
     ranking = []
-    for i in starts(layout, previous):
+    for i in range(len(rows)) if undated else starts(layout, previous):
         row = rows[i]
         if (
             row[6]
@@ -362,13 +390,14 @@ def predict(rows, reader, weights, previous=False, minimum=2.2):
             or WEB.search(row[0])
         ):
             continue
+        if undated and not (len(row[0]) <= OPENING and width(row) <= 0.75 * layout.width and follow(i, layout)):
+            continue
         score = sum(weights[k] * v for k, v in features(i, layout, reader))
-        if score >= minimum and (follow(i, layout) or score >= minimum + 2):
+        if score >= floor and (follow(i, layout) or score >= floor + 2):
             ranking.append((score, i))
-    if not ranking:
-        return [], layout
+    layout = replace(layout, undated=undated)
     for _, i in sorted(ranking, reverse=True):
-        if chosen := cut(i, layout):
+        if chosen := cut(i, layout, undated):
             return connected_prefix(chosen, rows), layout
     return [], layout
 
@@ -378,10 +407,59 @@ def packaged_weights():
     return load_weights(MODEL)
 
 
-def omit(file: dict, pages: dict[int, list[Line]], removed: dict) -> None:
-    """Record detached copy certifications as omitted source lines."""
+class Family:
+    """The openings of the copy certifications that a law prints, as its own pages show them."""
+
+    SAME = 0.8
+
+    def __init__(self):
+        self.openings = []
+
+    @staticmethod
+    def letters(text):
+        return "".join(c for c in text.casefold() if c.isalpha())
+
+    @classmethod
+    def same(cls, first, second):
+        return SequenceMatcher(None, cls.letters(first), cls.letters(second)).ratio() >= cls.SAME
+
+    def knows(self, text):
+        return any(self.same(text, other) for other in self.openings)
+
+    def learn(self, text):
+        self.openings.append(text)
+
+
+class Claim(NamedTuple):
+    """A block on a page without a closing: its page, the page's lines, and the indexes of the block."""
+
+    number: int
+    ordered: list
+    chosen: list
+
+    @property
+    def opening(self):
+        return self.ordered[self.chosen[0]].text
+
+
+def omit(file: dict, pages: dict[int, list[Line]], removed: dict, family: Family | None = None) -> None:
+    """Record detached copy certifications as omitted source lines.
+
+    A page that prints no closing loses a block only when the law shows the same opening as a copy certification
+    elsewhere: in ``family`` (the files read before), on a signed page, or on another page of the same kind.
+    """
+    family = Family() if family is None else family
     previous_signed_page = None
     weights = packaged_weights()
+    claims = []
+
+    def take(claim):
+        for index in claim.chosen:
+            line = claim.ordered[index]
+            pages[claim.number].remove(line)
+            removed[claim.number].append((line, "copy_certification"))
+        family.learn(claim.opening)
+
     for page in file["pages"]:
         number = page["page"]
         if likely_picture(page):
@@ -395,8 +473,22 @@ def omit(file: dict, pages: dict[int, list[Line]], removed: dict) -> None:
         chosen, layout = predict(
             rows, page.get("selected_engine") or "", weights, previous=previous_signed_page == number - 1
         )
-        for index in chosen:
-            line = ordered[index]
-            pages[number].remove(line)
-            removed[number].append((line, "copy_certification"))
+        if chosen and layout.undated:
+            claims.append(Claim(number, ordered, chosen))
+        elif chosen:
+            take(Claim(number, ordered, chosen))
         previous_signed_page = number if layout.dates else None
+    while claims:
+        sure = next(
+            (
+                claim
+                for claim in claims
+                if family.knows(claim.opening)
+                or any(other.number != claim.number and Family.same(claim.opening, other.opening) for other in claims)
+            ),
+            None,
+        )
+        if sure is None:
+            break
+        claims.remove(sure)
+        take(sure)
