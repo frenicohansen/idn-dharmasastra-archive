@@ -103,6 +103,17 @@ class Images(unittest.TestCase):
         self.assertEqual(2, len(second.frames(gray, [{"text": "Pasal 1", "box": self.BOX}])))
         self.assertEqual("Pasal 1", self.read(gray)[0][0]["text"])
 
+    def test_a_box_that_ends_before_it_starts_leaves_only_its_own_line_out(self):
+        lines = [{"text": "Pasal 1", "box": self.BOX}, {"text": "1", "box": [290, 60, 260, 90]}]
+        self.assertEqual({0: {"text": "Pasal 1", "conf": 0.9}}, second.read_page(self.Reader(), self.page(), lines))
+        self.assertEqual({}, second.read_page(self.Reader(), self.page(), lines[1:]))
+
+    def test_a_page_that_cannot_be_upright_is_tried_in_both_sideways_frames(self):
+        lines = [{"text": "Pasal 1", "box": [10, 50, 390, 90]}]      # wider than the page as it lies
+        gray = numpy.full((400, 300), 255, dtype=numpy.uint8)
+        gray[10:390, 50:90] = 0
+        self.assertEqual([(300, 400)] * 2, [frame.shape for frame in second.frames(gray, lines)])
+
     def test_crop_is_clipped_to_the_page(self):
         crop = second.crop_line(numpy.zeros((100, 200), dtype=numpy.uint8), [190, 90, 199, 99])
         self.assertEqual((10 + 4, 10 + 8), crop.shape)

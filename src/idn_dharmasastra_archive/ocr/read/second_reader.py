@@ -213,7 +213,7 @@ class SecondReader:
 
 def frames(gray, lines: list[dict]) -> list:
     """The frames the stored line boxes may have been measured in: the page as it lies, and the turned one if the
-    boxes hold more ink there.
+    boxes hold more ink there, or every frame the boxes fit when they run over the edge of the page as it lies.
 
     Indra turns a sideways page by quarter turns before it reads, and the stored boxes keep that frame. Ink alone
     does not settle it: a dense upright page can hold more ink in a turned frame.
@@ -221,21 +221,35 @@ def frames(gray, lines: list[dict]) -> list:
     import numpy
 
     turns, _ = orientation.quarter_turns(gray, lines)
-    return [gray] if turns == 0 else [gray, numpy.ascontiguousarray(numpy.rot90(gray, -turns))]
+    if turns == 0:
+        return [gray]
+    fits = orientation.fitting_turns(gray, lines)
+    return [numpy.ascontiguousarray(numpy.rot90(gray, -t)) for t in ((0, turns) if 0 in fits else fits)]
 
 
-def crop_line(gray, box, pad_x: int = 8, pad_y: int = 4):
+PAD_X, PAD_Y = 8, 4
+
+
+def has_area(box) -> bool:
+    """Whether the crop of a box holds any pixel. Indra gives a stray character at the page edge a box that ends
+    before it starts."""
+    x0, y0, x1, y1 = map(int, box)
+    return x1 + PAD_X >= x0 - PAD_X and y1 + PAD_Y >= y0 - PAD_Y
+
+
+def crop_line(gray, box):
     """The pixels of a stored line box, a little wider than the box, from a gray page."""
     high, wide = gray.shape[:2]
     x0, y0, x1, y1 = box
-    return gray[max(0, int(y0) - pad_y):min(high, int(y1) + pad_y + 1), max(0, int(x0) - pad_x):min(wide, int(x1) + pad_x + 1)]
+    return gray[max(0, int(y0) - PAD_Y):min(high, int(y1) + PAD_Y + 1), max(0, int(x0) - PAD_X):min(wide, int(x1) + PAD_X + 1)]
 
 
 def read_page(reader: SecondReader, gray, lines: list[dict], only: list[int] | None = None) -> dict[int, dict]:
     """Second readings by line index for the lines of a 300 DPI gray page render that hold numbers, or for the
-    lines ``only`` names."""
+    lines ``only`` names. A line whose box has no area cannot be read and is left out."""
     wanted = (sorted(only) if only is not None
               else [index for index, line in enumerate(lines) if wants_second_reading(line["text"])])
+    wanted = [index for index in wanted if has_area(lines[index]["box"])]
     if not wanted:
         return {}
     stored = [lines[index]["text"] for index in wanted]

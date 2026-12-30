@@ -77,6 +77,13 @@ class Frames(unittest.TestCase):
             self.assertGreater(margin, 1.25)
             self.assertEqual(turn.derive(lying, self.boxes())["rotation"], rotation)
 
+    def test_boxes_that_reach_over_the_edge_speak_against_a_frame(self):
+        gray = numpy.full((800, 1200), 255, dtype=numpy.uint8)
+        gray[100:130, 80:1180] = 0
+        lying = numpy.ascontiguousarray(numpy.rot90(gray, 1))   # 800 wide: the box reaches over its edge
+        lying[100:130, 80:800] = 0                             # what is left of the box there is as dark as the line
+        self.assertEqual(turn.derive(lying, [{"text": LATIN, "conf": 0.95, "box": [80, 100, 1180, 130]}])["rotation"], 90)
+
     def test_boxes_that_hold_no_more_ink_in_one_frame_name_no_turn(self):
         blank = numpy.full((800, 1200), 255, dtype=numpy.uint8)   # no ink anywhere: every frame scores the same
         self.assertEqual(turn.derive(blank, self.boxes())["rotation"], 0)

@@ -17,6 +17,7 @@ from __future__ import annotations
 from .indra_worker import LATIN_LETTERS, LATIN_SHARE, MIN_CONF, latin_share  # noqa: F401  (the worker keeps them: it runs without this package)
 
 INK_MARGIN = 1.25      # the turned frame's ink in the boxes is at least this times the next best frame's
+EDGE = 1.02            # a box may end this far over the page's width or height: Indra straightens a small tilt first
 
 
 def report(page) -> dict:
@@ -55,17 +56,28 @@ def box_ink(gray, boxes) -> float:
     return ink / area if area else 0.0
 
 
+def fitting_turns(gray, lines: list[dict]) -> list[int]:
+    """The quarter turns whose frame holds the line boxes. A frame whose edge they run over is not the one they were
+    made in, however dark the page is under the rest. All four when they fit none."""
+    high, wide = gray.shape[:2]
+    boxes = [line["box"] for line in lines if len(line.get("box") or ()) == 4]
+    right, bottom = (max((box[side] for box in boxes), default=0) for side in (2, 3))
+    fits = [right <= x * EDGE and bottom <= y * EDGE for x, y in ((wide, high), (high, wide))] * 2
+    return [turns for turns in range(4) if fits[turns]] or [0, 1, 2, 3]
+
+
 def quarter_turns(gray, lines: list[dict]) -> tuple[int, float]:
     """The quarter turns (0 to 3, clockwise) that bring a page as it lies to the frame its line boxes were made in,
     and how much more ink the boxes hold there than in the next best frame (1.0 when no frame is better).
 
-    Judged on a quarter-size copy of the page."""
+    Only ``fitting_turns`` count. Judged on a quarter-size copy of the page."""
     import cv2
     import numpy
 
     small = cv2.resize(gray, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
     boxes = [[value / 4 for value in line["box"]] for line in lines if len(line.get("box") or ()) == 4]
-    scores = [box_ink(numpy.rot90(small, -turns), boxes) for turns in range(4)]
+    fits = fitting_turns(gray, lines)
+    scores = [box_ink(numpy.rot90(small, -turns), boxes) if turns in fits else 0.0 for turns in range(4)]
     best = int(numpy.argmax(scores))
     rest = max(score for turns, score in enumerate(scores) if turns != best)
     return best, (scores[best] / rest if rest else float("inf"))
