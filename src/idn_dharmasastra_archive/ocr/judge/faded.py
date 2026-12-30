@@ -17,19 +17,13 @@ from ..read.colour_ink import (LINE_MIN_BLACK, LINE_MIN_BLACK_RATIO, LINE_MIN_CO
                                LINE_MIN_PIXELS)
 from ..read.second_reader import digit_runs, numbers
 from ..record import FADED, INDRA
+from .mixed import overlap
 
 MATCH_IOU = 0.50
 COVER_LIMIT = 0.40       # reject a faded box that covers a second non-empty raw line by this much
 MIN_CONF = 0.85
 CONF_MARGIN = 0.04       # pure ASCII same-length replacements need this much confidence gain
 MAX_DIGIT_ORIG_CONF = 0.95
-
-
-def _iou(a: list, b: list) -> float:
-    x0, y0, x1, y1 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
-    inside = max(0, x1 - x0) * max(0, y1 - y0)
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inside
-    return inside / union if union > 0 else 0.0
 
 
 def _cover_frac(outer: list, inner: list) -> float:
@@ -63,7 +57,7 @@ def _camel_merges(text: str) -> set[str]:
 
 def _matches(base: list[dict], faded: list[dict]) -> dict[int, int]:
     """1-to-1 line matches by box IoU >= ``MATCH_IOU``, best overlaps first."""
-    pairs = sorted(((_iou(a["box"], b["box"]), i, j) for i, a in enumerate(base) for j, b in enumerate(faded)
+    pairs = sorted(((overlap(a["box"], b["box"]), i, j) for i, a in enumerate(base) for j, b in enumerate(faded)
                     if len(a.get("box") or ()) == 4 and len(b.get("box") or ()) == 4),
                    reverse=True)
     taken, paired = set(), {}

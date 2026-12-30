@@ -28,6 +28,7 @@ import sys
 import unicodedata
 
 from .judge.vlm_guard import check_page
+from .structure.geometry import squash
 
 ROOT = next((parent for parent in Path(__file__).resolve().parents if (parent / "pyproject.toml").is_file()), Path.cwd())
 REFERENCES = ROOT / "docs/examples/ocr-eval"
@@ -55,12 +56,8 @@ class Exclusion:
         return True
 
 
-def collapse(text: str) -> str:
-    return " ".join(text.split())
-
-
 def normalized(text: str) -> str:
-    return collapse(unicodedata.normalize("NFC", text))
+    return squash(unicodedata.normalize("NFC", text))
 
 
 def digits(text: str) -> str:
@@ -199,7 +196,7 @@ def read_table_references(path: Path) -> dict[str, dict[tuple[int, int], str]]:
                     continue
                 if text.startswith("~"):
                     text = text.split("~", 2)[2]
-                cells[r, c] = collapse(text)
+                cells[r, c] = squash(text)
         result[name] = cells
     return result
 
@@ -218,7 +215,7 @@ def printed_value(text: str) -> str | None:
 
 
 def first_table(tables: list[dict]) -> dict[tuple[int, int], str]:
-    return {(cell["r"], cell["c"]): collapse(cell["text"]) for cell in tables[0]["cells"]} if tables else {}
+    return {(cell["r"], cell["c"]): squash(cell["text"]) for cell in tables[0]["cells"]} if tables else {}
 
 
 def score_table(reference: dict, got: dict) -> dict:
@@ -251,11 +248,11 @@ def split_support(page: dict, reference: dict) -> tuple[int, int, int]:
         for cell in table["cells"]:
             proposed += bool(cell["text"].strip())
             before = current.get((t, cell["r"], cell["c"]))
-            if not (collapse(cell["text"]) and before and collapse(cell["text"]) == collapse(before["text"])
+            if not (squash(cell["text"]) and before and squash(cell["text"]) == squash(before["text"])
                     and (cell.get("confidence") or 0) >= SUPPORT_CONFIDENCE):
                 continue
             accepted += 1
-            errors += not (t == 0 and reference.get((cell["r"], cell["c"])) == collapse(cell["text"]))
+            errors += not (t == 0 and reference.get((cell["r"], cell["c"])) == squash(cell["text"]))
     return proposed, accepted, errors
 
 
@@ -266,7 +263,7 @@ def combined_support(page: dict, reference: dict) -> tuple[int, int, int]:
             proposed += bool(cell["text"].strip())
             if cell.get("supported"):
                 accepted += 1
-                errors += not (t == 0 and reference.get((cell["r"], cell["c"])) == collapse(cell["text"]))
+                errors += not (t == 0 and reference.get((cell["r"], cell["c"])) == squash(cell["text"]))
     return proposed, accepted, errors
 
 
