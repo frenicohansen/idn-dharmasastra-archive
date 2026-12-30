@@ -208,6 +208,44 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual([block["text"] for block in blocks], ["0. Awal", "1. Kedua", "0. Ulang"])
         self.assertFalse(flags)
 
+    def test_nested_wrapper_advances_its_level_without_printing_a_label(self):
+        body = """<text:list text:style-name="L">
+            <text:list-item><text:p>Awal</text:p><text:list>
+                <text:list-item><text:list><text:list-item><text:p>Dalam</text:p></text:list-item></text:list></text:list-item>
+                <text:list-item><text:p>Kedua</text:p></text:list-item>
+            </text:list></text:list-item>
+        </text:list><text:list text:style-name="L" text:continue-numbering="true">
+            <text:list-item><text:list><text:list-item><text:p>Ketiga</text:p></text:list-item></text:list></text:list-item>
+        </text:list><text:list text:style-name="L" text:continue-numbering="true">
+            <text:list-item><text:p>Lanjut</text:p></text:list-item>
+        </text:list>"""
+        style = NUMBERING.replace('style:name="Law"', 'style:name="L"').replace("</text:list-style>", """
+            <text:list-level-style-number text:level="3" style:num-format="1" style:num-suffix="."/>
+        </text:list-style>""")
+        blocks, flags, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        self.assertEqual([block["text"] for block in blocks],
+                         ["(1) Awal", "1. Dalam", "b. Kedua", "c. Ketiga", "(2) Lanjut"])
+        self.assertFalse(flags)
+
+    def test_nested_wrappers_keep_continued_deeper_numbers(self):
+        body = """<text:list text:style-name="Law" xml:id="first">
+            <text:list-item><text:list><text:list-item><text:list>
+                <text:list-item><text:p>Awal</text:p></text:list-item>
+            </text:list></text:list-item></text:list></text:list-item>
+        </text:list><text:list text:style-name="Law" text:continue-list="first" xml:id="second">
+            <text:list-item><text:list><text:list-item><text:list>
+                <text:list-item><text:p>Lanjut</text:p></text:list-item>
+            </text:list></text:list-item></text:list></text:list-item>
+        </text:list><text:list text:style-name="Law" text:continue-list="second">
+            <text:list-item><text:list><text:list-item><text:p>Kedua</text:p></text:list-item></text:list></text:list-item>
+        </text:list>"""
+        style = NUMBERING.replace("</text:list-style>", """
+            <text:list-level-style-number text:level="3" style:num-format="1" style:num-suffix="."/>
+        </text:list-style>""")
+        blocks, flags, _ = read_flat_odf(odf(body, style), spreadsheet=False)
+        self.assertEqual([block["text"] for block in blocks], ["1. Awal", "2. Lanjut", "b. Kedua"])
+        self.assertFalse(flags)
+
     def test_ooxml_limits_and_doctype_are_checked_before_conversion(self):
         source = self.root / "source.docx"
         for member, payload, expected in (

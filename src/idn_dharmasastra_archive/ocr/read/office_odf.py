@@ -211,15 +211,19 @@ class Reading:
             elif item.tag == q("text:list-item"):
                 first = next((child for child in item if child.tag in PARAGRAPHS), None)
                 label = ""
-                if first is not None:
+                # When Writer skips a level, a nested wrapper initializes that level.
+                # A continuation wrapper keeps an existing number for its parent item.
+                nested_wrapper = depth > 1 and depth not in counts and item.find("text:list", NS) is not None
+                if first is not None or nested_wrapper:
                     spec = levels.get(depth)
                     start = bounded(spec, "text:start-value", 100_000, minimum=0) if spec is not None else 1
                     counts[depth] = bounded(
                         item, "text:start-value", 100_000, counts.get(depth, start - 1) + 1, minimum=0)
-                    for lower_level in tuple(counts):
-                        if lower_level > depth:
-                            del counts[lower_level]
-                    label = self.marker(levels, counts, depth)
+                    if first is not None:
+                        for lower_level in tuple(counts):
+                            if lower_level > depth:
+                                del counts[lower_level]
+                        label = self.marker(levels, counts, depth)
                 for child in item:
                     if child.tag == TEXT_LIST:
                         yield from self.numbered_list(child, name, counts, depth + 1)
