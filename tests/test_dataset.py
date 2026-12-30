@@ -309,6 +309,25 @@ class TextLayer(unittest.TestCase):
             f"{FILL}."))))
         self.assertIn("penjelasan", [kind for kind, _ in kinds(regulation)])
 
+    def test_article_numbers_that_start_again_under_a_misread_title_open_the_explanation(self):
+        def middle(line):
+            return line.center(70).rstrip()
+        def articles(first, last, body):
+            return "\n\n".join(f"{middle(f'Pasal {n}')}\n\n{body}" for n in range(first, last + 1))
+        title = middle("PENULASAN") + "\n" + middle("NOMOR 7 TAHUN 2001")
+        regulation, _ = build(digital(1, articles(1, 6, f"{FILL}.")),
+                              digital(2, f"{title}\n\n{articles(1, 2, f'{FILL}.')}"))
+        self.assertEqual(["pasal"] * 6 + ["penjelasan", "pasal", "pasal"], [kind for kind, _ in kinds(regulation)])
+        node = next(node for node in regulation["structure"] if node["type"] == "penjelasan")
+        self.assertEqual("PENULASAN", node["label"])
+        self.assertTrue(regulation["text"][node["start"]:].startswith("PENULASAN"))   # the text is as it was read
+        self.assertNotIn("# PENULASAN", regulation["text"])
+        self.assertEqual("pp_7_2001/penjelasan/pasal-1", regulation["structure"][-2]["id"])
+        # numbers that start again under no title are left as they are
+        regulation, _ = build(digital(1, articles(1, 6, f"{FILL}.")),
+                              digital(2, f"{middle('KETENTUAN UMUM')}\n\n{articles(1, 2, f'{FILL}.')}"))
+        self.assertNotIn("penjelasan", [kind for kind, _ in kinds(regulation)])
+
     def test_a_title_line_that_goes_on_after_the_word_is_a_heading_a_sentence_is_not(self):
         for line in ("PENJELASAN UMUM.", "PENJELASAN PASAL DEMI PASAL", "LAMPIRAN I : PERATURAN MENTERI DALAM NEGERI",
                      "LAMPIRAN : Peraturan Daerah Tingkat I Kalimantan Barat"):

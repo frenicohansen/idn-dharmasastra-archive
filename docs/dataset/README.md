@@ -288,7 +288,7 @@ Each entry locates one structural unit inside `text[start:end]`.
 
 Notes on `structure`:
 - `pembuka` marks labelled opening blocks before the first heading (such as `Menimbang`, `Mengingat`, `Menetapkan`).
-- `penjelasan` (official explanation) and `lampiran` (annex) start separate branches so their article numbers do not collide with the main body (`uu_48_2007/penjelasan/pasal-1`).
+- `penjelasan` (official explanation) and `lampiran` (annex) start separate branches so their article numbers do not collide with the main body (`uu_48_2007/penjelasan/pasal-1`). A `penjelasan` whose title was misread (`PENULASAN`) is still found when the article numbers start again at 1 or 2; its `label` is the line as read.
 - In amending laws with Roman-numbered articles (`Pasal I`, `Pasal II`), quoted headings and articles nest under the amending point (`.../pasal-I/angka-1/pasal-5`).
 - A single misread `BAB` or `Pasal` heading between two clean consecutive numbers can be recovered in `structure`; its `label` stays as read while its `number` and `id` use the sequence value.
 

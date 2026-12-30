@@ -34,6 +34,7 @@ ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 ROMAN_NUMBER = re.compile(r"m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
 CAPITAL_NUMERAL = re.compile(r"l*[IVXCDM][IVXLCDMl]*")   # "BAB Xl": a small l among capitals is an I, not fifty
 MISSED = 3   # headings in a row that may all be misread
+RESTART = 5   # articles in a division before its numbers can start again for an explanation
 LEVEL = {"lampiran": 1, "penjelasan": 1, "bab": 2, "bagian": 3, "paragraf": 4, "pasal": 5}
 MARK = re.compile(r"(\(\s*(?:\d{1,3}[a-z]?|[a-z])\s*\)|[a-z]\.(?=\s)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,3}\))\s*(?=\S)")
 # "7/Pd/?4": a number the reader could not read
@@ -974,6 +975,13 @@ def restore_letter_l(found: list[list], known: Callable[[Line], bool]) -> list[t
     return changed
 
 
+def explanation_title(centred_lines: dict[int, list[tuple[int, Line]]], first: int, stop: int) -> tuple[tuple[int, int], Line] | None:
+    """The one centred line between two paragraphs that is like the word Penjelasan, with its place."""
+    titles = [((at, row), line) for at in range(first + 1, stop) for row, line in centred_lines.get(at, ())
+              if alike(letters(line.text), "penjelasan")]
+    return titles[0] if len(titles) == 1 else None
+
+
 def recovered_headings(
     paragraphs: list[list], centred_lines: dict[int, list[tuple[int, Line]]],
 ) -> dict[tuple[int, int], tuple[str, str, str]]:
@@ -985,6 +993,7 @@ def recovered_headings(
     found = {}
     anchors = {"bab": [], "pasal": []}
     boundary = -1
+    last = None   # the paragraph, the number and the count of the articles of this division, up to the last one
 
     def recover(kind, headings):
         # The second and third headings can also witness the first one.
@@ -1014,11 +1023,15 @@ def recovered_headings(
             for name, headings in anchors.items():
                 recover(name, headings)
                 headings.clear()
-            boundary = at
+            boundary, last = at, None
         elif kind in anchors:
             value = numeral(number)
             if value is not None and (kind == "bab" or number.isdecimal()):
                 anchors[kind].append((at, value, number, heading(line.text) == (kind, number)))
+        if kind == "pasal" and number.isdecimal():
+            if last and int(number) <= 2 and last[1] >= RESTART <= last[2] and (title := explanation_title(centred_lines, last[0], at)):
+                found[title[0]] = "penjelasan", "", title[1].text   # the article numbers start again: the explanation
+            last = at, int(number), 1 + (last[2] if last else 0)
     for kind, headings in anchors.items():
         recover(kind, headings)
     return found
