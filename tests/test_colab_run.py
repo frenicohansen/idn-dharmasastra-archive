@@ -201,6 +201,19 @@ class DriverTests(Tree):
         self.assertEqual(self.fake.sessions, set())
         self.assertEqual(self.runner.attempts(), {})
 
+    def test_a_session_that_colab_ended_is_replaced(self):
+        def stop(name, plain=self.fake.stop):
+            try:
+                plain(name)
+            except colab.ColabError:
+                raise colab.ColabError("https://colab.research.google.com/tun/m/unassign/x: Not | Found") from None
+
+        self.fake.die_during_unit = 1
+        with patch.object(self.fake, "stop", stop):
+            self.assertTrue(self.go())
+        self.assertEqual(sum(1 for item in self.fake.history if item[0] == "new"), 2)
+        self.assertEqual(set(archive.read_directory(self.batch)), {1, 2, 3})
+
     def test_a_unit_that_kills_every_session_is_halved_and_then_charged(self):
         self.fake.die_during_unit = 99
         with patch.object(colab, "MAX_STRIKES", 99), patch.object(archive, "MAX_ATTEMPTS", 2), \

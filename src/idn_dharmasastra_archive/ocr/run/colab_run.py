@@ -457,7 +457,9 @@ class Driver:
             try:
                 self.colab.stop(name)
             except ColabError as exc:
-                if "not found" not in str(exc):
+                # The command wraps its lines, so "Not Found" can arrive cut in two. Colab ends a session after
+                # some 16 hours, and one held for alive would take every later unit.
+                if "not found" not in " ".join(str(exc).lower().replace("|", " ").split()):
                     log(f"{name}: stop failed, attempt {attempt + 1} of 3: {exc}")
                     continue
             with self.lock:
