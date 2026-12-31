@@ -94,6 +94,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.shards }}
           FLAGS: ${{ inputs.rescan && '--rescan' || '' }} ${{ inputs.retry_skipped && '--retry-skipped' || '' }}
+        shell: bash   # with pipefail, so that tee does not hide a failure
         run: |
           xvfb-run -a uv run --extra bpk archive-bpk "$JENIS" --limit "$LIMIT" --budget-minutes 325 --shard "$SHARD/$SHARDS" $FLAGS | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Commit mapping
