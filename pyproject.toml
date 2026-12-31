@@ -17,7 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # BPK sits behind Cloudflare: a stealth browser clears it, curl_cffi downloads
-bpk = ["scrapling[fetchers]>=0.5.1", "curl-cffi>=0.17.0"]
+bpk = ["scrapling[fetchers]>=0.5.4", "curl-cffi>=0.17.0"]
 
 [project.scripts]
 archive-bpk = "idn_dharmasastra_archive.archive_bpk:main"
